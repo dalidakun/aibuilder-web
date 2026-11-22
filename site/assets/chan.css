@@ -1375,6 +1375,20 @@ body.chan-page {
   display: none;
 }
 
+/* 手机上弹层贴顶：软键盘弹起时可视高度骤减，居中的弹层会被重新居中、
+   整体往上跳一下；贴顶以后只有底部收，顶部不动，看着就不跳。
+   背景滚动在打开时会锁住（见 chan-annotations.js），这里只管位置。 */
+@media (max-width: 760px) {
+  .chan-anno-dialog {
+    align-items: start;
+    padding: 12px;
+  }
+
+  .chan-anno-dialog__box {
+    max-height: calc(100vh - 24px);
+  }
+}
+
 .chan-anno-dialog__box {
   position: relative;
   width: min(440px, 100%);

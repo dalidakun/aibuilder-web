@@ -1052,6 +1052,7 @@
     var startY = 0;
     var baseX = 0;
     var baseY = 0;
+    var pressed = false;
     var dragging = false;
 
     function onDown(e) {
@@ -1062,7 +1063,9 @@
       baseY = rect.top;
       startX = e.clientX;
       startY = e.clientY;
-      dragging = true;
+      pressed = true;
+      // 先不算拖动：轻点标题栏（手指难免晃一两像素）不能让弹层抖一下
+      dragging = false;
       try {
         dialogBar.setPointerCapture(e.pointerId);
       } catch (err) {}
@@ -1070,7 +1073,11 @@
     }
 
     function onMove(e) {
-      if (!dragging) return;
+      if (!pressed) return;
+      if (!dragging) {
+        if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) return;
+        dragging = true;
+      }
       var w = dialogBox.offsetWidth;
       var h = dialogBox.offsetHeight;
       var left = baseX + e.clientX - startX;
@@ -1082,6 +1089,7 @@
     }
 
     function onUp(e) {
+      pressed = false;
       if (!dragging) return;
       dragging = false;
       try {
@@ -1093,9 +1101,8 @@
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
     document.addEventListener("pointercancel", onUp);
-    window.addEventListener("resize", function () {
-      if (dialogBox && !dialog.hidden) dialogBox.style.transform = "";
-    });
+    // 不再在 resize 时重置位移：手机软键盘一弹就是一次 resize，
+    // 拖过的弹层会「啪」地跳回原位；位置已经在拖动时限制在屏幕内了。
   }
 
   setupDialogDrag();
@@ -1140,6 +1147,22 @@
     });
   }
 
+  /* 写注释弹层打开时锁住正文滚动：手机上软键盘弹起、点到弹层外面时，
+     背景不会跟着滚一下；关掉弹层再恢复原来的 overflow。 */
+  var pageScrollLock = null;
+  function lockPageScroll() {
+    if (pageScrollLock) return;
+    var sc = document.getElementById("chanScroll");
+    if (!sc) return;
+    pageScrollLock = { el: sc, overflow: sc.style.overflow };
+    sc.style.overflow = "hidden";
+  }
+  function unlockPageScroll() {
+    if (!pageScrollLock) return;
+    pageScrollLock.el.style.overflow = pageScrollLock.overflow || "";
+    pageScrollLock = null;
+  }
+
   function showCompose(data) {
     var isEdit = !!data.id;
     if (dialogBox) dialogBox.style.transform = "";
@@ -1159,9 +1182,11 @@
     dlgSubmit.textContent = isEdit ? "保存" : "发布";
     submitting = false;
     dialog.hidden = false;
+    lockPageScroll();
     window.setTimeout(function () {
       try {
-        dlgNote.focus();
+        // preventScroll：别让浏览器为了露出输入框去滚动页面（手机上会看着跳一下）
+        dlgNote.focus({ preventScroll: true });
       } catch (e) {}
     }, 40);
   }
@@ -1172,6 +1197,7 @@
 
   function closeCompose() {
     dialog.hidden = true;
+    unlockPageScroll();
     if (dialogBox) dialogBox.style.transform = "";
     editing = null;
     submitting = false;
