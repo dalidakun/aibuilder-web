@@ -1074,25 +1074,30 @@ html.cwb-open .cwb-launch {
   cursor: text;
 }
 
-/* 加粗按钮：和颜色点同一排 */
+/* 加粗按钮：跟在文字工具 T 后面，样子和工具按钮一致 */
 .cwb-boldbtn {
-  order: 2;
-  flex: 0 0 auto;
-  width: 26px;
-  height: 26px;
-  margin-left: 6px;
+  flex: 0 0 36px;
+  width: 38px;
+  height: 36px;
   padding: 0;
-  border: 1px solid var(--cwb-line);
-  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--cwb-ink-2);
-  font: 700 13px/1 var(--font);
+  font: 700 15px/1 var(--font);
   cursor: pointer;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+
+.cwb-boldbtn:hover {
+  background: var(--cwb-frame-2);
+  color: var(--cwb-accent-deep);
 }
 
 .cwb-boldbtn[aria-pressed="true"] {
   background: #e3ead9;
-  border-color: rgba(48, 92, 56, 0.45);
   color: var(--cwb-accent-deep);
 }
 
@@ -1504,12 +1509,13 @@ html.cwb-open .cwb-launch {
     flex: 1 1 100%;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 6px;
     padding: 2px 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
+    /* 手机上不再横向滚动：颜色、工具、加粗全部换行铺开，
+       写文字时点颜色 / 加粗不用先滑动（滑动会点丢输入框的选区） */
+    overflow: visible;
   }
 
   .cwb-head__controls::-webkit-scrollbar {
@@ -1524,11 +1530,6 @@ html.cwb-open .cwb-launch {
   }
 
   .cwb-colors.cwb-colors--inline {
-    order: 0;
-  }
-
-  /* 手机上「加粗」紧跟在颜色点后面，别排到整条控件的最后 */
-  .cwb-boldbtn {
     order: 0;
   }
 

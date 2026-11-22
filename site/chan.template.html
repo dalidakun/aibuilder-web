@@ -115,8 +115,6 @@
     <div class="cwb-head__controls">
       <div class="cwb-colors cwb-colors--inline" id="cwbColors" role="group" aria-label="画笔颜色"></div>
 
-      <button type="button" class="cwb-boldbtn" id="cwbBoldBtn" title="加粗（选中部分或整段）" aria-label="加粗选中文字" aria-pressed="false">B</button>
-
       <span class="cwb-head__sep" aria-hidden="true"></span>
 
       <button type="button" class="cwb-extendbtn" id="cwbExtendBtn" title="在点击处插入约 1.25 屏空白" aria-label="插入空白区域" aria-pressed="false">
@@ -124,7 +122,9 @@
         <span>扩展</span>
       </button>
 
-      <div class="cwb-tools-inline" id="cwbTools" role="toolbar" aria-label="绘图工具"></div>
+      <div class="cwb-tools-inline" id="cwbTools" role="toolbar" aria-label="绘图工具">
+        <button type="button" class="cwb-boldbtn" id="cwbBoldBtn" title="加粗（选中部分或整段）" aria-label="加粗选中文字" aria-pressed="false">B</button>
+      </div>
 
       <div class="cwb-opts" id="cwbOpts" role="toolbar" aria-label="填充与背景">
         <button type="button" class="cwb-fillbtn" id="cwbFillBtn" aria-pressed="false" title="形状填充">填充</button>

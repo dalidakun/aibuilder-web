@@ -3461,6 +3461,12 @@
       });
       el.tools.appendChild(b);
     });
+    // 「加粗 B」放在文字工具 T 后面
+    var boldBtn = byId("cwbBoldBtn");
+    var textToolBtn = el.tools.querySelector
+      ? el.tools.querySelector('.cwb-tool[data-tool="text"]')
+      : null;
+    if (boldBtn && textToolBtn) el.tools.insertBefore(boldBtn, textToolBtn.nextSibling);
   }
 
   var colorButtons = [];
