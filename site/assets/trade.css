@@ -3352,11 +3352,11 @@ body.is-fs .review-tab {
 
   /* 手机：图例挪到工具条下面一行，左右几乎占满整行。
      以前右边给工具条让了 192px，只剩 162px，一条均线就占满一行；
-     现在币种单独一行，下一行放均线读数 + 涨跌，能并排就并排，真放不下才换行。 */
+     现在第一行直接放均线读数 + 涨跌，能并排就并排，真放不下才换行。 */
   .chart__inds {
     right: 6px;
     left: 6px;
-    top: 34px;
+    top: 30px;
     font-size: 11px;
   }
 
@@ -3366,8 +3366,12 @@ body.is-fs .review-tab {
     font-size: 10.5px;
   }
 
+  /* 币种单独提到左上角、和右上角工具条同一行（绝对定位，不占图例的行） */
   .chart__sym {
-    flex: 0 0 100%;
+    position: absolute;
+    left: 0;
+    top: -24px;
+    margin-right: 0;
   }
 
   /* 窄屏：读数在自己宽度里换行，按钮换到下一行 */
