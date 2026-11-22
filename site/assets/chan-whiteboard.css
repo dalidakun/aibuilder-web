@@ -778,6 +778,8 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-bgtoggle {
+  /* 桌面端也跟在「扩展」后面（和扩展、工具条同为 order 4，按 DOM 顺序排） */
+  order: 4;
   flex: 0 0 auto;
   width: 22px;
   height: 22px;
@@ -1508,6 +1510,19 @@ html.cwb-open .cwb-launch {
   .cwb-head__acts {
     order: 3;
     margin-left: auto;
+  }
+
+  /* 手机：关闭按钮和右上角「导出」对齐在同一行 */
+  .cwb-close {
+    top: calc(3px + env(safe-area-inset-top, 0px));
+    width: 30px;
+    height: 30px;
+    font-size: 19px;
+  }
+
+  /* 手机上白板 / 黑板切换跟在「扩展」后面，不再单独占一行 */
+  .cwb-bgtoggle {
+    order: 0;
   }
 
   .cwb-head__controls {
