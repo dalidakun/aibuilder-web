@@ -4117,8 +4117,16 @@
         var nw = irec && irec.img ? irec.img.naturalWidth : 0;
         if (nw && nw / io.w > need) need = nw / io.w;
       }
-      need = Math.min(need, 10);
-      var scale = Math.min(need, 12000 / Math.max(b.w, b.h));
+      // 手机上把上限放宽（长边 16000、总像素 6000 万），长白板里的照片也能按原图导出；
+      // 电脑端维持原来的 12000 长边 / 10 倍上限
+      var isTouch =
+        !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+      need = Math.min(need, isTouch ? 12 : 10);
+      var maxSide = isTouch ? 16000 : 12000;
+      var maxArea = isTouch ? 60000000 : 0;
+      var sideScale = maxSide / Math.max(b.w, b.h);
+      var areaScale = maxArea ? Math.sqrt(maxArea / Math.max(1, b.w * b.h)) : Infinity;
+      var scale = Math.min(need, sideScale, areaScale);
       scale = Math.max(0.08, scale);
       var cw = Math.max(1, Math.round(b.w * scale));
       var ch = Math.max(1, Math.round(b.h * scale));
@@ -4151,7 +4159,15 @@
             blob,
             "白板-" + safeName(page.name) + "-" + stamp() + ".png"
           );
-          showToast("图片已导出：" + cw + " × " + ch);
+          showToast(
+            "图片已导出：" +
+              cw +
+              " × " +
+              ch +
+              "（" +
+              (Math.round(scale * 10) / 10) +
+              " 倍）"
+          );
         },
         "image/png"
       );
