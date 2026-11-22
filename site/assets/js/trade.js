@@ -114,7 +114,7 @@
     unauthorized: '登录已过期，请重新登录',
     insufficient_balance: '可用余额不足',
     min_notional: '名义价值需 ≥ 10',
-    bad_qty: '金额不合法',
+    bad_qty: '仓位不合法',
     bad_price: '价格不合法',
     bad_amount: '重置金额不合法',
     price_deviation: '价格偏离过大，请稍后重试',
@@ -6440,13 +6440,13 @@
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      toast('请填写金额');
+      toast('请填写仓位');
       if (field) field.focus();
       return;
     }
     var qty = Math.floor((amount / price) * 1e6) / 1e6;
     if (!(qty > 0)) {
-      toast('金额太小，无法开仓');
+      toast('仓位太小，无法开仓');
       return;
     }
 
