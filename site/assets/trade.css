@@ -2018,17 +2018,25 @@ body.is-fs {
   gap: 8px;
 }
 
-/* 数量框上方右侧的「可用余额」：随开仓 / 平仓实时变，等于总现金减掉持仓占用的保证金 */
+/* 数量框上方：左边「可用余额」，右边数值，中间留白分开；
+   数值随开仓 / 平仓实时变，等于现金减掉持仓占用的保证金 */
 .order__avail {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-bottom: -3px;
+  justify-content: space-between;
+  gap: 8px;
+  /* 和下面数量框拉开一点，别贴在一起 */
+  margin-bottom: 5px;
   font-size: 11px;
   line-height: 1.2;
   color: var(--text-hint);
   font-variant-numeric: tabular-nums;
+}
+
+.order__avail-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
 }
 
 .order__avail b {
