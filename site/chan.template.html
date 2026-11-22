@@ -2,7 +2,7 @@
 <html lang="zh-CN" class="page-chan">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>缠论读书会 · 缠中说禅《教你炒股票》108 课原文</title>
 <meta name="description" content="缠中说禅《教你炒股票》系列 108 课全文，按课程顺序收录，含原文插图。逐课可单独分享。">
 <meta name="theme-color" content="#F4ECD9">
@@ -115,6 +115,8 @@
     <div class="cwb-head__controls">
       <div class="cwb-colors cwb-colors--inline" id="cwbColors" role="group" aria-label="画笔颜色"></div>
 
+      <button type="button" class="cwb-boldbtn" id="cwbBoldBtn" title="加粗（选中部分或整段）" aria-label="加粗选中文字" aria-pressed="false">B</button>
+
       <span class="cwb-head__sep" aria-hidden="true"></span>
 
       <button type="button" class="cwb-extendbtn" id="cwbExtendBtn" title="在点击处插入约 1.25 屏空白" aria-label="插入空白区域" aria-pressed="false">
@@ -162,7 +164,7 @@
       <canvas class="cwb-canvas" id="cwbBase" aria-label="白板画布"></canvas>
       <canvas class="cwb-canvas" id="cwbLive" aria-hidden="true"></canvas>
 
-      <textarea class="cwb-textedit" id="cwbTextEdit" rows="1" spellcheck="false" hidden aria-label="在白板上输入文字"></textarea>
+      <div class="cwb-textedit" id="cwbTextEdit" contenteditable="true" role="textbox" aria-multiline="true" spellcheck="false" hidden aria-label="在白板上输入文字"></div>
 
       <div class="cwb-scrollnav" id="cwbScrollNav" hidden>
         <button type="button" class="cwb-navarrow" id="cwbToTop" hidden aria-label="回到白板顶部" title="回到顶部">

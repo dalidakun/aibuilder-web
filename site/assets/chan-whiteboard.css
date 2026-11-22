@@ -1066,6 +1066,34 @@ html.cwb-open .cwb-launch {
   overflow: hidden;
   outline: none;
   box-shadow: none;
+  /* 局部颜色 / 加粗用富文本编辑：保留换行、按字符折行 */
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  min-height: 1.4em;
+  cursor: text;
+}
+
+/* 加粗按钮：和颜色点同一排 */
+.cwb-boldbtn {
+  order: 2;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid var(--cwb-line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cwb-ink-2);
+  font: 700 13px/1 var(--font);
+  cursor: pointer;
+}
+
+.cwb-boldbtn[aria-pressed="true"] {
+  background: #e3ead9;
+  border-color: rgba(48, 92, 56, 0.45);
+  color: var(--cwb-accent-deep);
 }
 
 /* 专注模式 */
@@ -1496,6 +1524,11 @@ html.cwb-open .cwb-launch {
   }
 
   .cwb-colors.cwb-colors--inline {
+    order: 0;
+  }
+
+  /* 手机上「加粗」紧跟在颜色点后面，别排到整条控件的最后 */
+  .cwb-boldbtn {
     order: 0;
   }
 

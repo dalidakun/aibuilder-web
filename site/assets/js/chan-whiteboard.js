@@ -418,6 +418,10 @@
       });
     }
     if (o.lines) c.lines = o.lines.slice();
+    if (o.runs)
+      c.runs = o.runs.map(function (r) {
+        return { s: r.s, e: r.e, c: r.c, b: r.b };
+      });
     return c;
   }
 
@@ -1244,20 +1248,37 @@
       var fs = o.fontSize || 28;
       var boxW = o.w || textWrapWidth();
       var boxH = o.h || fs * 1.4 + TEXT_PAD * 2;
-      if (!o.lines || !o.lines.length) {
-        o.lines = wrapLines(o.text, fs, textInnerWidth(boxW));
-      }
-      var lines = o.lines;
       var lh = fs * 1.4;
       ctx.save();
       ctx.beginPath();
       ctx.rect(o.x, o.y, boxW, boxH);
       ctx.clip();
-      ctx.font = fs + "px " + FONT_STACK;
       ctx.textBaseline = "top";
-      ctx.fillStyle = o.color || "#1f2937";
-      for (var ti = 0; ti < lines.length; ti++) {
-        ctx.fillText(lines[ti], o.x + TEXT_PAD, o.y + TEXT_PAD + ti * lh);
+      if (isRichText(o)) {
+        // 有局部颜色 / 加粗：按 run 分段画
+        var layR = richLayout(o, textInnerWidth(boxW));
+        for (var ti2 = 0; ti2 < layR.lines.length; ti2 += 1) {
+          var segs = layR.lines[ti2];
+          var px = o.x + TEXT_PAD;
+          var py = o.y + TEXT_PAD + ti2 * lh;
+          for (var si2 = 0; si2 < segs.length; si2 += 1) {
+            var sg = segs[si2];
+            ctx.font = (sg.b ? "700 " : "400 ") + fs + "px " + FONT_STACK;
+            ctx.fillStyle = sg.c;
+            ctx.fillText(sg.t, px, py);
+            px += sg.w;
+          }
+        }
+      } else {
+        if (!o.lines || !o.lines.length) {
+          o.lines = wrapLines(o.text, fs, textInnerWidth(boxW));
+        }
+        var lines = o.lines;
+        ctx.font = fs + "px " + FONT_STACK;
+        ctx.fillStyle = o.color || "#1f2937";
+        for (var ti = 0; ti < lines.length; ti++) {
+          ctx.fillText(lines[ti], o.x + TEXT_PAD, o.y + TEXT_PAD + ti * lh);
+        }
       }
       ctx.restore();
     } else if (o.type === "image") {
@@ -2297,6 +2318,28 @@
       c.h = clamp(Number(o.h) || 0, 0, 20000);
       c.manual = !!o.manual;
       c.lines = [];
+      // 局部颜色 / 加粗：随文字一起存
+      if (o.bold) c.bold = 1;
+      if (Array.isArray(o.runs)) {
+        var rr = [];
+        for (var ri = 0; ri < o.runs.length && rr.length < 300; ri += 1) {
+          var r = o.runs[ri];
+          if (!r) continue;
+          var rs = Math.floor(Number(r.s));
+          var re = Math.floor(Number(r.e));
+          if (!isFinite(rs) || !isFinite(re) || re <= rs) continue;
+          rr.push({
+            s: Math.max(0, rs),
+            e: Math.min(c.text.length, re),
+            c:
+              typeof r.c === "string" && /^#[0-9a-f]{6}$/i.test(r.c)
+                ? r.c.toLowerCase()
+                : "",
+            b: r.b ? 1 : 0
+          });
+        }
+        if (rr.length) c.runs = rr;
+      }
     } else if (type === "image") {
       if (typeof o.src !== "string" || o.src.indexOf("data:image/") !== 0) return null;
       if (o.src.length > 6000000) return null;
@@ -2588,6 +2631,298 @@
     return 14 + width * 4;
   }
 
+  /* ---------------- 文字：局部颜色 / 加粗 ----------------
+     富文本用 obj.runs 表示：[{ s, e, c, b }]，按字符下标切段；
+     没写 runs 的老文字，整段按 obj.color / obj.bold 渲染。 */
+
+  function isRichText(o) {
+    return !!(o && (o.bold || (o.runs && o.runs.length)));
+  }
+
+  function escTextHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function rgbToHex(c) {
+    var m = String(c || "").match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+    if (!m) return /^#[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).toLowerCase() : "#1f2937";
+    function h2(n) {
+      var v = Math.max(0, Math.min(255, parseInt(n, 10))).toString(16);
+      return v.length < 2 ? "0" + v : v;
+    }
+    return "#" + h2(m[1]) + h2(m[2]) + h2(m[3]);
+  }
+
+  function textBaseStyle(o) {
+    return { c: String(o.color || "#1f2937").toLowerCase(), b: o.bold ? 1 : 0 };
+  }
+
+  /** 把 runs 补齐成覆盖全文的样式段（越界 / 缺口都按基础样式补） */
+  function textRuns(o) {
+    var text = String(o.text || "");
+    var len = text.length;
+    var base = textBaseStyle(o);
+    var list = o.runs && o.runs.length ? o.runs : null;
+    if (!list) return [{ s: 0, e: len, c: base.c, b: base.b }];
+    var out = [];
+    var pos = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      var r = list[i] || {};
+      var s = Math.max(0, Math.min(len, Math.floor(+r.s || 0)));
+      var e = Math.max(s, Math.min(len, Math.floor(+r.e || 0)));
+      if (e <= s) continue;
+      if (s > pos) out.push({ s: pos, e: s, c: base.c, b: base.b });
+      out.push({ s: s, e: e, c: r.c || base.c, b: r.b ? 1 : 0 });
+      pos = e;
+    }
+    if (pos < len) out.push({ s: pos, e: len, c: base.c, b: base.b });
+    return out.length ? out : [{ s: 0, e: len, c: base.c, b: base.b }];
+  }
+
+  /** 富文本排版：返回 { lines: [[{t,c,b,w}...]], contentW, contentH }，带缓存 */
+  function richLayout(o, maxWidth) {
+    var runsSig = (o.runs || [])
+      .map(function (r) {
+        return r.s + ":" + r.e + ":" + r.c + ":" + r.b;
+      })
+      .join(",");
+    var key = [
+      o.text,
+      o.fontSize,
+      Math.round(maxWidth),
+      o.color || "",
+      o.bold ? 1 : 0,
+      runsSig
+    ].join("|");
+    if (o._rich && o._rich.key === key) return o._rich;
+
+    var fs = o.fontSize;
+    var runs = textRuns(o);
+    var ri = 0;
+    function styleAt(i) {
+      while (ri < runs.length - 1 && i >= runs[ri].e) ri += 1;
+      var r = runs[ri];
+      return r ? { c: r.c, b: r.b } : textBaseStyle(o);
+    }
+
+    var lines = [];
+    var line = [];
+    var lineW = 0;
+    var chars = Array.from(String(o.text || ""));
+    var idx = 0;
+    for (var ci = 0; ci < chars.length; ci += 1) {
+      var ch = chars[ci];
+      var st = styleAt(idx);
+      if (ch === "\n") {
+        lines.push(line);
+        line = [];
+        lineW = 0;
+        idx += 1;
+        continue;
+      }
+      measureCtx.font = (st.b ? "700 " : "400 ") + fs + "px " + FONT_STACK;
+      var w = measureCtx.measureText(ch).width;
+      if (line.length && lineW + w > maxWidth) {
+        lines.push(line);
+        line = [];
+        lineW = 0;
+      }
+      var last = line[line.length - 1];
+      if (last && last.c === st.c && last.b === st.b) {
+        last.t += ch;
+        last.w += w;
+      } else {
+        line.push({ t: ch, c: st.c, b: st.b, w: w });
+      }
+      lineW += w;
+      idx += ch.length;
+    }
+    lines.push(line);
+    if (!lines.length) lines.push([]);
+    var contentW = 0;
+    for (var li = 0; li < lines.length; li += 1) {
+      var lw = 0;
+      for (var si = 0; si < lines[li].length; si += 1) lw += lines[li][si].w;
+      lines[li].width = lw;
+      if (lw > contentW) contentW = lw;
+    }
+    o._rich = {
+      key: key,
+      lines: lines,
+      contentW: contentW,
+      contentH: lines.length * fs * 1.4
+    };
+    return o._rich;
+  }
+
+  /** 把富文本对象转成 contenteditable 里的 HTML */
+  function editorHtmlFor(o) {
+    var base = textBaseStyle(o);
+    var text = String(o.text || "");
+    var runs = textRuns(o);
+    var html = "";
+    runs.forEach(function (r) {
+      var chunk = escTextHtml(text.slice(r.s, r.e)).replace(/\n/g, "<br>");
+      if (!chunk) return;
+      var style = "";
+      if (r.c !== base.c) style += "color:" + r.c + ";";
+      if (r.b) style += "font-weight:700;";
+      html += style ? '<span style="' + style + '">' + chunk + "</span>" : chunk;
+    });
+    return html;
+  }
+
+  /** 从 contenteditable 里读回纯文本 + 每个字符的样式 */
+  function readEditor() {
+    var root = el.textEdit;
+    var text = "";
+    var runs = [];
+    function push(t, c, b) {
+      if (!t) return;
+      var start = text.length;
+      text += t;
+      var last = runs[runs.length - 1];
+      if (last && last.c === c && last.b === b && last.e === start) last.e = text.length;
+      else runs.push({ s: start, e: text.length, c: c, b: b });
+    }
+    function styleOf(node) {
+      var host = node.nodeType === 1 ? node : node.parentNode;
+      if (!host) return textBaseStyle({});
+      var cs = window.getComputedStyle(host);
+      return {
+        c: rgbToHex(cs.color),
+        b: parseInt(cs.fontWeight, 10) >= 600 ? 1 : 0
+      };
+    }
+    function isEmptyBlock(n) {
+      var t = String(n.textContent || "").replace(/\u00a0/g, " ").trim();
+      return !t && !n.querySelector("img");
+    }
+    function walk(node) {
+      var kids = node.childNodes;
+      for (var i = 0; i < kids.length; i += 1) {
+        var n = kids[i];
+        if (n.nodeType === 3) {
+          var st = styleOf(n);
+          push(n.nodeValue.replace(/\u00a0/g, " "), st.c, st.b);
+        } else if (n.nodeType === 1) {
+          if (n.tagName === "BR") {
+            var sb = styleOf(n);
+            push("\n", sb.c, sb.b);
+            continue;
+          }
+          var block = /^(DIV|P|LI|BLOCKQUOTE|SECTION)$/i.test(n.tagName);
+          if (block) {
+            var sbl = styleOf(n);
+            if (isEmptyBlock(n)) {
+              push("\n", sbl.c, sbl.b);
+              continue;
+            }
+            if (text.length && text.charAt(text.length - 1) !== "\n") push("\n", sbl.c, sbl.b);
+            walk(n);
+            continue;
+          }
+          walk(n);
+        }
+      }
+    }
+    walk(root);
+    // 浏览器常在末尾补换行，去掉多余的尾部空行
+    while (text.length > 1 && text.charAt(text.length - 1) === "\n") text = text.slice(0, -1);
+    var out = [];
+    for (var i = 0; i < runs.length; i += 1) {
+      var r = runs[i];
+      if (r.s >= text.length) break;
+      out.push({ s: r.s, e: Math.min(r.e, text.length), c: r.c, b: r.b });
+    }
+    return { text: text, runs: out };
+  }
+
+  function placeCaretEnd() {
+    try {
+      var r = document.createRange();
+      r.selectNodeContents(el.textEdit);
+      r.collapse(false);
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(r);
+    } catch (e) {}
+  }
+
+  /** 整段样式和基础样式一致时就不用存 runs 了（省空间、走快路径） */
+  function trimRuns(obj, runs) {
+    var base = textBaseStyle(obj);
+    if (!runs || !runs.length) return null;
+    for (var i = 0; i < runs.length; i += 1) {
+      if (runs[i].c !== base.c || (runs[i].b ? 1 : 0) !== base.b) return runs;
+    }
+    return null;
+  }
+
+  /** 编辑框里的内容同步回对象（文字 + 每段样式），再跟着重排 */
+  function syncEditorModel() {
+    if (!textState) return;
+    var parsed = readEditor();
+    var t = textState.obj;
+    t.text = parsed.text;
+    t.runs = trimRuns(t, parsed.runs);
+    delete t._rich;
+    fitEditingTextBox(t);
+    positionText();
+  }
+
+  /** 加粗：编辑中且有选区 → 只加粗选中部分；否则整段 */
+  function toggleBold() {
+    if (textState) {
+      var sel = window.getSelection();
+      var inEditor = sel && sel.anchorNode && el.textEdit.contains(sel.anchorNode);
+      if (sel && !sel.isCollapsed && inEditor) {
+        document.execCommand("bold");
+        syncEditorModel();
+        return true;
+      }
+      textState.obj.bold = textState.obj.bold ? 0 : 1;
+      applyTextStyle();
+      return true;
+    }
+    var t = selectedTextObject();
+    if (t) {
+      // 整段加粗：清掉局部样式，让整段一起变
+      var next = t.bold ? 0 : 1;
+      var idx = objectIndex(t.id);
+      if (idx >= 0) {
+        var copy = cloneObject(t);
+        copy.bold = next;
+        copy.runs = null;
+        delete copy._rich;
+        pushHistory();
+        page.objects[idx] = copy;
+        if (selectedId === t.id) selectedId = copy.id;
+        if (lastTextId === t.id) lastTextId = copy.id;
+        drawAll();
+        drawLive();
+        markDirty();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function selectedTextObject() {
+    if (!page) return null;
+    var id = selectedId || lastTextId;
+    if (!id) return null;
+    for (var i = 0; i < page.objects.length; i += 1) {
+      var o = page.objects[i];
+      if (o && o.id === id && o.type === "text") return o;
+    }
+    return null;
+  }
+
+
   function wrapLines(text, fontSize, maxWidth) {
     measureCtx.font = fontSize + "px " + FONT_STACK;
     var out = [];
@@ -2630,6 +2965,10 @@
   function textLayout(obj, outerWidth) {
     var inner = textInnerWidth(outerWidth);
     var lines = wrapLines(obj.text, obj.fontSize, inner);
+    if (isRichText(obj)) {
+      var rich = richLayout(obj, inner);
+      return { lines: lines, contentW: rich.contentW, contentH: rich.contentH };
+    }
     var m = measureLines(lines, obj.fontSize);
     return { lines: lines, contentW: m.contentW, contentH: m.contentH };
   }
@@ -2657,17 +2996,23 @@
     var minW = Math.max(48, obj.fontSize * 2.4 + TEXT_PAD * 2);
     var raw = String(obj.text || "");
     var rawLines = raw.split("\n");
-    measureCtx.font = obj.fontSize + "px " + FONT_STACK;
     var contentW = 0;
-    for (var i = 0; i < rawLines.length; i++) {
-      contentW = Math.max(contentW, measureCtx.measureText(rawLines[i]).width);
+    if (isRichText(obj)) {
+      contentW = richLayout(obj, 1e7).contentW;
+    } else {
+      measureCtx.font = obj.fontSize + "px " + FONT_STACK;
+      for (var i = 0; i < rawLines.length; i++) {
+        contentW = Math.max(contentW, measureCtx.measureText(rawLines[i]).width);
+      }
     }
     var w = Math.min(maxW, Math.max(minW, Math.ceil(contentW) + TEXT_PAD * 2));
     var lines = wrapLines(raw, obj.fontSize, textInnerWidth(w));
     obj.w = w;
+    var contentH = lines.length * obj.fontSize * 1.4;
+    if (isRichText(obj)) contentH = richLayout(obj, textInnerWidth(w)).contentH;
     obj.h = Math.max(
       obj.fontSize * 1.4 + TEXT_PAD * 2,
-      lines.length * obj.fontSize * 1.4 + TEXT_PAD * 2
+      contentH + TEXT_PAD * 2
     );
     obj.lines = lines;
     if (obj.x + obj.w > boardWidth()) {
@@ -2708,6 +3053,7 @@
     el.textEdit.style.fontSize = fs + "px";
     el.textEdit.style.lineHeight = "1.4";
     el.textEdit.style.color = t.color;
+    el.textEdit.style.fontWeight = t.bold ? "700" : "400";
     el.textEdit.style.caretColor = t.color;
     el.textEdit.style.background = "transparent";
     el.textEdit.style.boxShadow = "none";
@@ -2787,12 +3133,14 @@
     };
     selectedId = null;
     el.textEdit.hidden = false;
-    el.textEdit.value = obj.text;
+    el.textEdit.innerHTML = editorHtmlFor(obj);
     positionText();
     el.textEdit.focus();
-    var len = el.textEdit.value.length;
+    placeCaretEnd();
+    // 手机上工具条是横向滚动的：开始写字时把颜色 / 加粗滚回可见位置
     try {
-      el.textEdit.setSelectionRange(len, len);
+      var ctl = document.querySelector(".cwb-head__controls");
+      if (ctl && ctl.scrollWidth > ctl.clientWidth) ctl.scrollLeft = 0;
     } catch (err) {}
     drawAll();
     drawLive();
@@ -2801,10 +3149,14 @@
   function commitText() {
     if (!textState) return;
     var st = textState;
-    var raw = el.textEdit.value.replace(/\r\n/g, "\n");
+    var parsed = readEditor();
+    var raw = parsed.text;
+    st.obj.text = raw;
+    st.obj.runs = trimRuns(st.obj, parsed.runs);
+    delete st.obj._rich;
     textState = null;
     el.textEdit.hidden = true;
-    el.textEdit.value = "";
+    el.textEdit.innerHTML = "";
 
     // 编辑时原对象被临时移出画布；提交 / 取消前先放回，历史快照才完整
     if (st.removed && st.original) {
@@ -2877,6 +3229,8 @@
       old.text === next.text &&
       old.fontSize === next.fontSize &&
       old.color === next.color &&
+      old.bold === next.bold &&
+      JSON.stringify(old.runs || null) === JSON.stringify(next.runs || null) &&
       Math.abs((old.w || 0) - next.w) < 1 &&
       Math.abs((old.h || 0) - next.h) < 1
     ) {
@@ -2898,7 +3252,7 @@
     var st = textState;
     textState = null;
     el.textEdit.hidden = true;
-    el.textEdit.value = "";
+    el.textEdit.innerHTML = "";
     if (st.removed && st.original) {
       var at = clamp(st.index, 0, page.objects.length);
       page.objects.splice(at, 0, st.original);
@@ -3112,6 +3466,52 @@
   var colorButtons = [];
   var customColorInput = null;
 
+  /* 点颜色 / 加粗按钮时不要抢走文字编辑框的焦点：
+     桌面上靠 mousedown preventDefault，手机上还要拦 pointerdown / touchstart，
+     否则一按按钮输入框就失焦、选区丢失，局部颜色 / 加粗就无从谈起。 */
+  function bindPressNoBlur(btn, fn) {
+    var handled = 0;
+    function fire() {
+      handled = Date.now();
+      fn();
+    }
+    btn.addEventListener("pointerdown", function (e) {
+      // 鼠标和触摸都会在 pointerdown 时把焦点挪走，这里统一拦掉
+      e.preventDefault();
+    });
+    btn.addEventListener(
+      "mousedown",
+      function (e) {
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+    btn.addEventListener(
+      "touchstart",
+      function (e) {
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+    btn.addEventListener("pointerup", function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      fire();
+    });
+    btn.addEventListener(
+      "touchend",
+      function (e) {
+        e.preventDefault();
+        if (Date.now() - handled < 400) return;
+        fire();
+      },
+      { passive: false }
+    );
+    btn.addEventListener("click", function () {
+      if (Date.now() - handled < 400) return;
+      fire();
+    });
+  }
+
   function buildColors() {
     if (!el.colors) return;
     colorButtons = [];
@@ -3124,7 +3524,7 @@
       b.setAttribute("aria-label", "颜色：" + c.name);
       b.innerHTML = '<span class="cwb-color__dot"></span>';
       b.querySelector(".cwb-color__dot").style.setProperty("--cwb-swatch", c.hex);
-      b.addEventListener("click", function () {
+      bindPressNoBlur(b, function () {
         setColor(c.hex);
         closePopovers();
       });
@@ -3160,6 +3560,14 @@
   function recolorActiveInk(hex) {
     if (!page) return false;
     if (textState) {
+      // 编辑框里选中了部分文字：只改这部分
+      var sel = window.getSelection();
+      var inEditor = sel && sel.anchorNode && el.textEdit.contains(sel.anchorNode);
+      if (sel && !sel.isCollapsed && inEditor) {
+        document.execCommand("foreColor", false, hex);
+        syncEditorModel();
+        return true;
+      }
       textState.obj.color = hex;
       applyTextStyle();
       drawAll();
@@ -3193,6 +3601,11 @@
         if (lidx < 0) continue;
         var lc = cloneObject(targets[lj]);
         lc.color = hex;
+        if (lc.type === "text") {
+          // 整块换色：清掉局部样式，否则局部 run 会盖住新颜色
+          lc.runs = null;
+          delete lc._rich;
+        }
         page.objects[lidx] = lc;
       }
       drawAll();
@@ -3226,6 +3639,11 @@
     var idx = objectIndex(target.id);
     var copy = cloneObject(target);
     copy.color = hex;
+    if (copy.type === "text") {
+      // 整段换色：清掉局部样式，否则局部 run 会盖住新颜色
+      copy.runs = null;
+      delete copy._rich;
+    }
     page.objects[idx] = copy;
     if (copy.type === "text") lastTextId = copy.id;
     if (selectedId === target.id) selectedId = copy.id;
@@ -5741,19 +6159,16 @@
     });
 
     el.textEdit.addEventListener("input", function () {
-      if (!textState) return;
-      textState.obj.text = el.textEdit.value.replace(/\r\n/g, "\n");
-      fitEditingTextBox(textState.obj);
-      positionText();
+      syncEditorModel();
     });
-    el.textEdit.addEventListener("paste", function () {
-      window.setTimeout(function () {
-        if (!textState) return;
-        var t = textState.obj;
-        t.text = el.textEdit.value.replace(/\r\n/g, "\n");
-        fitEditingTextBox(t);
-        positionText();
-      }, 0);
+    el.textEdit.addEventListener("paste", function (e) {
+      // 只接受纯文本，避免把外部样式 / 图片粘进来
+      e.preventDefault();
+      var txt = "";
+      try {
+        txt = (e.clipboardData || window.clipboardData).getData("text") || "";
+      } catch (err) {}
+      if (txt) document.execCommand("insertText", false, txt);
     });
     el.textEdit.addEventListener(
       "wheel",
@@ -5912,6 +6327,18 @@
 
   buildTools();
   buildColors();
+  try {
+    var boldBtnEl = byId("cwbBoldBtn");
+    if (boldBtnEl) {
+      bindPressNoBlur(boldBtnEl, function () {
+        toggleBold();
+        boldBtnEl.setAttribute(
+          "aria-pressed",
+          textState && textState.obj.bold ? "true" : "false"
+        );
+      });
+    }
+  } catch (err) {}
   buildWidths();
   buildBgSwatches();
   bind();
@@ -5953,6 +6380,14 @@
             : null,
           pages: doc ? doc.pages.length : 0
         };
+      },
+      objects: function () {
+        return page ? page.objects : [];
+      },
+      textState: function () {
+        return textState
+          ? { text: textState.obj.text, runs: textState.obj.runs || null }
+          : null;
       }
     };
   } catch (err) {}
