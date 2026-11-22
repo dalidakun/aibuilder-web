@@ -1841,3 +1841,30 @@ html.cwb-open .cwb-launch {
     height: 32px;
   }
 }
+
+/* 手机：背景切换放到「扩展」左边（两枚图标左右互换） */
+@media (max-width: 900px) {
+  .cwb-colors.cwb-colors--inline {
+    order: 1;
+  }
+
+  .cwb-head__sep {
+    order: 2;
+  }
+
+  .cwb-bgtoggle {
+    order: 3;
+  }
+
+  .cwb-extendbtn {
+    order: 4;
+  }
+
+  .cwb-tools-inline {
+    order: 5;
+  }
+
+  .cwb-opts {
+    order: 6;
+  }
+}
