@@ -1815,3 +1815,29 @@ html.cwb-open .cwb-launch {
     display: none !important;
   }
 }
+
+/* 手机：把工具栏的行高和留白再压一压，画布多留点可操作空间 */
+@media (max-width: 900px) {
+  .cwb-head {
+    padding-bottom: 1px;
+    row-gap: 1px;
+  }
+
+  /* 「填充」按钮只在矩形 / 椭圆时出现；它藏起来时整块 opts 不占位
+     （否则会白白多出 10px 的一行留白） */
+  .cwb-opts:has(> .cwb-fillbtn[hidden]) {
+    display: none;
+  }
+
+  .cwb-opts {
+    padding: 0;
+  }
+
+  .cwb-tool {
+    height: 32px;
+  }
+
+  .cwb-boldbtn {
+    height: 32px;
+  }
+}
