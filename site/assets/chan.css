@@ -781,6 +781,9 @@ body.chan-page {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 固定给滚动条留出位置：写注释弹层打开时会临时锁滚动（overflow:hidden），
+     没有这一行桌面端滚动条会突然消失，正文宽度一变整页就“跳闪”一下 */
+  scrollbar-gutter: stable;
   padding: 2px 10px 104px 2px;
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;

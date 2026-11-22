@@ -916,12 +916,23 @@
     }, 1400);
   }
 
+  /* 目标已经在可视区域里就别再滚了——发布后自动定位时，
+     明明就在眼前还要"滑一下"，看着就像页面跳了一下 */
+  function alreadyInView(el) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    var box = scrollBox ? scrollBox.getBoundingClientRect() : null;
+    var top = box ? box.top : 0;
+    var bottom = box ? box.bottom : window.innerHeight;
+    return r.bottom > top + 8 && r.top < bottom - 8;
+  }
+
   function locate(id) {
     var sec = activeSection();
     if (!sec) return;
     var mark = findMark(sec, id);
     if (mark) {
-      mark.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!alreadyInView(mark)) mark.scrollIntoView({ block: "center", behavior: "smooth" });
       flashMark(mark);
       return;
     }
@@ -929,7 +940,7 @@
     var pi = annoHost[id];
     var g = pi === undefined ? null : groups[pi];
     if (g && g.el) {
-      g.el.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!alreadyInView(g.el)) g.el.scrollIntoView({ block: "center", behavior: "smooth" });
       flashChip(pi);
       return;
     }
@@ -1154,12 +1165,23 @@
     if (pageScrollLock) return;
     var sc = document.getElementById("chanScroll");
     if (!sc) return;
-    pageScrollLock = { el: sc, overflow: sc.style.overflow };
+    pageScrollLock = { el: sc, overflow: sc.style.overflow, padRight: sc.style.paddingRight };
+    // 不支持 scrollbar-gutter 的浏览器：用右内边距补上滚动条宽度，
+    // 否则锁滚动时滚动条消失、正文突然变宽，看着就是“跳一下”
+    var gutters = window.CSS && CSS.supports && CSS.supports("scrollbar-gutter", "stable");
+    if (!gutters) {
+      var sbw = sc.offsetWidth - sc.clientWidth;
+      if (sbw > 0) {
+        var pad = parseFloat(window.getComputedStyle(sc).paddingRight) || 0;
+        sc.style.paddingRight = pad + sbw + "px";
+      }
+    }
     sc.style.overflow = "hidden";
   }
   function unlockPageScroll() {
     if (!pageScrollLock) return;
     pageScrollLock.el.style.overflow = pageScrollLock.overflow || "";
+    pageScrollLock.el.style.paddingRight = pageScrollLock.padRight || "";
     pageScrollLock = null;
   }
 
