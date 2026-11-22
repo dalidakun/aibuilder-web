@@ -114,7 +114,7 @@
     unauthorized: '登录已过期，请重新登录',
     insufficient_balance: '可用余额不足',
     min_notional: '名义价值需 ≥ 10',
-    bad_qty: '数量不合法',
+    bad_qty: '金额不合法',
     bad_price: '价格不合法',
     bad_amount: '重置金额不合法',
     price_deviation: '价格偏离过大，请稍后重试',
