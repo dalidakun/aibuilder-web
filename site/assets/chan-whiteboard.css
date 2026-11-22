@@ -1926,3 +1926,39 @@ html.cwb-open .cwb-launch {
     background: rgba(34, 48, 42, 0.9);
   }
 }
+
+/* 手机：上下箭头再抬高一些、去掉所有底色/阴影/位移效果，只留箭头本身 */
+@media (max-width: 900px) {
+  .cwb-scrollnav {
+    right: 12px;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .cwb-navarrow,
+  .cwb.is-dark-bg .cwb-navarrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    filter: none;
+    opacity: 0.92;
+  }
+
+  .cwb-navarrow:hover,
+  .cwb-navarrow:active {
+    transform: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .cwb-navarrow.is-disabled {
+    opacity: 0.92;
+  }
+
+  .cwb-navarrow svg {
+    width: 22px;
+    height: 22px;
+  }
+}
