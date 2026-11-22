@@ -1066,6 +1066,183 @@
     }
   }
 
+  /* ---------------- 手机：长按选整句（完全不走系统选区） ----------------
+     只要出现系统选区，浏览器就会带出「复制 / 全选 / 网页搜索」菜单和
+     「轻触搜索」底条，网页没法关。所以触摸设备上把正文的 user-select 关掉，
+     由页面自己选：长按 → 选中手指下的那一句 → 自己的高亮 + 「注释 / 复制」。 */
+  var touchSelectEnabled = coarsePointer && canHighlight();
+  var lastTouchSelectAt = 0;
+  try {
+    if (touchSelectEnabled && document.documentElement) {
+      document.documentElement.classList.add("chan-touch");
+    }
+  } catch (e) {}
+
+  function caretRangeAtPoint(x, y) {
+    try {
+      if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+      if (document.caretPositionFromPoint) {
+        var p = document.caretPositionFromPoint(x, y);
+        if (!p) return null;
+        var r = document.createRange();
+        r.setStart(p.offsetNode, p.offset);
+        r.collapse(true);
+        return r;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function proseBlockAt(node) {
+    var el = node && node.nodeType === 1 ? node : node.parentElement;
+    if (!el || !el.closest) return null;
+    var prose = el.closest(".chan-prose");
+    if (!prose) return null;
+    var cur = el;
+    while (cur && cur !== prose) {
+      if (
+        /^(P|LI|BLOCKQUOTE|H1|H2|H3|H4|H5|H6|TD|PRE|DD|DT)$/.test(cur.tagName)
+      ) {
+        return cur;
+      }
+      cur = cur.parentElement;
+    }
+    return prose;
+  }
+
+  function textOffsetIn(root, node, offset) {
+    try {
+      var r = document.createRange();
+      r.selectNodeContents(root);
+      r.setEnd(node, offset);
+      return r.toString().length;
+    } catch (e) {
+      return -1;
+    }
+  }
+
+  function rangeFromOffsets(root, start, end) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var pos = 0;
+    var startNode = null;
+    var startOff = 0;
+    var endNode = null;
+    var endOff = 0;
+    var node;
+    while ((node = walker.nextNode())) {
+      var len = node.nodeValue.length;
+      if (startNode === null && pos + len >= start) {
+        startNode = node;
+        startOff = Math.max(0, start - pos);
+      }
+      if (pos + len >= end) {
+        endNode = node;
+        endOff = Math.max(0, end - pos);
+        break;
+      }
+      pos += len;
+    }
+    if (!startNode || !endNode) return null;
+    var r = document.createRange();
+    r.setStart(startNode, Math.min(startOff, startNode.nodeValue.length));
+    r.setEnd(endNode, Math.min(endOff, endNode.nodeValue.length));
+    return r;
+  }
+
+  function pickSentenceAt(x, y) {
+    if (!dialog.hidden) return;
+    var hit = caretRangeAtPoint(x, y);
+    if (!hit) return;
+    var block = proseBlockAt(hit.startContainer);
+    if (!block) return;
+    var text = String(block.textContent || "");
+    if (!text.trim()) return;
+    var off = textOffsetIn(block, hit.startContainer, hit.startOffset);
+    if (off < 0) return;
+    function isEnd(ch) {
+      return /[。！？!?；;…\n]/.test(ch);
+    }
+    var start = Math.min(off, text.length);
+    var end = start;
+    while (start > 0 && !isEnd(text.charAt(start - 1))) start -= 1;
+    while (end < text.length && !isEnd(text.charAt(end))) end += 1;
+    if (end < text.length) end += 1;
+    while (start < end && /\s/.test(text.charAt(start))) start += 1;
+    while (end > start && /\s/.test(text.charAt(end - 1))) end -= 1;
+    if (end - start < 1) return;
+    var range = rangeFromOffsets(block, start, end);
+    if (!range) return;
+    var sec = activeSection();
+    if (!sec || !rangeHits(sec, range)) return;
+    var anchor = anchorFromRange(sec, range);
+    var quoteRaw = range.toString();
+    var quote = normSpace(quoteRaw);
+    if (!anchor || !quote) return;
+    pending = { anchor: anchor, quote: quote.slice(0, 400), full: quoteRaw.trim() };
+    clearSelHighlight();
+    try {
+      CSS.highlights.set("chan-sel", new Highlight(range.cloneRange()));
+      var sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+    } catch (e) {}
+    showTip(range);
+    lastTouchSelectAt = Date.now();
+    try {
+      if (navigator.vibrate) navigator.vibrate(8);
+    } catch (e) {}
+  }
+
+  if (touchSelectEnabled && reader) {
+    var touchTimer = 0;
+    var touchPoint = null;
+    function cancelTouchSelect() {
+      window.clearTimeout(touchTimer);
+      touchTimer = 0;
+      touchPoint = null;
+    }
+    reader.addEventListener(
+      "touchstart",
+      function (e) {
+        if (dialog && !dialog.hidden) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        var t = e.touches[0];
+        var el = e.target;
+        if (el && el.closest && el.closest("input, textarea, select, button, a")) return;
+        if (!(el && el.closest && el.closest(".chan-prose"))) return;
+        touchPoint = { x: t.clientX, y: t.clientY };
+        window.clearTimeout(touchTimer);
+        touchTimer = window.setTimeout(function () {
+          var p = touchPoint;
+          touchPoint = null;
+          if (p) pickSentenceAt(p.x, p.y);
+        }, 450);
+      },
+      { passive: true }
+    );
+    reader.addEventListener(
+      "touchmove",
+      function (e) {
+        if (!touchPoint) return;
+        var t = e.touches[0];
+        if (
+          Math.abs(t.clientX - touchPoint.x) > 10 ||
+          Math.abs(t.clientY - touchPoint.y) > 10
+        ) {
+          cancelTouchSelect();
+        }
+      },
+      { passive: true }
+    );
+    reader.addEventListener("touchend", cancelTouchSelect, { passive: true });
+    reader.addEventListener("touchcancel", cancelTouchSelect, { passive: true });
+    // 长按正文时浏览器自己的菜单（轻触搜索 / 上下文菜单）也拦掉
+    reader.addEventListener("contextmenu", function (e) {
+      if (e.target && e.target.closest && e.target.closest(".chan-prose")) {
+        e.preventDefault();
+      }
+    });
+  }
+
   var selTimer = 0;
   function scheduleCheck(delay) {
     if (selTimer) window.clearTimeout(selTimer);
@@ -1567,6 +1744,8 @@
 
   // 点正文里的标记 → 展开标记所在段落的浮层，并把这一条滚进视野
   reader.addEventListener("click", function (e) {
+    // 长按选句后紧跟着的 click 不算"点标记"，别顺手把浮层打开
+    if (Date.now() - lastTouchSelectAt < 800) return;
     var target = e.target;
     var chip = target.closest ? target.closest("button.chan-para-anno") : null;
     if (chip) {

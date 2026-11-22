@@ -1350,9 +1350,17 @@ body.chan-page {
   color: var(--text);
 }
 
-/* 手机上长按选中文字时，别让系统弹出「拷贝 / 全选 / 网页搜索」那个小条
-   （iOS 的 callout 可以关；选中后的系统工具条会在抬手时用下面的高亮替换掉） */
+/* 手机上长按选中文字时，别让系统弹出「拷贝 / 全选 / 网页搜索」那个小条 */
 .chan-reader {
+  -webkit-touch-callout: none;
+}
+
+/* 触摸设备：正文关掉系统选区（否则浏览器一定会带出选择菜单和「轻触搜索」底条），
+   长按改由页面自己选句，见 chan-annotations.js 里的 pickSentenceAt */
+.chan-touch .chan-prose,
+.chan-touch .chan-prose * {
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-touch-callout: none;
 }
 
