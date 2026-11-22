@@ -1305,6 +1305,9 @@ body.chan-page {
 .chan-anno-tip {
   position: fixed;
   z-index: 88;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 4px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1332,6 +1335,30 @@ body.chan-page {
 
 .chan-anno-tip__btn:hover {
   background: var(--accent-deep);
+}
+
+/* 「复制」次级按钮：白底描边，不抢「注释」的主按钮 */
+.chan-anno-tip__btn--copy {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+
+.chan-anno-tip__btn--copy:hover {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+/* 手机上长按选中文字时，别让系统弹出「拷贝 / 全选 / 网页搜索」那个小条
+   （iOS 的 callout 可以关；选中后的系统工具条会在抬手时用下面的高亮替换掉） */
+.chan-reader {
+  -webkit-touch-callout: none;
+}
+
+/* 自定义选中高亮：用 CSS Highlight 画，不碰正文 DOM */
+::highlight(chan-sel) {
+  background-color: rgba(48, 92, 56, 0.18);
 }
 
 /* 正文里已注释的文字 */

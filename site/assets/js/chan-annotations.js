@@ -28,6 +28,7 @@
 
   var tip = document.getElementById("chanAnnoTip");
   var tipBtn = document.getElementById("chanAnnoAdd");
+  var tipCopy = document.getElementById("chanAnnoCopy");
 
   var dialog = document.getElementById("chanAnnoDialog");
   var dialogBox = document.querySelector(".chan-anno-dialog__box");
@@ -979,6 +980,29 @@
     if (!tip) return;
     tip.hidden = true;
     pending = null;
+    clearSelHighlight();
+  }
+
+  /* 手机上：录下选区后用 CSS Highlight 自己画高亮，再把系统选区清掉，
+     这样浏览器自带的「复制 / 全选 / 网页搜索」小条就被收起来了 */
+  var coarsePointer = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+
+  function canHighlight() {
+    return !!(window.CSS && window.CSS.highlights && typeof window.Highlight === "function");
+  }
+
+  function hasSelHighlight() {
+    try {
+      return !!(window.CSS && CSS.highlights && CSS.highlights.has && CSS.highlights.has("chan-sel"));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clearSelHighlight() {
+    try {
+      if (window.CSS && CSS.highlights && CSS.highlights.delete) CSS.highlights.delete("chan-sel");
+    } catch (e) {}
   }
 
   function showTip(range) {
@@ -1007,7 +1031,8 @@
     if (!dialog.hidden) return;
     var sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      hideTip();
+      // 已经换成自己的高亮了：别再因为"选区为空"把提示收掉
+      if (!hasSelHighlight()) hideTip();
       return;
     }
     var range = sel.getRangeAt(0);
@@ -1028,8 +1053,17 @@
       hideTip();
       return;
     }
-    pending = { anchor: anchor, quote: quote.slice(0, 400) };
+    pending = { anchor: anchor, quote: quote.slice(0, 400), full: quote };
     showTip(range);
+    // 手机：把系统选区换成自己的高亮，顺手把浏览器那排选择菜单收掉
+    if (coarsePointer && canHighlight()) {
+      try {
+        var keep = range.cloneRange();
+        CSS.highlights.set("chan-sel", new Highlight(keep));
+        var s2 = window.getSelection();
+        if (s2 && s2.removeAllRanges) s2.removeAllRanges();
+      } catch (e) {}
+    }
   }
 
   var selTimer = 0;
@@ -1393,6 +1427,51 @@
       openCompose();
     });
   }
+  // 旧的 execCommand 兜底：手机浏览器 / 非安全上下文里 clipboard API 可能不可用
+  function execCopyFallback(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.left = "-1000px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (err) {}
+  }
+
+  if (tipCopy) {
+    tipCopy.addEventListener("click", function (e) {
+      e.preventDefault();
+      // 点按钮时系统选区可能已经收起来了，用弹出时记下的原文更稳
+      var text = (pending && pending.full) || "";
+      if (!text) {
+        var sel = window.getSelection();
+        text = sel ? sel.toString() : "";
+      }
+      if (!text) return;
+      var done = function () {
+        toast("已复制");
+        hideTip();
+        try {
+          var s = window.getSelection();
+          if (s) s.removeAllRanges();
+        } catch (err) {}
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          execCopyFallback(text);
+          done();
+        });
+      } else {
+        execCopyFallback(text);
+        done();
+      }
+    });
+  }
 
   if (dlgCancel) dlgCancel.addEventListener("click", closeCompose);
   if (dlgClose) dlgClose.addEventListener("click", closeCompose);
@@ -1461,6 +1540,17 @@
     if (tip && tip.contains(e.target)) return;
     scheduleCheck(260);
   });
+  // 点别处：提示和自己的高亮一起收起
+  document.addEventListener(
+    "pointerdown",
+    function (e) {
+      if (!tip || tip.hidden) return;
+      if (tip.contains(e.target)) return;
+      if (dialog && !dialog.hidden) return;
+      hideTip();
+    },
+    true
+  );
   document.addEventListener("keyup", function (e) {
     if (e.shiftKey || e.key === "Shift") scheduleCheck(30);
   });
