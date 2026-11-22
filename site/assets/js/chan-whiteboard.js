@@ -4117,7 +4117,7 @@
         var nw = irec && irec.img ? irec.img.naturalWidth : 0;
         if (nw && nw / io.w > need) need = nw / io.w;
       }
-      need = Math.min(need, 6);
+      need = Math.min(need, 10);
       var scale = Math.min(need, 12000 / Math.max(b.w, b.h));
       scale = Math.max(0.08, scale);
       var cw = Math.max(1, Math.round(b.w * scale));
