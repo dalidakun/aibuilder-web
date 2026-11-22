@@ -1606,6 +1606,12 @@ body.is-fs {
   min-width: 0;
 }
 
+/* 「＋ 添加均线 / 重置」的容器：桌面端不建盒，两个按钮还是图例那一行的行内项；
+   手机端整块被绝对定位到工具条那一行的左侧（见窄屏媒体查询） */
+.chart-ind-tools {
+  display: contents;
+}
+
 .ma-toggle {
   pointer-events: auto;
   padding: 2px 6px;
@@ -3377,10 +3383,22 @@ body.is-fs .review-tab {
     font-size: 10.5px;
   }
 
-  /* 窄屏：读数在自己宽度里换行，按钮换到下一行 */
+  /* 窄屏：读数在自己宽度里换行 */
   .chart__ind-row {
     flex: 1 1 100%;
     gap: 2px 3px;
+  }
+
+  /* 「＋ 添加均线 / 重置」挪到工具栏那一行的左侧（和右上角图标同一水平线），
+     不再占图例下面的一行，K 线能多露一截 */
+  .chart-ind-tools {
+    display: flex;
+    position: absolute;
+    left: 0;
+    top: -30px;
+    height: 28px;
+    align-items: center;
+    gap: 6px;
   }
 
   /* 手机上没有右键，「右键 K 线上的均线也可以删除」这句提示没意义 */
