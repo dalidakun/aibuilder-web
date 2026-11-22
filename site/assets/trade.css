@@ -3855,3 +3855,20 @@ body.is-fs .review-tab {
   font-size: 11px;
 }
 
+/* ---------------------- 手机端：缩放只给走势图 ----------------------
+   手机上双指捏合，浏览器默认会放大整个页面（字号、按钮、工具栏一起变大），
+   看着像页面错乱。这里把整页的缩放关掉：
+   - body 只保留平移，捏合不再触发浏览器缩放，也不触发双击放大；
+   - 走势图容器留 pan-y：上下还能滚页面，横向拖动和捏合交给图表库自己处理；
+   - iOS Safari 不认 viewport 的 user-scalable=no，另有 trade.js 里的 gesture 兜底。 */
+.page-trade {
+  touch-action: pan-x pan-y;
+}
+
+.page-trade .chartwrap,
+.page-trade .chart,
+.page-trade #chart,
+.page-trade #chartMacd {
+  touch-action: pan-y;
+}
+

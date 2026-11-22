@@ -2429,6 +2429,19 @@
     }
   } catch (e) {}
 
+  // 手机端：双指捏合只缩放走势图，别把整页（字号、按钮、工具栏）一起放大。
+  // viewport 的 user-scalable=no 和 CSS 的 touch-action 已经挡住大部分浏览器，
+  // 但 iOS Safari 这两样都不认，这里再用多指 touchmove / 私有 gesture 事件兜底。
+  // 只拦默认行为、不 stopPropagation，图表库自己的 pinch 缩放照常收到事件。
+  try {
+    var blockDefault = function (e) { e.preventDefault(); };
+    document.addEventListener('gesturestart', blockDefault, { passive: false });
+    document.addEventListener('gesturechange', blockDefault, { passive: false });
+    document.addEventListener('touchmove', function (e) {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+  } catch (e) {}
+
   // 历史开平仓点统一用黑色
   var TRADE_COLOR = '#1A1A1A';
 
