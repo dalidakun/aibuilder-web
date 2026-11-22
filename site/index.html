@@ -171,6 +171,12 @@
         </div>
 
         <div class="order__qtyrow" id="qtyRow">
+          <!-- 数量框上方右侧：按已用仓位算出来的可用余额 -->
+          <div class="order__avail" id="orderAvail">
+            <span>可用余额</span>
+            <b id="qtyAvail">--</b>
+            <i>USDT</i>
+          </div>
           <label class="field field--qty">
             <em class="field__prefix">数量</em>
             <input type="text" inputmode="decimal" id="fAmount" placeholder="0.00" autocomplete="off" aria-label="数量">

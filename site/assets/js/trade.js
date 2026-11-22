@@ -5751,6 +5751,8 @@
     var pct = base ? (pnl / base) * 100 : 0;
     setNum('acctEquity', eq, 2);
     setNum('acctCash', a.cash, 2);
+    // 数量框上方那份「可用余额」：和右上角账户概览同源，开平仓后一起刷新
+    setNum('qtyAvail', a.cash, 2);
     var ePnl = $('acctPnl');
     if (ePnl) {
       ePnl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
