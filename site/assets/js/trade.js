@@ -4293,11 +4293,16 @@
       });
     }
 
-    // 均线数值已经挪到图例里了，这个按钮只剩「添加一条均线」
+    // 均线数值已经挪到图例里了，这个按钮只剩「添加一条均线」；开着时再点一次收起
     var maToggle = $('maToggle');
     if (maToggle) {
       maToggle.addEventListener('click', function (e) {
         e.stopPropagation();
+        var pop = $('maPop');
+        if (pop && !pop.hidden && !Ind.editing) {
+          closeMenus();
+          return;
+        }
         openMaPop(0, maToggle);
       });
     }
