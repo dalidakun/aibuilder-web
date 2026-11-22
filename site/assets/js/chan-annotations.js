@@ -1059,24 +1059,35 @@
   /* 注释弹层可以按住标题栏拖动，但不会跑出屏幕 */
   function setupDialogDrag() {
     if (!dialogBox || !dialogBar) return;
-    var startX = 0;
-    var startY = 0;
-    var baseX = 0;
-    var baseY = 0;
-    var pressed = false;
-    var dragging = false;
+    var drag = null;
+
+    // 当前已经拖出去的位移（transform 里记着上次拖到的位置）
+    function currentOffset() {
+      var m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(dialogBox.style.transform || "");
+      return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : { x: 0, y: 0 };
+    }
 
     function onDown(e) {
       if (e.button !== undefined && e.button !== 0) return;
       if (dialog.hidden) return;
+      var off = currentOffset();
+      // 先临时清掉 transform 量一次「没拖动时的位置」，这样第二次拖是从当前位置接着走，
+      // 不会把上一次的位移丢掉、一下弹回首次显示的位置
+      var saved = dialogBox.style.transform;
+      dialogBox.style.transform = "";
       var rect = dialogBox.getBoundingClientRect();
-      baseX = rect.left;
-      baseY = rect.top;
-      startX = e.clientX;
-      startY = e.clientY;
-      pressed = true;
-      // 先不算拖动：轻点标题栏（手指难免晃一两像素）不能让弹层抖一下
-      dragging = false;
+      dialogBox.style.transform = saved;
+      drag = {
+        startX: e.clientX,
+        startY: e.clientY,
+        offX: off.x,
+        offY: off.y,
+        baseLeft: rect.left,
+        baseTop: rect.top,
+        w: rect.width,
+        h: rect.height,
+        moved: false
+      };
       try {
         dialogBar.setPointerCapture(e.pointerId);
       } catch (err) {}
@@ -1084,28 +1095,31 @@
     }
 
     function onMove(e) {
-      if (!pressed) return;
-      if (!dragging) {
-        if (Math.abs(e.clientX - startX) < 5 && Math.abs(e.clientY - startY) < 5) return;
-        dragging = true;
+      if (!drag) return;
+      var dx = e.clientX - drag.startX;
+      var dy = e.clientY - drag.startY;
+      if (!drag.moved) {
+        // 轻点标题栏（手抖一两像素）不算拖动
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+        drag.moved = true;
       }
-      var w = dialogBox.offsetWidth;
-      var h = dialogBox.offsetHeight;
-      var left = baseX + e.clientX - startX;
-      var top = baseY + e.clientY - startY;
-      left = Math.min(Math.max(left, 8), Math.max(8, window.innerWidth - w - 8));
-      top = Math.min(Math.max(top, 8), Math.max(8, window.innerHeight - h - 8));
+      var left = drag.baseLeft + drag.offX + dx;
+      var top = drag.baseTop + drag.offY + dy;
+      left = Math.min(Math.max(left, 8), Math.max(8, window.innerWidth - drag.w - 8));
+      top = Math.min(Math.max(top, 8), Math.max(8, window.innerHeight - drag.h - 8));
       dialogBox.style.transform =
-        "translate(" + (left - baseX) + "px," + (top - baseY) + "px)";
+        "translate(" + (left - drag.baseLeft) + "px," + (top - drag.baseTop) + "px)";
     }
 
     function onUp(e) {
-      pressed = false;
-      if (!dragging) return;
-      dragging = false;
-      try {
-        dialogBar.releasePointerCapture(e.pointerId);
-      } catch (err) {}
+      if (!drag) return;
+      var moved = drag.moved;
+      drag = null;
+      if (moved) {
+        try {
+          dialogBar.releasePointerCapture(e.pointerId);
+        } catch (err) {}
+      }
     }
 
     dialogBar.addEventListener("pointerdown", onDown);
