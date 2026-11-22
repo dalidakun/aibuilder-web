@@ -898,7 +898,7 @@
             (r.side === "long" ? "多" : "空") +
             " · 盈亏 " +
             fmtMoney(r.pnl) +
-            " USDT（" +
+            "（" +
             fmtPct(r.pct) +
             "）</h2>"
         );
@@ -909,7 +909,7 @@
             fmtPrice(r.exit) +
             " · 数量 " +
             r.qty +
-            " BTC · 持仓 " +
+            " · 持仓 " +
             periodText(r.openAt ? (r.at - r.openAt) / 86400000 : 0) +
             "</p>"
         );

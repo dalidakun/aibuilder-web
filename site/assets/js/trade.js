@@ -113,7 +113,7 @@
   var MSG = {
     unauthorized: '登录已过期，请重新登录',
     insufficient_balance: '可用余额不足',
-    min_notional: '名义价值需 ≥ 10 USDT',
+    min_notional: '名义价值需 ≥ 10',
     bad_qty: '数量不合法',
     bad_price: '价格不合法',
     bad_amount: '重置金额不合法',
@@ -505,7 +505,7 @@
     }
     if ($('high24')) $('high24').textContent = fmtPrice(high);
     if ($('low24')) $('low24').textContent = fmtPrice(low);
-    if ($('vol24')) $('vol24').textContent = fmtBig(vol) + ' USDT';
+    if ($('vol24')) $('vol24').textContent = fmtBig(vol);
     if ($('updatedAt')) $('updatedAt').textContent = '更新于 ' + fmtClock(state.lastTick);
 
     maybeSync(price);
@@ -5542,7 +5542,7 @@
       renderAll();
       closeReset();
       if (btn) btn.disabled = false;
-      toast('资金已重置为 ' + group(amount, 2) + ' USDT，历史与总单数保留');
+      toast('资金已重置为 ' + group(amount, 2) + '，历史与总单数保留');
       return;
     }
     api('tradeReset', { amount: amount }).then(function (j) {
@@ -5550,7 +5550,7 @@
       pushResetEvent(amount);
       renderAll();
       closeReset();
-      toast('资金已重置为 ' + group(amount, 2) + ' USDT，历史与总单数保留');
+      toast('资金已重置为 ' + group(amount, 2) + '，历史与总单数保留');
     }).catch(showErr).then(function () {
       if (btn) btn.disabled = false;
     });
@@ -5758,7 +5758,7 @@
       ePnl.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
       ePnl.className = pct > 0 ? 'is-up' : pct < 0 ? 'is-down' : '';
       ePnl.style.color = pct > 0 ? UP : pct < 0 ? DOWN : '';
-      ePnl.title = (pnl >= 0 ? '+' : '') + group(pnl, 2) + ' USDT';
+      ePnl.title = (pnl >= 0 ? '+' : '') + group(pnl, 2);
     }
     var st = tradeStats();
     var total = Math.max(Number.isFinite(+a.totalTrades) ? +a.totalTrades : 0, st.total);
@@ -5929,7 +5929,7 @@
       chain = chain.then(function () { return closePos(p.id, price, 1); });
     });
     chain.then(function () {
-      toast('已平仓 ' + fmtQty(totalQty) + ' BTC（' + (side === 'long' ? '多单' : '空单') + '）');
+      toast('已平仓 · ' + (side === 'long' ? '多单' : '空单'));
     }).catch(showErr).then(function () {
       closingChartSide = '';
       renderChartPosCard();
@@ -6029,7 +6029,7 @@
     var main = document.createElement('div');
     main.className = 'side-pos__main';
     var amountEl = document.createElement('b');
-    amountEl.textContent = fmtPrice(amount) + ' U';
+    amountEl.textContent = fmtPrice(amount);
     amountEl.title = '开仓金额';
     var pctEl = document.createElement('em');
     pctEl.textContent = '仓位 ' + posPct.toFixed(2) + '%';
@@ -6056,7 +6056,7 @@
       return box;
     }
 
-    stats.appendChild(stat('未实现', (value >= 0 ? '+' : '') + group(value, 2), tone, '未实现收益（USDT）'));
+    stats.appendChild(stat('未实现', (value >= 0 ? '+' : '') + group(value, 2), tone, '未实现收益'));
     stats.appendChild(stat('收益率', (pnlPct >= 0 ? '+' : '') + pnlPct.toFixed(2) + '%', tone, '未实现收益 ÷ 开仓金额'));
 
     row.appendChild(head);
@@ -6261,13 +6261,6 @@
       levEl.textContent = lev > 0 ? lev.toFixed(2) + 'x' : '--';
       levEl.classList.toggle('has-result', lev > 0);
     }
-
-    // 按当前价折成「数量 (BTC)」，照抄进上面的下单框就是算出来的仓位
-    var qtyEl = $('calcQty');
-    if (qtyEl) {
-      var p = state.price;
-      qtyEl.textContent = position > 0 && p > 0 ? '≈ ' + fmtQty(position / p) + ' BTC' : '';
-    }
   }
 
   function initPosCalc() {
@@ -6453,7 +6446,7 @@
     }
     var qty = Math.floor((amount / price) * 1e6) / 1e6;
     if (!(qty > 0)) {
-      toast('金额太小，不够 0.000001 BTC');
+      toast('金额太小，无法开仓');
       return;
     }
 
@@ -6482,7 +6475,7 @@
       ) {
         setPosCalcOpen(false);
       }
-      toast('已开仓 ' + fmtQty(qty) + ' BTC（' + fmtPrice(amount) + ' USDT）');
+      toast('已开仓 · 成交金额 ' + fmtPrice(amount));
       if (field) field.value = '';
       renderEst();
     }).catch(showErr).then(function () {
@@ -6520,7 +6513,7 @@
     if (!a) return;
     if (flattening) return;
     if (!isTradingSymbol()) {
-      toast('切回 BTC 才能一键清仓');
+      toast('当前品种不支持一键清仓');
       return;
     }
     if (!state.price) {
@@ -6564,7 +6557,7 @@
   }
 
   function closeAllPositions(btn) {
-    if (!isTradingSymbol()) { toast('切回 BTC 才能平仓'); return; }
+    if (!isTradingSymbol()) { toast('当前品种不支持平仓'); return; }
     var a = Account.data;
     var list = (a && a.positions) || [];
     if (!list.length) { toast('暂无持仓'); return; }
@@ -6583,7 +6576,7 @@
       chain = chain.then(function () { return closePos(p.id, price, 1); });
     });
     chain.then(function () {
-      toast('已全部平仓 ' + fmtQty(total) + ' BTC');
+      toast('已全部平仓');
     }).catch(showErr).then(function () {
       closingAll = false;
       syncCloseAllBtn();

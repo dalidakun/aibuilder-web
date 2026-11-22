@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>BTC 行情 · 模拟交易</title>
-<meta name="description" content="BTC/USDT 实时行情：最新价、24 小时涨跌幅与成交量，1 分钟到 1 天六档 K 线，可自定义均线（MA）与 MACD、成交量副图，配一套虚拟资金的模拟交易盘。">
+<title>实时行情 · 模拟交易</title>
+<meta name="description" content="实时行情：最新价、24 小时涨跌幅与成交量，1 分钟到 1 月多档 K 线，可自定义均线（MA）与 MACD、成交量副图，配一套虚拟资金的模拟交易盘。">
 <meta name="theme-color" content="#F4ECD9">
 <meta property="og:type" content="website">
-<meta property="og:title" content="BTC 行情 · 模拟交易">
-<meta property="og:description" content="实时价格与六档 K 线，虚拟资金按当前价开仓、平仓，持仓与盈亏统计。">
+<meta property="og:title" content="实时行情 · 模拟交易">
+<meta property="og:description" content="实时价格与多档 K 线，虚拟资金按当前价开仓、平仓，持仓与盈亏统计。">
 <meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
 <meta property="og:url" content="{{BASE_URL}}/index.html">
 <meta name="twitter:card" content="summary">
@@ -89,7 +89,6 @@
           <div class="chart__inds" id="chartInds">
             <div class="chart__ind chart__ind--ohlc">
               <div class="chart__ind-row" id="legend">
-                <span class="chart__sym" id="chartSym">BTCUSDT</span>
                 <!-- 均线数值放在原来开高低收的位置，隐藏的均线也在，只是按下线样式显示 -->
                 <span class="ma-strip" id="maLegend"></span>
                 <span>涨跌 <b id="lgChg">--</b></span>
@@ -174,12 +173,11 @@
           <!-- 数量框上方：左边「可用余额」，右边数值（按已用仓位算出来的） -->
           <div class="order__avail" id="orderAvail">
             <span>可用余额</span>
-            <span class="order__avail-val"><b id="qtyAvail">--</b><i>USDT</i></span>
+            <span class="order__avail-val"><b id="qtyAvail">--</b></span>
           </div>
           <label class="field field--qty">
             <em class="field__prefix">数量</em>
             <input type="text" inputmode="decimal" id="fAmount" placeholder="0.00" autocomplete="off" aria-label="数量">
-            <i class="field__unit">USDT</i>
           </label>
           <div class="pct-slider" id="openPctSlider" role="slider" aria-label="开仓比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
             <div class="pct-slider__track">
@@ -216,14 +214,12 @@
           <span>仓位计算</span>
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <span class="pos-calc__qty" id="calcQty"></span>
       </div>
       <div class="pos-calc__body" id="posCalcBody" hidden>
       <div class="pos-calc__row">
         <span class="pos-calc__label">初始资金<em class="pos-calc__auto" id="calcAutoTag">自动</em></span>
         <span class="pos-calc__field">
-          <input type="text" inputmode="decimal" id="calcCapital" autocomplete="off" spellcheck="false" placeholder="0" aria-label="初始资金（USDT）" title="默认跟随顶部总资产，也可以自己改来当计算器用；有持仓时锁死跟随总资产">
-          <i>USDT</i>
+          <input type="text" inputmode="decimal" id="calcCapital" autocomplete="off" spellcheck="false" placeholder="0" aria-label="初始资金" title="默认跟随顶部总资产，也可以自己改来当计算器用；有持仓时锁死跟随总资产">
         </span>
       </div>
       <label class="pos-calc__row">
@@ -242,7 +238,7 @@
       </label>
       <div class="pos-calc__grid">
         <div class="pos-calc__cell" title="仓位 = 初始资金 × 单笔风险R ÷ 止损距离">
-          <span>仓位 (USDT)</span>
+          <span>仓位</span>
           <b id="calcPosition">0</b>
         </div>
         <div class="pos-calc__cell" title="杠杆 = 仓位 ÷ 初始资金">
@@ -253,28 +249,6 @@
       <p class="pos-calc__note">仓位 = 初始资金 × 风险R ÷ 止损距离<br>杠杆 = 仓位 ÷ 初始资金</p>
       </div>
     </section>
-
-    <div class="watch-dock">
-      <div class="watch-head" id="watchHead">
-        <button type="button" class="watch-toggle" id="watchToggle" aria-expanded="true" aria-controls="watchBox">
-          <span>自选</span>
-        </button>
-        <button type="button" class="watch-search-btn" id="watchSearchBtn" aria-label="搜索币种" title="搜索币种">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        </button>
-        <div class="watch-search" id="watchSearch" hidden>
-          <svg class="watch-search__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input type="search" id="symInput" placeholder="搜索币种，看走势 / 加自选" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜索币种">
-          <button type="button" class="watch-search__close" id="symClose" aria-label="收起搜索">×</button>
-        </div>
-        <div class="symsearch__list" id="symList" role="listbox" hidden></div>
-      </div>
-
-      <section class="watch-box" id="watchBox" aria-label="自选标的">
-        <div class="watch-list" id="watchList"></div>
-        <p class="watch-empty" id="watchEmpty">搜索后点 ☆ 加入自选</p>
-      </section>
-    </div>
     </aside>
 
     <div class="desk-split" id="deskSplit" role="separator" aria-orientation="vertical" aria-valuemin="270" aria-valuemax="720" aria-valuenow="288" aria-label="拖动调整走势图与右侧面板宽度" title="拖动调整宽度，双击恢复默认"></div>
@@ -469,7 +443,7 @@
 
     <div class="order" style="padding:14px 0 0">
       <label class="field">
-        <span>重置金额 (USDT)</span>
+        <span>重置金额</span>
         <input type="text" inputmode="decimal" id="resetAmount" value="100000" placeholder="100000" autocomplete="off">
       </label>
       <div class="pct reset-quick" id="resetQuick">

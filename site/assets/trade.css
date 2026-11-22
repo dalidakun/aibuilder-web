@@ -734,7 +734,8 @@ body.page-trade {
    margin-top:auto 把这一组压到底部，开仓后上面多出持仓明细也不会把它顶下去。 */
 .pos-calc {
   flex: none;
-  margin-top: auto;
+  /* 自选面板去掉后，仓位计算直接跟在下单区下面，不再顶到侧栏最底部 */
+  margin-top: 0;
   margin-bottom: 0;
   display: flex;
   flex-direction: column;
@@ -795,16 +796,6 @@ body.page-trade {
   display: none;
 }
 
-.pos-calc__qty {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 10.5px;
-  color: var(--text-hint);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .pos-calc__row {
   display: flex;
   align-items: center;
@@ -831,7 +822,7 @@ body.page-trade {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  padding: 4px 34px 4px 8px;
+  padding: 4px 10px 4px 8px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--tint-bg);
@@ -2045,21 +2036,16 @@ body.is-fs {
   color: var(--text-sec);
 }
 
-.order__avail i {
-  font-style: normal;
-  font-size: 10px;
-  color: var(--text-hint);
-}
-
 .order__qtyrow .field--qty {
   position: relative;
   width: 100%;
   min-width: 0;
 }
 
+/* 数量框右边的单位已经去掉，右侧不再留单位的位置 */
 .order__qtyrow .field--qty input {
   height: 30px;
-  padding: 0 46px 0 38px;
+  padding: 0 12px 0 38px;
   text-align: right; /* 数值靠右，左边留「数量」 */
 }
 
@@ -2075,17 +2061,7 @@ body.is-fs {
   pointer-events: none;
 }
 
-/* 数值右边的单位：灰色，比数字小一号；稍微往下一点，和数字的基线更齐 */
-.order__qtyrow .field__unit {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(calc(-50% + 2px));
-  font-style: normal;
-  font-size: 10.5px;
-  color: var(--text-hint);
-  pointer-events: none;
-}
+/* 数量框右边不再有单位小字 */
 
 .order__qtyrow .pct {
   flex: 1.1 1 0;
@@ -3399,14 +3375,6 @@ body.is-fs .review-tab {
     font-size: 10.5px;
   }
 
-  /* 币种单独提到左上角、和右上角工具条同一行（绝对定位，不占图例的行） */
-  .chart__sym {
-    position: absolute;
-    left: 0;
-    top: -24px;
-    margin-right: 0;
-  }
-
   /* 窄屏：读数在自己宽度里换行，按钮换到下一行 */
   .chart__ind-row {
     flex: 1 1 100%;
@@ -3484,12 +3452,6 @@ body.is-fs .review-tab {
 }
 
 /* ---------------------------- 走势币种搜索 ---------------------------- */
-.chart__sym {
-  margin-right: 4px;
-  color: var(--text);
-  font-weight: 600;
-  letter-spacing: .02em;
-}
 
 .order__watch {
   margin-top: 8px;
