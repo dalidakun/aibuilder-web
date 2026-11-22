@@ -1483,10 +1483,16 @@ html.cwb-open .cwb-launch {
 @media (max-width: 900px) {
   .cwb-head {
     min-height: 38px;
-    padding: 3px 6px;
+    /* 手机上工具栏挪到画布上方：底部不会被手机的导航条 / 手势条切掉，
+       顶部再让出刘海（safe-area-inset-top），右边给关闭按钮留位置 */
+    order: 0;
+    padding: 3px 46px 3px 6px;
+    padding-top: calc(3px + env(safe-area-inset-top, 0px));
     column-gap: 6px;
     row-gap: 2px;
     flex-wrap: wrap;
+    border-top: 0;
+    border-bottom: 1px solid rgba(36, 31, 22, 0.07);
   }
 
   .cwb-head__lead {
