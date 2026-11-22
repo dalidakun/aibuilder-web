@@ -3350,16 +3350,30 @@ body.is-fs .review-tab {
     padding: 4px 5px;
   }
 
+  /* 手机：图例挪到工具条下面一行，左右几乎占满整行。
+     以前右边给工具条让了 192px，只剩 162px，一条均线就占满一行；
+     现在币种单独一行，下一行放均线读数 + 涨跌，能并排就并排，真放不下才换行。 */
   .chart__inds {
-    /* 右边让出手机工具条的实际宽度（4 × 30px + 间距），否则图例会压到图标上 */
-    right: 192px;
+    right: 6px;
+    left: 6px;
+    top: 34px;
     font-size: 11px;
   }
 
-  /* 窄屏：图例独占一行，均线读数在自己宽度里换行，按钮换到下一行 */
+  /* 图例文字本身是 .chart__ind 上的 12px，手机上收到 10.5px：
+     360px 宽的手机上，三条均线 + 涨跌也能并排站住 */
+  .chart__inds .chart__ind {
+    font-size: 10.5px;
+  }
+
+  .chart__sym {
+    flex: 0 0 100%;
+  }
+
+  /* 窄屏：读数在自己宽度里换行，按钮换到下一行 */
   .chart__ind-row {
     flex: 1 1 100%;
-    gap: 2px 8px;
+    gap: 2px 3px;
   }
 
   /* 手机上没有右键，「右键 K 线上的均线也可以删除」这句提示没意义 */
@@ -3411,10 +3425,20 @@ body.is-fs .review-tab {
   }
 }
 
-/* 手机竖屏：右轴在 JS 里收窄到 74px，图内数值同步让位 */
+/* 小屏手机（360px 甚至更窄）：图例再小半号，三条均线 + 涨跌仍然并排
+   （10.5px 在 360px 上只差 1px，不值得为它让整行换行） */
+@media (max-width: 380px) {
+  .page-trade .chart__inds .chart__ind {
+    font-size: 10px;
+  }
+}
+
+/* 手机竖屏：右轴在 JS 里收窄到 74px，图内数值同步让位；
+   图例已经挪到工具条下面、占满整行，这里不要再收窄它 */
 @media (max-width: 520px) {
   .page-trade .chart__inds {
-    right: 192px;
+    right: 6px;
+    left: 6px;
   }
 
   .page-trade .chart__ind--macd {
