@@ -4106,9 +4106,19 @@
       b.y -= pad;
       b.w += pad * 2;
       b.h += pad * 2;
-      // 2 倍导出，手机上放大看也清晰（文字 / 线条按矢量重画，不是把位图放大）；
-      // 超长白板按 12000px 上限等比缩
-      var scale = Math.min(2, 12000 / Math.max(b.w, b.h));
+      // 导出倍率：至少 2 倍（文字 / 线条矢量重画，放大也清楚）；
+      // 如果里面贴了图片，按"原图像素 / 画布上占的尺寸"再提高倍率，
+      // 保证图片按原始分辨率画出来、不会被缩小糊掉；超长白板按 12000px 上限收
+      var need = 2;
+      for (var pi = 0; pi < page.objects.length; pi += 1) {
+        var io = page.objects[pi];
+        if (io.type !== "image" || !(io.w > 0)) continue;
+        var irec = getImage(io.src);
+        var nw = irec && irec.img ? irec.img.naturalWidth : 0;
+        if (nw && nw / io.w > need) need = nw / io.w;
+      }
+      need = Math.min(need, 6);
+      var scale = Math.min(need, 12000 / Math.max(b.w, b.h));
       scale = Math.max(0.08, scale);
       var cw = Math.max(1, Math.round(b.w * scale));
       var ch = Math.max(1, Math.round(b.h * scale));
