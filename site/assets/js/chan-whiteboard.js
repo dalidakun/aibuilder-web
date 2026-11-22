@@ -1084,6 +1084,17 @@
     var topHidden = !(page && page.cam && page.cam.y < -8);
     var target = bottomCamY();
     var bottomHidden = !(page && page.cam && page.cam.y > target + 8);
+    var touchUI =
+      window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (touchUI) {
+      // 手机上和电脑端一样随时能看到这两个按钮：不能滚的方向淡一点
+      el.toTop.hidden = false;
+      el.toBottom.hidden = false;
+      el.toTop.classList.toggle("is-disabled", topHidden);
+      el.toBottom.classList.toggle("is-disabled", bottomHidden);
+      el.scrollNav.hidden = false;
+      return;
+    }
     el.toTop.hidden = topHidden;
     el.toBottom.hidden = bottomHidden;
     el.scrollNav.hidden = topHidden && bottomHidden;
@@ -4095,8 +4106,9 @@
       b.y -= pad;
       b.w += pad * 2;
       b.h += pad * 2;
-      // 1:1 导出，避免把低分辨率图片再放大；超长白板最多 12000px 再等比缩
-      var scale = Math.min(1, 12000 / Math.max(b.w, b.h));
+      // 2 倍导出，手机上放大看也清晰（文字 / 线条按矢量重画，不是把位图放大）；
+      // 超长白板按 12000px 上限等比缩
+      var scale = Math.min(2, 12000 / Math.max(b.w, b.h));
       scale = Math.max(0.08, scale);
       var cw = Math.max(1, Math.round(b.w * scale));
       var ch = Math.max(1, Math.round(b.h * scale));
@@ -4780,9 +4792,14 @@
     var r = live.getBoundingClientRect();
     var ca = { x: a.x - r.left, y: a.y - r.top };
     var cb = { x: b.x - r.left, y: b.y - r.top };
+    var d = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1;
     pinchState = {
       cx: (ca.x + cb.x) / 2,
-      cy: (ca.y + cb.y) / 2
+      cy: (ca.y + cb.y) / 2,
+      dist: d,
+      scale: page.cam.scale,
+      camX: page.cam.x,
+      camY: page.cam.y
     };
     action = { kind: "pinch" };
     draft = null;
@@ -4800,14 +4817,18 @@
     var cb = { x: b.x - r.left, y: b.y - r.top };
     var cx = (ca.x + cb.x) / 2;
     var cy = (ca.y + cb.y) / 2;
+    var d = Math.hypot(cb.x - ca.x, cb.y - ca.y) || 1;
+    var ratio = d / pinchState.dist;
+    // 双指缩放：0.5x ~ 4x，围绕两指中点缩放，同时跟着中点平移
+    var next = Math.min(4, Math.max(0.5, pinchState.scale * ratio));
+    var wx = (pinchState.cx - pinchState.camX) / pinchState.scale;
+    var wy = (pinchState.cy - pinchState.camY) / pinchState.scale;
     var c = page.cam;
-    // 固定 100%：双指只平移，不改变尺寸
-    c.x += cx - pinchState.cx;
-    c.y += cy - pinchState.cy;
+    c.scale = next;
+    c.x = cx - wx * next;
+    c.y = cy - wy * next;
     clampCamera();
     hoverPoint = null;
-    pinchState.cx = cx;
-    pinchState.cy = cy;
     drawAll();
     drawLive();
   }
