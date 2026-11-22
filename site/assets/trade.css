@@ -734,8 +734,8 @@ body.page-trade {
    margin-top:auto 把这一组压到底部，开仓后上面多出持仓明细也不会把它顶下去。 */
 .pos-calc {
   flex: none;
-  /* 自选面板去掉后，仓位计算直接跟在下单区下面，不再顶到侧栏最底部 */
-  margin-top: 0;
+  /* 仓位计算放回侧栏底部、自选条上面 */
+  margin-top: auto;
   margin-bottom: 0;
   display: flex;
   flex-direction: column;
@@ -2018,6 +2018,8 @@ body.is-fs {
   gap: 8px;
   /* 和下面数量框拉开一点，别贴在一起 */
   margin-bottom: 5px;
+  /* 数值右侧缩进，和数量框里数字的右边界对齐 */
+  padding-right: 12px;
   font-size: 11px;
   line-height: 1.2;
   color: var(--text-hint);

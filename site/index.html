@@ -249,6 +249,28 @@
       <p class="pos-calc__note">仓位 = 初始资金 × 风险R ÷ 止损距离<br>杠杆 = 仓位 ÷ 初始资金</p>
       </div>
     </section>
+
+    <div class="watch-dock">
+      <div class="watch-head" id="watchHead">
+        <button type="button" class="watch-toggle" id="watchToggle" aria-expanded="true" aria-controls="watchBox">
+          <span>自选</span>
+        </button>
+        <button type="button" class="watch-search-btn" id="watchSearchBtn" aria-label="搜索标的" title="搜索标的">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+        <div class="watch-search" id="watchSearch" hidden>
+          <svg class="watch-search__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" id="symInput" placeholder="搜索标的，看走势 / 加自选" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜索标的">
+          <button type="button" class="watch-search__close" id="symClose" aria-label="收起搜索">×</button>
+        </div>
+        <div class="symsearch__list" id="symList" role="listbox" hidden></div>
+      </div>
+
+      <section class="watch-box" id="watchBox" aria-label="自选标的">
+        <div class="watch-list" id="watchList"></div>
+        <p class="watch-empty" id="watchEmpty">搜索后点 ☆ 加入自选</p>
+      </section>
+    </div>
     </aside>
 
     <div class="desk-split" id="deskSplit" role="separator" aria-orientation="vertical" aria-valuemin="270" aria-valuemax="720" aria-valuenow="288" aria-label="拖动调整走势图与右侧面板宽度" title="拖动调整宽度，双击恢复默认"></div>

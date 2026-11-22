@@ -1322,9 +1322,8 @@
       pick.type = 'button';
       pick.className = 'watch-row__sym' + (sym === state.symbol ? ' is-on' : '');
       pick.setAttribute('data-sym', sym);
-      // 名称写成 DOGE/USDT（计价币淡一点），后面是实时价和 24h 涨跌
-      pick.innerHTML = '<b>' + sp.base +
-        (sp.quote ? '<span class="watch-row__quote">/' + sp.quote + '</span>' : '') + '</b>' +
+      // 只显示标的简称（不带计价货币后缀），价格和 24h 涨跌跟在后面
+      pick.innerHTML = '<b>' + sp.base + '</b>' +
         '<em class="watch-row__price" data-price="' + sym + '">' + priceText(sym) + '</em>' +
         '<em class="sym-chg ' + pctClass(sym) + '">' + pctText(sym) + '</em>';
       var del = document.createElement('button');
@@ -1369,7 +1368,8 @@
         pick.type = 'button';
         pick.className = 'sym-row__pick';
         pick.setAttribute('data-sym', sym);
-        pick.innerHTML = '<b>' + base + '</b><span>' + sym + '</span>' +
+        // 搜索结果也只写简称，不显示计价后缀
+        pick.innerHTML = '<b>' + base + '</b>' +
           '<em class="sym-chg ' + pctClass(sym) + '">' + pctText(sym) + '</em>';
         var star = document.createElement('button');
         star.type = 'button';
