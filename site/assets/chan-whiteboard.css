@@ -1962,3 +1962,10 @@ html.cwb-open .cwb-launch {
     height: 22px;
   }
 }
+
+/* 手机端不提供「导出图片」：其余（保存/打开工程、清空白板）保留 */
+@media (max-width: 900px) {
+  .cwb-filemenu [data-cwb-act="export-png"] {
+    display: none;
+  }
+}
