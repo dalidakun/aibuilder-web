@@ -2,10 +2,12 @@
    ---------------------------------------------------------------------------
    右上角「白板」按钮打开一块整屏教学白板：
    - 画笔 / 荧光笔 / 橡皮 / 直线 / 箭头 / 矩形 / 椭圆 / 文字 / 激光笔 / 插图
-   - 无限画布：空格或中键拖动平移，Ctrl+滚轮或双指缩放，0 一键适应内容
+   - 无限画布：按住空格或中键拖动平移，Ctrl+滚轮或双指缩放，0 一键适应内容
+   - 选中元素后短按空格从它右侧伸出带连线的新文字节点，可连续接龙；按住空格是抓手平移
    - 一块连续白板：上有顶部、左、右边界，向下无限延伸，不分页
    - 背景（白板 / 黑板 / 米黄纸 / 方格 / 点阵 / 横线）
    - 圈选一片画线后整体拖动，选择、移动、缩放图片、复制、删除、撤销 / 重做
+   - 圈选 / 选中后右键可「复制」，再用 Ctrl+V 粘到鼠标位置（白板自己的剪贴板）
    - 所有改动自动存进 localStorage；另可导出 PNG、保存 / 打开工程 JSON
    纯前端，不依赖任何接口；图片先压成 WebP data URL 再存本地。 */
 (function () {
@@ -34,6 +36,8 @@
     fileBtn: byId("cwbFileBtn"),
     fileMenu: byId("cwbFileMenu"),
     imageMenu: byId("cwbImageMenu"),
+    selMenu: byId("cwbSelMenu"),
+    selMenuHead: byId("cwbSelMenuHead"),
     helpBtn: byId("cwbHelpBtn"),
     help: byId("cwbHelp"),
     helpClose: byId("cwbHelpClose"),
@@ -383,6 +387,19 @@
   var imageCache = {};
   var imageClipboard = null;
   var imageMenuAt = null;
+  // 白板自己的对象剪贴板：圈选 / 选中后右键「复制」或 Ctrl+C 写入，Ctrl+V 粘一次后清空
+  var objectClipboard = null;
+  var selMenuAt = null;
+  var lastPointer = null;
+  // 空格伸出的新节点：提交时保留选中，点空白提交也不会立刻取消，方便继续按空格接下一个
+  var chainKeepSelection = null;
+  var chainHintShown = false;
+  // 空格短按 / 长按：短按建节点，长按（300ms）进入抓手平移；输入框里长按也不吐空格
+  var SPACE_LONG_MS = 300;
+  var spaceHoldTimer = 0;
+  var spaceLong = false;
+  var spaceEditing = false;
+  var spaceActive = false;
   var view = { w: 0, h: 0, dpr: 1 };
   var resizeRaf = 0;
 
@@ -1042,6 +1059,7 @@
     function paint(ctx) {
       ctx.save();
       applyCamera(ctx);
+      drawBranches(ctx);
       for (var i = 0; i < page.objects.length; i++) {
         if (hideId && page.objects[i].id === hideId) continue;
         drawObject(ctx, page.objects[i]);
@@ -1325,6 +1343,22 @@
       applyCamera(lctx);
       drawObject(lctx, draft);
       lctx.restore();
+    }
+
+    // 正在输入的新节点：先把父节点到输入框的连线画出来，输完提交后改为画在底图上
+    if (textState && textState.chainFromId) {
+      var chainFrom = branchParentBounds(textState.chainFromId);
+      if (chainFrom) {
+        lctx.save();
+        applyCamera(lctx);
+        strokeBranch(
+          lctx,
+          textState.obj.color || color,
+          chainFrom,
+          objectBounds(textState.obj)
+        );
+        lctx.restore();
+      }
     }
 
     if (action && action.kind === "lasso" && action.points.length > 1) {
@@ -1981,22 +2015,59 @@
     return insideRect(objectBounds(o), x, y, tol);
   }
 
+  /* 点到对象真实轮廓的距离（负值 = 落在填充内），用来选“离鼠标最近”的那个对象。
+     老逻辑用的是包围盒，斜线的包围盒很大，点一条线会选中另一条，已改成按几何距离挑。 */
+  function objectHitDistance(o, x, y) {
+    var w = o.width || 3;
+    if (o.type === "pen") return distToStroke(o.points, x, y) - w / 2;
+    if (o.type === "highlighter") return distToStroke(o.points, x, y) - w * 1.5;
+    if (o.type === "line" || o.type === "arrow") {
+      return distToSegment(x, y, o.x1, o.y1, o.x2, o.y2) - Math.max(2, w / 2);
+    }
+    if (o.type === "rect") {
+      var r = normRect(o);
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        // 点进框内就算选中（不管有没有填充），和以前的手感一致
+        return -1;
+      }
+      var rdx = Math.max(r.x - x, 0, x - (r.x + r.w));
+      var rdy = Math.max(r.y - y, 0, y - (r.y + r.h));
+      return Math.hypot(rdx, rdy) - w / 2;
+    }
+    if (o.type === "ellipse") {
+      var b = normRect(o);
+      var rx = Math.max(1, b.w / 2);
+      var ry = Math.max(1, b.h / 2);
+      var cx = b.x + rx;
+      var cy = b.y + ry;
+      var nd = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (nd <= 1) return -1;
+      return (nd - 1) * Math.min(rx, ry) - w / 2;
+    }
+    var bb = objectBounds(o);
+    var bdx = Math.max(bb.x - x, 0, x - (bb.x + bb.w));
+    var bdy = Math.max(bb.y - y, 0, y - (bb.y + bb.h));
+    return Math.hypot(bdx, bdy);
+  }
+
   function hitTest(x, y, precise, raw) {
     if (!page) return null;
-    var tol = (precise ? 2 : 0) / page.cam.scale;
+    var tol = (precise ? 2 : 6) / page.cam.scale;
+    var tie = 1.5 / page.cam.scale;
+    var best = null;
+    var bestD = Infinity;
     for (var i = page.objects.length - 1; i >= 0; i--) {
       var o = page.objects[i];
       if (o.type === "eraser") continue;
-      var hit = false;
-      if (precise) {
-        hit = nearObject(o, x, y, tol);
-      } else {
-        hit = insideRect(objectBounds(o), x, y, 5 / page.cam.scale);
+      var d = objectHitDistance(o, x, y);
+      if (d > tol) continue;
+      // 只有明显更近才换目标；差不多近时保留更靠上的那个，避免被底层填充形状抢走
+      if (best === null || d < bestD - tie) {
+        best = o;
+        bestD = d;
       }
-      if (!hit) continue;
-      return o;
     }
-    return null;
+    return best;
   }
 
   function eraserRadius() {
@@ -2079,6 +2150,26 @@
     if (Math.hypot(sp.x - a.x, sp.y - a.y) <= r) return 1;
     if (Math.hypot(sp.x - b.x, sp.y - b.y) <= r) return 2;
     return 0;
+  }
+
+  /* 矩形 / 圆形选中的四个角点：返回 nw / ne / sw / se，够不着返回空串。 */
+  function shapeHandleAt(o, sp) {
+    if (!o || (o.type !== "rect" && o.type !== "ellipse") || !page) return "";
+    var c = page.cam;
+    var r = handleSize() / 2 + 5;
+    var b = normRect(o);
+    var pts = [
+      { dir: "nw", x: b.x * c.scale + c.x, y: b.y * c.scale + c.y },
+      { dir: "ne", x: (b.x + b.w) * c.scale + c.x, y: b.y * c.scale + c.y },
+      { dir: "sw", x: b.x * c.scale + c.x, y: (b.y + b.h) * c.scale + c.y },
+      { dir: "se", x: (b.x + b.w) * c.scale + c.x, y: (b.y + b.h) * c.scale + c.y }
+    ];
+    for (var i = 0; i < pts.length; i++) {
+      if (Math.abs(sp.x - pts[i].x) <= r && Math.abs(sp.y - pts[i].y) <= r) {
+        return pts[i].dir;
+      }
+    }
+    return "";
   }
 
   function imageHandleHit(o, sp) {
@@ -2194,6 +2285,58 @@
     if (!o) return { x: 0, y: 0, w: 0, h: 0 };
     if (o.type === "image") return groupBounds(groupObjects(o));
     return objectBounds(o);
+  }
+
+  /* 思维导图的连线：从父元素右侧中心连到子节点左侧中心。
+     连线不存坐标，每次按父子当前包围盒重算，所以拖动节点时会跟着走。 */
+  function branchParentBounds(id) {
+    var p = findObject(id);
+    if (!p) return null;
+    return p.type === "image" ? groupBounds(groupObjects(p)) : objectBounds(p);
+  }
+
+  function strokeBranch(ctx, color, from, to) {
+    if (!from || !to) return;
+    if (
+      !isFinite(from.x) ||
+      !isFinite(from.y) ||
+      !isFinite(to.x) ||
+      !isFinite(to.y)
+    ) {
+      return;
+    }
+    var x1 = from.x + from.w;
+    var y1 = from.y + from.h / 2;
+    var x2 = to.x;
+    var y2 = to.y + to.h / 2;
+    var mx = (x1 + x2) / 2;
+    ctx.save();
+    ctx.globalAlpha = 0.62;
+    ctx.strokeStyle = color || "#1f2937";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(mx, y1, mx, y2, x2, y2);
+    ctx.stroke();
+    // 父节点一侧点一个小圆点，看起来像从元素上分出来的枝
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = color || "#1f2937";
+    ctx.beginPath();
+    ctx.arc(x1, y1, 1.8, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBranches(ctx) {
+    if (!page) return;
+    for (var i = 0; i < page.objects.length; i++) {
+      var o = page.objects[i];
+      if (o.type !== "text" || !o.linkFrom) continue;
+      var from = branchParentBounds(o.linkFrom);
+      if (!from) continue;
+      strokeBranch(ctx, o.color, from, objectBounds(o));
+    }
   }
 
   /* ------------------------------ 历史记录 ------------------------------ */
@@ -2329,6 +2472,8 @@
       c.h = clamp(Number(o.h) || 0, 0, 20000);
       c.manual = !!o.manual;
       c.lines = [];
+      // 思维导图节点记住父元素，连线按两边当前位置重画
+      if (typeof o.linkFrom === "string" && o.linkFrom) c.linkFrom = o.linkFrom;
       // 局部颜色 / 加粗：随文字一起存
       if (o.bold) c.bold = 1;
       if (Array.isArray(o.runs)) {
@@ -2883,6 +3028,8 @@
     delete t._rich;
     fitEditingTextBox(t);
     positionText();
+    // 输入时文字框会长高，父节点连过来的那根线也要跟着重新对位
+    if (textState.chainFromId) drawLive();
   }
 
   /** 加粗：编辑中且有选区 → 只加粗选中部分；否则整段 */
@@ -3185,12 +3332,22 @@
       var obj = cloneObject(st.obj);
       obj.text = raw;
       obj.manual = true;
+      if (st.nodeChain && st.chainFromId && findObject(st.chainFromId)) {
+        obj.linkFrom = st.chainFromId;
+      }
       var keepH = obj.h || 0;
       fitEditingTextBox(obj);
       obj.h = Math.max(obj.h, keepH);
       pushHistory();
       page.objects.push(obj);
       lastTextId = obj.id;
+      if (st.nodeChain) {
+        // 思维导图节点：提交后保持选中，方便接着按空格伸下一个
+        selectedId = obj.id;
+        try {
+          base.focus({ preventScroll: true });
+        } catch (err) {}
+      }
       drawAll();
       drawLive();
       markDirty();
@@ -3207,12 +3364,21 @@
       var orphan = cloneObject(st.obj);
       orphan.text = raw;
       orphan.manual = true;
+      if (st.nodeChain && st.chainFromId && findObject(st.chainFromId)) {
+        orphan.linkFrom = st.chainFromId;
+      }
       var keepOrphanH = orphan.h || 0;
       fitEditingTextBox(orphan);
       orphan.h = Math.max(orphan.h, keepOrphanH);
       pushHistory();
       page.objects.push(orphan);
       lastTextId = orphan.id;
+      if (st.nodeChain) {
+        selectedId = orphan.id;
+        try {
+          base.focus({ preventScroll: true });
+        } catch (err) {}
+      }
       drawAll();
       drawLive();
       markDirty();
@@ -3309,6 +3475,102 @@
     drawLive();
     markDirty();
     showToast("已粘贴文字，可拖动或拖边框改大小");
+  }
+
+  /* ---------------------- 空格：思维导图的下一个节点 ----------------------
+     选中一个元素后按空格，从它右边伸出一个新的文字框并直接进入输入。
+     提交（Ctrl+Enter / 点空白）后新节点保持选中，再按空格就从它继续往右接；
+     右边放不下时自动落到下方另起一行。 */
+
+  var CHAIN_GAP = 56;
+  var CHAIN_MIN_ROOM = 240;
+  var CHAIN_SIBLING_GAP = 16;
+  var CHAIN_NODE_W = 160;
+
+  function chainSiblingBoxes(parentId) {
+    var out = [];
+    if (!page || !parentId) return out;
+    for (var i = 0; i < page.objects.length; i++) {
+      var o = page.objects[i];
+      if (o.type === "text" && o.linkFrom === parentId) out.push(objectBounds(o));
+    }
+    return out;
+  }
+
+  /* 同一个父节点下已经有伸出的节点时，新兄弟节点继续往下排，
+     按已有节点 / 连线的当前位置找空位，避免全部叠在同一个位置。 */
+  function settleChainY(parentId, x, y, w, h) {
+    var boxes = chainSiblingBoxes(parentId);
+    if (!boxes.length) return y;
+    var padX = 10;
+    for (var guard = 0; guard < 80; guard++) {
+      var hit = null;
+      for (var i = 0; i < boxes.length; i++) {
+        var b = boxes[i];
+        if (
+          x < b.x + b.w + padX &&
+          x + w + padX > b.x &&
+          y < b.y + b.h + CHAIN_SIBLING_GAP &&
+          y + h + CHAIN_SIBLING_GAP > b.y
+        ) {
+          if (!hit || b.y + b.h > hit.y + hit.h) hit = b;
+        }
+      }
+      if (!hit) break;
+      y = hit.y + hit.h + CHAIN_SIBLING_GAP;
+    }
+    return y;
+  }
+
+  function chainAnchor() {
+    if (!page) return null;
+    if (lassoIds.length) {
+      var list = lassoObjects();
+      if (list.length) return { b: groupBounds(list), id: "" };
+    }
+    var root = findObject(selectedId);
+    if (!root) return null;
+    return { b: selectionBounds(root), id: root.id };
+  }
+
+  function spawnChainNode() {
+    if (!page || textState) return false;
+    var anchor = chainAnchor();
+    if (!anchor) return false;
+    var b = anchor.b;
+    if (!isFinite(b.x) || !isFinite(b.y)) return false;
+    var W = boardWidth();
+    var lineH = textFontSize() * 1.4 + TEXT_PAD * 2;
+    var x = b.x + b.w + CHAIN_GAP;
+    var y = b.y + b.h / 2 - lineH / 2;
+    if (x + CHAIN_MIN_ROOM > W) {
+      // 右边不够宽：从下方另起一行，下一按空格再往右伸
+      x = clamp(b.x, 0, Math.max(0, W - CHAIN_MIN_ROOM));
+      y = b.y + b.h + CHAIN_GAP;
+    }
+    x = clamp(x, 0, Math.max(0, W - 120));
+    y = Math.max(0, y);
+    // 同一个父节点下已有子节点：往下找空位，兄弟节点和连线不会叠在一起
+    y = settleChainY(anchor.id, x, y, CHAIN_NODE_W, lineH);
+    y = Math.max(0, y);
+    closePopovers();
+    beginText(x, y, null, "");
+    if (!textState) return false;
+    textState.nodeChain = true;
+    textState.chainFromId = anchor.id || "";
+    // 输入框一出现就把父节点到它的连线画上（beginText 那次绘制时还没有 chainFromId）
+    drawLive();
+    hideToast();
+    if (!chainHintShown) {
+      chainHintShown = true;
+      showToast(
+        "输入完按 Ctrl+Enter 或点空白，再按空格接着建下一个；按住空格可拖动画布",
+        null,
+        null,
+        5600
+      );
+    }
+    return true;
   }
 
   /* ------------------------------- 标题 ------------------------------- */
@@ -4139,6 +4401,7 @@
       cx.save();
       cx.scale(scale, scale);
       cx.translate(-b.x, -b.y);
+      drawBranches(cx);
       for (var i = 0; i < page.objects.length; i++) {
         drawObject(cx, page.objects[i]);
       }
@@ -4297,6 +4560,9 @@
     if (action.kind === "resize-line" && action.moved) {
       page.objects[action.index] = action.orig;
     }
+    if (action.kind === "resize-shape" && action.moved) {
+      page.objects[action.index] = action.orig;
+    }
     action = null;
     draft = null;
     pointers = {};
@@ -4310,11 +4576,62 @@
     spaceDown = !!on;
     if (spaceDown) stage.classList.add("is-grabbing");
     else stage.classList.remove("is-grabbing");
-    if (on) {
+    // 正在输入文字时长按空格只切抓手，不把焦点抢走（否则会提前结束输入）
+    if (on && !textState) {
       try {
         base.focus({ preventScroll: true });
       } catch (err) {}
     }
+  }
+
+  /* 空格按住 300ms 进入抓手；短按松开才建节点 / 在文字框里打一个空格 */
+  function spaceHoldStart(editing) {
+    spaceActive = true;
+    spaceEditing = !!editing;
+    spaceLong = false;
+    window.clearTimeout(spaceHoldTimer);
+    spaceHoldTimer = window.setTimeout(function () {
+      spaceHoldTimer = 0;
+      if (!isOpen || !page) return;
+      spaceLong = true;
+      setSpaceMode(true);
+    }, SPACE_LONG_MS);
+  }
+
+  function cancelSpaceHold() {
+    window.clearTimeout(spaceHoldTimer);
+    spaceHoldTimer = 0;
+    spaceActive = false;
+    spaceLong = false;
+    spaceEditing = false;
+    if (spaceDown) setSpaceMode(false);
+  }
+
+  function spaceHoldEnd() {
+    // 空格不是在画布 / 文字框上按下的（比如按钮、标题输入框）：不建节点、不补空格
+    if (!spaceActive) return;
+    window.clearTimeout(spaceHoldTimer);
+    spaceHoldTimer = 0;
+    spaceActive = false;
+    var wasLong = spaceLong;
+    var wasEditing = spaceEditing;
+    spaceLong = false;
+    spaceEditing = false;
+    if (wasLong) {
+      setSpaceMode(false);
+      return;
+    }
+    if (!isOpen || !page) return;
+    if (wasEditing) {
+      // 文字框里的短按空格：补一个空格字符（长按已经在计时器里切走了）
+      if (!textState) return;
+      try {
+        document.execCommand("insertText", false, " ");
+      } catch (err) {}
+      syncEditorModel();
+      return;
+    }
+    spawnChainNode();
   }
 
   function onPointerDown(e) {
@@ -4326,7 +4643,11 @@
 
     closePopovers();
 
+    // 空格新建的节点提交时，点空白只结束输入、不立刻丢掉选中，方便继续按空格接下一个
+    chainKeepSelection = null;
+    var wasChainNode = !!(textState && textState.nodeChain);
     if (textState) commitText();
+    if (wasChainNode && selectedId) chainKeepSelection = selectedId;
 
     if (e.pointerType === "touch") {
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -4355,6 +4676,7 @@
 
     var sp = screenPoint(e);
     var p = worldPoint(e);
+    lastPointer = p;
 
     if (placingGap) {
       insertGapAt(p);
@@ -4439,6 +4761,26 @@
       }
     }
 
+    // 矩形 / 圆形：点中选中状态的任意角点就直接改大小（不用先切回选择工具）
+    var shapeObj = findObject(selectedId);
+    if (shapeObj && (shapeObj.type === "rect" || shapeObj.type === "ellipse")) {
+      var shapeDir = shapeHandleAt(shapeObj, sp);
+      if (shapeDir) {
+        lassoIds = [];
+        action = {
+          kind: "resize-shape",
+          id: shapeObj.id,
+          index: objectIndex(shapeObj.id),
+          orig: cloneObject(shapeObj),
+          start: p,
+          dir: shapeDir,
+          moved: false
+        };
+        drawLive();
+        return;
+      }
+    }
+
     if (tool === "select") {
       if (lassoIds.length) {
         if (lassoPointHit(p.x, p.y)) {
@@ -4517,6 +4859,14 @@
       }
       var hit = hitTest(p.x, p.y, false);
       if (!hit) {
+        if (chainKeepSelection) {
+          // 刚点空白把节点文字提交掉：保留这个节点的选中，空格才能接着伸下一个
+          selectedId = chainKeepSelection;
+          chainKeepSelection = null;
+          lastTextId = selectedId;
+          drawLive();
+          return;
+        }
         // 选择工具在空白处拖一圈，也能直接圈选；只点一下等于取消选择
         selectedId = null;
         lastTextId = null;
@@ -4527,6 +4877,7 @@
         drawLive();
         return;
       }
+      chainKeepSelection = null;
       selectedId = hit.id;
       if (hit.type === "text") lastTextId = hit.id;
       else lastTextId = null;
@@ -4801,7 +5152,7 @@
     saveSettings();
     drawLive();
     showToast(
-      "已圈选 " + ids.length + " 笔 · 拖动整体移动（V）",
+      "已圈选 " + ids.length + " 笔 · 右键可复制",
       "取消",
       function () {
         clearLasso(true);
@@ -4870,6 +5221,7 @@
       return;
     }
     var sp = screenPoint(e);
+    lastPointer = worldOfScreen(sp.x, sp.y);
     if (!action) {
       if (tool === "eraser" && e.pointerType !== "touch") {
         hoverPoint = sp;
@@ -5037,6 +5389,35 @@
       e.preventDefault();
       return;
     }
+    if (action.kind === "resize-shape") {
+      var shp = worldPoint(e);
+      var sdx = shp.x - action.start.x;
+      var sdy = shp.y - action.start.y;
+      var sr0 = normRect(action.orig);
+      var sleft = sr0.x;
+      var stop = sr0.y;
+      var sright = sr0.x + sr0.w;
+      var sbottom = sr0.y + sr0.h;
+      var minShape = 8;
+      if (action.dir.indexOf("w") !== -1) sleft = clamp(sleft + sdx, 0, sright - minShape);
+      if (action.dir.indexOf("e") !== -1) sright = clamp(sright + sdx, sleft + minShape, boardWidth());
+      if (action.dir.indexOf("n") !== -1) stop = clamp(stop + sdy, 0, sbottom - minShape);
+      if (action.dir.indexOf("s") !== -1) sbottom = Math.max(sbottom + sdy, stop + minShape);
+      var shapeNext = cloneObject(action.orig);
+      shapeNext.x1 = sleft;
+      shapeNext.y1 = stop;
+      shapeNext.x2 = sright;
+      shapeNext.y2 = sbottom;
+      if (!action.moved) {
+        pushHistory();
+        action.moved = true;
+      }
+      page.objects[action.index] = shapeNext;
+      drawAll();
+      drawLive();
+      e.preventDefault();
+      return;
+    }
     if (action.kind === "resize-panel") {
       var pp = worldPoint(e);
       var pdx = pp.x - action.start.x;
@@ -5149,7 +5530,7 @@
       markDirty();
       drawAll();
       drawLive();
-    } else if (kind === "move" || kind === "resize" || kind === "resize-text" || kind === "resize-panel" || kind === "resize-line") {
+    } else if (kind === "move" || kind === "resize" || kind === "resize-text" || kind === "resize-panel" || kind === "resize-line" || kind === "resize-shape") {
       if (action.moved && !cancelled) {
         markDirty();
       } else if (cancelled && action.moved) {
@@ -5423,7 +5804,8 @@
   function anyPopoverOpen() {
     return (
       (el.fileMenu && !el.fileMenu.hidden) ||
-      (el.sizeMenu && !el.sizeMenu.hidden)
+      (el.sizeMenu && !el.sizeMenu.hidden) ||
+      (el.selMenu && !el.selMenu.hidden)
     );
   }
 
@@ -5459,6 +5841,8 @@
     var idMap = {};
     var copies = list.map(function (o) {
       var c = translateObject(o, 24, 24);
+      // 复制出来的节点不继承原来的连线，避免拉出一条跨白板的长线
+      delete c.linkFrom;
       idMap[o.id] = c.id = uid();
       return c;
     });
@@ -5542,6 +5926,115 @@
     markDirty();
     showToast("图片已粘贴");
     imageClipboard = null;
+  }
+
+  /* ---------------------- 圈选 / 选中对象的复制粘贴 ----------------------
+     白板自己记一份对象剪贴板（不碰系统剪贴板）：
+     圈选后用右键菜单「复制」或 Ctrl+C 写入，Ctrl+V 粘到鼠标所在位置；
+     粘一次就清空，之后 Ctrl+V 照旧走系统剪贴板（文字 / 截图）。 */
+
+  function copySelectedObjects() {
+    var list = selectedObjectList();
+    if (!list.length) return false;
+    var b = groupBounds(list);
+    objectClipboard = {
+      objects: list.map(cloneObject),
+      bounds: { x: b.x, y: b.y, w: b.w, h: b.h }
+    };
+    showToast("已复制 " + list.length + " 笔 · 在目标位置按 Ctrl+V 粘贴", null, null, 4200);
+    return true;
+  }
+
+  function pasteObjectsAt(p) {
+    if (!objectClipboard || !objectClipboard.objects.length) return false;
+    var source = objectClipboard.objects.map(cloneObject);
+    var b = groupBounds(source);
+    var W = boardWidth();
+    var src = objectClipboard.bounds;
+    var at = p || lastPointer;
+    var x;
+    var y;
+    if (at && !insideRect(src, at.x, at.y, 4)) {
+      // 粘到鼠标处：整组居中落在指针位置
+      x = at.x - b.w / 2;
+      y = at.y - b.h / 2;
+    } else {
+      // 指针还停在原内容上：错开一点，免得和原件完全重叠
+      x = b.x + 24;
+      y = b.y + 24;
+    }
+    x = clamp(x, 0, Math.max(0, W - b.w));
+    y = Math.max(0, y);
+    var dx = x - b.x;
+    var dy = y - b.y;
+    var idMap = {};
+    source.forEach(function (o) {
+      idMap[o.id] = uid();
+    });
+    var copies = source.map(function (o) {
+      var c = translateObject(o, dx, dy);
+      c.id = idMap[o.id];
+      // 母图没一起复制时，附注不再跟着原来的图片走
+      c.parentId = c.parentId ? idMap[c.parentId] || "" : "";
+      // 粘贴出来的节点不再连回原来的父节点
+      delete c.linkFrom;
+      return c;
+    });
+    pushHistory();
+    for (var i = 0; i < copies.length; i++) page.objects.push(copies[i]);
+    if (copies.length === 1) {
+      selectedId = copies[0].id;
+      lassoIds = [];
+      lastTextId = copies[0].type === "text" ? copies[0].id : null;
+    } else {
+      selectedId = null;
+      lassoIds = copies.map(function (o) {
+        return o.id;
+      });
+      lastTextId = null;
+    }
+    // 粘一次就结束：之后 Ctrl+V 回到系统剪贴板（文字 / 截图）
+    objectClipboard = null;
+    setTool("select", true);
+    drawAll();
+    drawLive();
+    markDirty();
+    showToast("已粘贴 " + copies.length + " 笔");
+    return true;
+  }
+
+  function closeSelMenu() {
+    if (el.selMenu) el.selMenu.hidden = true;
+    selMenuAt = null;
+  }
+
+  function openSelMenu(x, y, at, pasteOnly) {
+    var menu = el.selMenu;
+    if (!menu) return;
+    var list = selectedObjectList();
+    // 在选区外右键时只看剪贴板：不把「不在鼠标下的选区」的复制 / 删除摆出来
+    var hasSel = !pasteOnly && list.length > 0;
+    var copyBtn = menu.querySelector('[data-sel-act="copy"]');
+    var pasteBtn = menu.querySelector('[data-sel-act="paste"]');
+    var delBtn = menu.querySelector('[data-sel-act="delete"]');
+    var sep = menu.querySelector(".cwb-pop__sep");
+    if (copyBtn) copyBtn.hidden = !hasSel;
+    if (delBtn) delBtn.hidden = !hasSel;
+    if (sep) sep.hidden = !hasSel || !objectClipboard;
+    if (pasteBtn) pasteBtn.hidden = !objectClipboard;
+    if (!hasSel && !objectClipboard) return;
+    if (el.selMenuHead) {
+      el.selMenuHead.textContent = hasSel
+        ? "已选 " + list.length + " 笔"
+        : "白板剪贴板";
+    }
+    selMenuAt = at || null;
+    menu.hidden = false;
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    var r = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + "px";
   }
 
   function nudgeSelected(dx, dy) {
@@ -5651,6 +6144,17 @@
     }
 
     if (e.target === el.textEdit) {
+      if (e.key === " " || e.key === "Spacebar") {
+        // 输入法选词时空格交给输入法，不能拦
+        if (e.isComposing || e.keyCode === 229) {
+          e.stopPropagation();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) spaceHoldStart(true);
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -5726,6 +6230,12 @@
       } else if (lk === "d") {
         duplicateSelected();
         handled = true;
+      } else if (lk === "c") {
+        // 有圈选 / 选中对象时复制到白板剪贴板；没有就交给系统复制
+        if (copySelectedObjects()) handled = true;
+      } else if (lk === "v") {
+        // 白板剪贴板里有东西就原地粘出来；否则交给系统粘贴（文字 / 截图）
+        if (pasteObjectsAt(null)) handled = true;
       }
       if (handled) {
         e.preventDefault();
@@ -5746,7 +6256,9 @@
       if (onButton) return;
       e.preventDefault();
       e.stopPropagation();
-      setSpaceMode(true);
+      if (e.isComposing) return;
+      // 短按松开才建节点；按住 300ms 切抓手平移
+      if (!e.repeat) spaceHoldStart(false);
       return;
     }
 
@@ -5815,7 +6327,7 @@
   function onKeyUp(e) {
     if (!isOpen) return;
     if (e.key === " " || e.key === "Spacebar") {
-      setSpaceMode(false);
+      spaceHoldEnd();
     }
   }
 
@@ -5832,6 +6344,7 @@
     }
     closeSizeMenu();
     if (el.imageMenu) el.imageMenu.hidden = true;
+    closeSelMenu();
   }
 
   function togglePopover(menu, btn) {
@@ -6065,6 +6578,7 @@
 
   function closeBoard() {
     if (!isOpen) return;
+    cancelSpaceHold();
     commitText();
     cancelGesture();
     closePopovers();
@@ -6159,6 +6673,19 @@
       });
     }
 
+    if (el.selMenu) {
+      el.selMenu.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("[data-sel-act]") : null;
+        if (!b) return;
+        var act = b.dataset.selAct;
+        var at = selMenuAt;
+        closeSelMenu();
+        if (act === "copy") copySelectedObjects();
+        else if (act === "paste") pasteObjectsAt(at);
+        else if (act === "delete") deleteSelected();
+      });
+    }
+
     el.title.addEventListener("click", startRename);
     el.titleInput.addEventListener("blur", function () {
       if (titleEditing) finishRename(true);
@@ -6167,6 +6694,24 @@
     el.fillBtn.addEventListener("click", function () {
       setFill(!fillShape);
     });
+
+    // 底部工具条右侧的撤销 / 重做按钮：和 Ctrl+Z / Ctrl+Shift+Z 走同一套历史
+    if (el.undo) {
+      el.undo.addEventListener("click", function () {
+        undo();
+        try {
+          base.focus({ preventScroll: true });
+        } catch (err) {}
+      });
+    }
+    if (el.redo) {
+      el.redo.addEventListener("click", function () {
+        redo();
+        try {
+          base.focus({ preventScroll: true });
+        } catch (err) {}
+      });
+    }
     if (el.bgToggle) {
       el.bgToggle.addEventListener("click", function () {
         if (!page) return;
@@ -6266,8 +6811,14 @@
         return;
       }
       var p = worldPoint(e);
+      lastPointer = p;
       var img = imageAt(p.x, p.y);
       closePopovers();
+      // 圈选 / 选中对象优先：右键落在选区内，弹出「复制 / 粘贴 / 删除」
+      if (lassoIds.length && lassoPointHit(p.x, p.y)) {
+        openSelMenu(e.clientX, e.clientY, p);
+        return;
+      }
       if (img) {
         selectedId = img.id;
         lassoIds = [];
@@ -6278,9 +6829,22 @@
         openImageMenu(e.clientX, e.clientY, img);
         return;
       }
+      var single = findObject(selectedId);
+      if (
+        single &&
+        insideRect(selectionBounds(single), p.x, p.y, 6 / page.cam.scale)
+      ) {
+        openSelMenu(e.clientX, e.clientY, p);
+        return;
+      }
       if (imageClipboard) {
         imageMenuAt = { x: p.x, y: p.y };
         openImageMenu(e.clientX, e.clientY, null);
+        return;
+      }
+      // 剪贴板里有白板对象时，空白处右键也能直接粘贴
+      if (objectClipboard) {
+        openSelMenu(e.clientX, e.clientY, p, true);
         return;
       }
       deactivateActiveTool();
@@ -6349,6 +6913,7 @@
     document.addEventListener("keyup", onKeyUp, true);
     window.addEventListener("resize", onResize);
     window.addEventListener("blur", function () {
+      cancelSpaceHold();
       setSpaceMode(false);
       if (action && action.kind === "pinch") cancelGesture();
     });
@@ -6415,6 +6980,7 @@
           selectedType: selectedId && findObject(selectedId) ? findObject(selectedId).type : "",
           lassoIds: lassoIds.slice(),
           lassoCount: lassoIds.length,
+          clipboard: objectClipboard ? objectClipboard.objects.length : 0,
           action: action ? action.kind : "",
           actionPoints: action && action.points ? action.points.length : 0,
           page: page

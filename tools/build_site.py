@@ -551,7 +551,7 @@ SIDE_ICONS = {
 SIDE_LINKS = (
     ("trade", "index.html", "交易练习", ""),
     ("chan", "chan/index.html", "缠中说禅", ""),
-    ("stocks", "stocks/index.html", "乘法自选", ""),
+    ("stocks", "stocks/index.html", "比价关系", ""),
     ("app", "index.html#app", "大正藏经", ""),
 )
 

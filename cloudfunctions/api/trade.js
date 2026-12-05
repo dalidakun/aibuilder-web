@@ -46,6 +46,7 @@ const COLLECTIONS = [
   "tradeEmails",
   "tradeEmailCodes",
   "tradeDraw",
+  "tradeWatch",
   "tradeNotes",
   "tradeProfiles",
   "userAccounts",
@@ -1431,6 +1432,38 @@ module.exports = function createTrade(deps) {
           updatedAt: Date.now(),
         });
         return ok({ saved: true, size });
+      }
+
+      // 自选列表跨设备同步：按 uid 存一份代码数组
+      if (action === "tradeWatchGet") {
+        try {
+          const { data } = await db.collection("tradeWatch").doc(me).get();
+          const rec = data && data[0];
+          return ok({ watch: rec && Array.isArray(rec.watch) ? rec.watch : [] });
+        } catch (e) {
+          return ok({ watch: [] });
+        }
+      }
+
+      if (action === "tradeWatchSet") {
+        const raw = Array.isArray(event.watch) ? event.watch : [];
+        const list = [];
+        const seen = {};
+        for (const item of raw) {
+          const sym = String(item || "").trim().toUpperCase();
+          if (!sym || sym.length > 32 || seen[sym]) continue;
+          seen[sym] = 1;
+          list.push(sym);
+          if (list.length >= 200) break;
+        }
+        await ensureCollections();
+        await db.collection("tradeWatch").doc(me).set({
+          uid: me,
+          watch: list,
+          size: list.length,
+          updatedAt: Date.now(),
+        });
+        return ok({ saved: true, count: list.length });
       }
 
       // ==================== 交易笔记（网页端私有） ====================

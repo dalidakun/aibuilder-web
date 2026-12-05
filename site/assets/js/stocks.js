@@ -1,12 +1,13 @@
-/* 乘法自选 · 临界点 / 比价关系
+/* 比价关系 · 临界点 / 个股比价 / 板块比价
  *
  * 纯静态页面：所有数据由浏览器直接向数据源请求。
  *   - 同花顺金融数据服务 https://fuyao.aicubes.cn（访问者自己的 API Key）
  *   - 同花顺板块分钟线 / 周线 https://d.10jqka.com.cn（免 Key）
- *   - 腾讯行情 qt.gtimg.cn / ifzq.gtimg.cn（实时快照、60 分钟线）
+ *   - 腾讯行情 qt.gtimg.cn / ifzq.gtimg.cn（实时快照、60 分钟线、沪深300 K 线）
  *   - 东方财富数据中心 datacenter-web.eastmoney.com（财务、分红）
  *
  * 左侧 320 个行业板块常驻；偏离度按板块按需计算，算过就缓存在本机。
+ * 板块比价：板块指数 ÷ 沪深300，区间起点归一为 1.000，多条曲线同图对比。
  * MA 固定 250。
  */
 (function () {
@@ -17,6 +18,13 @@
   var EM_BASE = 'https://datacenter-web.eastmoney.com/api/data/v1/get';
   var TX_QUOTE = 'https://qt.gtimg.cn/q=';
   var TX_MIN = 'https://ifzq.gtimg.cn/appstock/app/kline/mkline';
+  var TX_KLINE = 'https://ifzq.gtimg.cn/appstock/app/fqkline/get';
+
+  /* 东方财富数据中心单页最多 50 条：pageSize 超过 50 会被直接拒掉，
+   * 返回 "服务器繁忙"（code 9701），整批财务 / 分红数据就全空了。 */
+  var EM_PAGE = 50;
+  var EM_MAX_PAGES = 6;
+  var FIN_COLUMNS = 'SECUCODE,REPORT_DATE,REPORT_TYPE,ORG_TYPE,ROEJQ,TOTAL_ASSETS_PK,PARENTNETPROFIT,NETCASH_OPERATE_PK,OPERATE_INCOME_PK,TOTAL_EQUITY_PK,LIABILITY';
 
   var LS = {
     key: 'stk_ths_key_v1',
@@ -24,10 +32,11 @@
     catalog: 'stk_catalog_v1',
     pool: 'stk_pool_cache_v1',
     stock: 'stk_stock_cache_v1',
-    board: 'stk_board_cache_v1',
+    board: 'stk_board_cache_v2',
     pinned: 'stk_pinned_compare_v1',
     bottom: 'stk_bottom_compare_v1',
     sideCollapsed: 'stk_side_collapsed_v1',
+    sectorSel: 'stk_sector_sel_v2',
   };
 
   var MA = 250;
@@ -36,6 +45,16 @@
   var STOCK_TTL = 30 * 60 * 1000;
   var BOARD_TTL = 30 * 60 * 1000;
   var CATALOG_TTL = 7 * 86400 * 1000;
+
+  /* 板块比价：基准固定沪深300；曲线颜色按选中顺序取；窗口固定最近 1 年 */
+  var RS_MAX = 10;
+  var RS_BENCH = { code: 'sh000300', name: '沪深300' };
+  var RS_WINDOW_DAYS = 365;
+  var RS_COLORS = [
+    '#2f6b4f', '#b04a3a', '#3a5f9e', '#b8860b', '#6a4f96',
+    '#1f8a8a', '#8c4a1f', '#708238', '#b03a6b', '#4a6b7c',
+  ];
+  var RS_DEV_EDGE = 5; // 默认挑选：当前板块周期的偏离度在 ±5% 以内
 
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (sel, root) {
@@ -68,6 +87,17 @@
     detail: { code: '', name: '', period: '60', bars: [], token: 0, finToken: 0, loadToken: 0, hover: -1, geom: null, panEnd: 0 },
     pool: { code: '', period: '', rows: [], ts: 0, token: 0, loading: false, sort: { col: 'dev', desc: true } },
     compare: { code: '', rows: [], ts: 0, token: 0, loading: false },
+    sector: {
+      sel: [],
+      series: [],
+      bars: {},
+      bench: {},
+      loading: false,
+      token: 0,
+      hoverT: null,
+      hoverCode: null,
+      geom: null,
+    },
   };
 
   /* ------------------------------------------------------------------ */
@@ -616,13 +646,31 @@
     if (!tbody) return;
     var rows = sideRows();
     var selected = state.selected;
+    var sectorMode = state.tab === 'sector';
+    var sideTable = document.querySelector('#stkBoardWrap table');
+    if (sideTable) sideTable.classList.toggle('stk-table--rs', sectorMode);
     tbody.innerHTML = rows.map(function (r) {
       var isOn = selected && selected.code === r.code;
       var devHtml = r.dev === null
         ? '<span class="stk-none">暂无</span>'
         : '<span class="' + trendClass(r.dev) + '">' + fmtSignedPct(r.dev) + '</span>';
-      return '<tr' + (isOn ? ' class="is-selected"' : '') + ' data-code="' + esc(r.code) + '" data-name="' + esc(r.name) + '">' +
-        '<td class="stk-name" title="' + esc(r.name || r.code) + '">' + esc(r.name || r.code) + '</td>' +
+      var rsIdx = sectorMode ? state.sector.sel.indexOf(r.code) : -1;
+      var rsColor = rsIdx >= 0 ? RS_COLORS[rsIdx % RS_COLORS.length] : '';
+      var cls = '';
+      var style = '';
+      var dot = '';
+      if (sectorMode) {
+        if (rsIdx >= 0) {
+          cls = ' is-rs-on';
+          style = ' style="--rs:' + rsColor + '"';
+          dot = '<i class="stk-rsdot" style="background:' + rsColor + '"></i>';
+        }
+      } else if (isOn) {
+        cls = ' is-selected';
+      }
+      var clsAttr = cls ? ' class="' + cls.trim() + '"' : '';
+      return '<tr' + clsAttr + style + ' data-code="' + esc(r.code) + '" data-name="' + esc(r.name) + '">' +
+        '<td class="stk-name" title="' + esc(r.name || r.code) + '">' + dot + esc(r.name || r.code) + '</td>' +
         '<td class="stk-mid">' + (state.calcCode === r.code ? '<span class="stk-progress stk-progress--indeterminate" title="计算中"><span class="stk-progress__fill"></span></span>' : '') + '</td>' +
         '<td class="is-num">' + devHtml + '</td>' +
         '</tr>';
@@ -675,7 +723,21 @@
     bar.title = '计算中';
   }
 
-  function parseD10Closes(text) {
+  /** 10jqka 的 data 字段是 "时间,开,高,低,收,量,额,..." 拼接串，时间形如 202610131130 或 20070803。 */
+  function parseD10Time(raw) {
+    var s = String(raw || '');
+    if (s.length < 8) return null;
+    var y = +s.slice(0, 4);
+    var mo = +s.slice(4, 6) - 1;
+    var d = +s.slice(6, 8);
+    if (!(y > 1990 && mo >= 0 && mo <= 11 && d >= 1 && d <= 31)) return null;
+    var hh = s.length >= 12 ? +s.slice(8, 10) : 0;
+    var mi = s.length >= 12 ? +s.slice(10, 12) : 0;
+    return new Date(y, mo, d, hh, mi).getTime();
+  }
+
+  /** 解析成带时间戳的 K 线，板块比价要靠时间戳和沪深300 对齐。 */
+  function parseD10Bars(text) {
     var m = text.match(/\(([\s\S]*)\)\s*;?\s*$/);
     if (!m) return [];
     var j;
@@ -685,11 +747,16 @@
       if (!x) return;
       var p = x.split(',');
       if (p.length < 5) return;
+      var t = parseD10Time(p[0]);
       var c = num(p[4]);
-      if (isNum(c)) out.push({ t: String(p[0]), c: c });
+      if (isNum(t) && isNum(c)) out.push({ t: t, c: c });
     });
-    out.sort(function (a, b) { return a.t.localeCompare(b.t); });
-    return out.map(function (x) { return x.c; });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+
+  function parseD10Closes(text) {
+    return parseD10Bars(text).map(function (b) { return b.c; });
   }
 
   async function fetchBoard60(code, signal) {
@@ -822,6 +889,10 @@
       toast('正在计算，请稍候或点计算按钮暂停');
       return;
     }
+    if (state.tab === 'sector') {
+      toggleSector(code);
+      return;
+    }
     state.selected = { code: code, name: name };
     renderSide();
 
@@ -832,9 +903,9 @@
     if (state.key) loadRight(code, name);
   }
 
-  async function calcAllBoards() {
+  async function calcAllBoards(periodArg) {
     if (!requireKey()) return;
-    var period = state.boardPeriod;
+    var period = periodArg || state.boardPeriod;
     var boards = state.catalog.slice();
     if (!boards.length) {
       toast('板块目录还没载入', 'err');
@@ -915,16 +986,22 @@
 
       var map = {};
       rows.forEach(function (r) { map[r.code] = r; });
-      state.devs = map;
-      state.devTs = Date.now();
+      if (period === state.boardPeriod) {
+        state.devs = map;
+        state.devTs = Date.now();
+      }
       var all = readLS(LS.pool, {});
       all[period] = { ts: Date.now(), rows: rows };
       writeLS(LS.pool, all);
       renderSide();
 
-      if (state.selected && state.tab === 'pool') {
+      if (period === state.boardPeriod && state.selected && state.tab === 'pool') {
         toast('板块已算完，正在计算「' + (state.selected.name || state.selected.code) + '」全部个股…');
         loadPoolStocks(state.selected.code, state.selected.name, true);
+      } else if (state.tab === 'sector') {
+        toast('板块已计算（' + rows.length + ' 个' +
+          (failed ? '，失败 ' + failed + ' 个' : '') + '）');
+        if (!state.sector.sel.length && !periodArg) await ensureDefaultSectorSelection();
       } else {
         toast('全部板块已计算（' + rows.length + ' 个' +
           (failed ? '，失败 ' + failed + ' 个' : '') + '）');
@@ -956,6 +1033,23 @@
       renderSide();
     }
     var q = input.textContent.trim();
+    if (state.tab === 'sector') {
+      if (!q) {
+        await calcAllBoards();
+        return;
+      }
+      var sectorHit = findBoard(q);
+      if (!sectorHit) {
+        toast('没有找到「' + q + '」相关的行业板块', 'err');
+        return;
+      }
+      if (state.sector.sel.indexOf(sectorHit.code) >= 0) {
+        toast('该板块已在图中');
+        return;
+      }
+      addSector(sectorHit.code);
+      return;
+    }
     if (!q) {
       await calcAllBoards();
       return;
@@ -1223,7 +1317,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 比价关系                                                           */
+  /* 个股比价：财务指标                                                 */
   /* ------------------------------------------------------------------ */
 
   async function emQuery(reportName, columns, filter, opts) {
@@ -1232,7 +1326,9 @@
     base.searchParams.set('reportName', reportName);
     base.searchParams.set('columns', columns);
     base.searchParams.set('filter', filter);
-    base.searchParams.set('pageSize', opts.pageSize || '500');
+    var size = Number(opts.pageSize) || EM_PAGE;
+    if (!(size > 0)) size = EM_PAGE;
+    base.searchParams.set('pageSize', String(Math.min(size, EM_PAGE)));
     base.searchParams.set('source', 'HSF10');
     base.searchParams.set('client', 'PC');
     base.searchParams.set('type', '0');
@@ -1241,6 +1337,7 @@
       base.searchParams.set('sortTypes', opts.sortTypes || '-1');
     }
 
+    var maxPages = Number(opts.maxPages) || EM_MAX_PAGES;
     var out = [];
     var page = 1;
     var pages = 1;
@@ -1252,11 +1349,17 @@
         retries: 0,
       });
       var result = j && j.result;
-      var data = result && Array.isArray(result.data) ? result.data : [];
+      if (!result) {
+        // 9201 = 返回数据为空；其它（如 9701 服务器繁忙）直接报错，别当成空数据
+        if (Number(j && j.code) === 9201) break;
+        throw new Error((j && j.message) || '东财接口返回异常');
+      }
+      var data = Array.isArray(result.data) ? result.data : [];
       out = out.concat(data);
-      pages = result && Number(result.pages) ? Number(result.pages) : 1;
+      pages = Number(result.pages) ? Number(result.pages) : 1;
+      if (opts.stopWhen && opts.stopWhen(out)) break;
       page += 1;
-    } while (opts.allPages && page <= pages && page <= 6);
+    } while (opts.allPages && page <= pages && page <= maxPages);
     return out;
   }
 
@@ -1264,27 +1367,58 @@
     opts = opts || {};
     var out = {};
     if (!codes.length) return out;
-    await mapLimit(chunk(codes, 50), 3, async function (batch) {
+    await mapLimit(chunk(codes, EM_PAGE), 3, async function (batch) {
       var flt = '(SECUCODE in (' + batch.map(function (c) { return '"' + secuCode(c) + '"'; }).join(',') + '))';
+      var need = {};
+      batch.forEach(function (c) { need[c] = 1; });
+      function covered(rows) {
+        var seen = {};
+        rows.forEach(function (r) {
+          var c = String(r.SECUCODE || '').split('.')[0];
+          if (c) seen[c] = 1;
+        });
+        return Object.keys(need).every(function (c) { return seen[c]; });
+      }
       try {
-        var rows = await emQuery(
+        /* 只取年报，按报告期倒序：一个批次（最多 50 只）通常第一页就够了，
+         * 翻页直到每只股票都拿到最近一份年报为止，避免把几十页季报全拉下来。 */
+        var annual = await emQuery(
           'RPT_F10_FINANCE_MAINFINADATA',
-          'SECUCODE,REPORT_DATE,REPORT_TYPE,ORG_TYPE,ROEJQ,TOTAL_ASSETS_PK,PARENTNETPROFIT,NETCASH_OPERATE_PK,OPERATE_INCOME_PK,TOTAL_EQUITY_PK,LIABILITY',
-          flt,
-          { signal: opts.signal, pageSize: '500', allPages: true }
+          FIN_COLUMNS,
+          flt + '(REPORT_TYPE="年报")',
+          {
+            signal: opts.signal,
+            allPages: true,
+            maxPages: 3,
+            sortColumns: 'REPORT_DATE',
+            sortTypes: '-1',
+            stopWhen: covered,
+          }
         );
         var byCode = {};
-        rows.forEach(function (r) {
+        annual.forEach(function (r) {
           var code = String(r.SECUCODE || '').split('.')[0];
-          if (!code) return;
-          (byCode[code] || (byCode[code] = [])).push(r);
+          if (!code || !need[code]) return;
+          if (!byCode[code] || String(r.REPORT_DATE || '') > String(byCode[code].REPORT_DATE || '')) {
+            byCode[code] = r;
+          }
         });
-        Object.keys(byCode).forEach(function (code) {
-          var list = byCode[code].slice().sort(function (a, b) {
-            return String(b.REPORT_DATE || '').localeCompare(String(a.REPORT_DATE || ''));
-          });
-          var annual = list.filter(function (x) { return x.REPORT_TYPE === '年报'; })[0];
-          out[code] = annual || list[0];
+        Object.keys(byCode).forEach(function (c) { out[c] = byCode[c]; });
+
+        /* 还没有年报的（如新上市）退回最近一期报告，和原来的口径一致。 */
+        var missing = batch.filter(function (c) { return !byCode[c]; });
+        await mapLimit(missing, 3, async function (code) {
+          try {
+            var rows = await emQuery(
+              'RPT_F10_FINANCE_MAINFINADATA',
+              FIN_COLUMNS,
+              '(SECUCODE="' + secuCode(code) + '")',
+              { signal: opts.signal, pageSize: '1', sortColumns: 'REPORT_DATE', sortTypes: '-1' }
+            );
+            if (rows[0]) out[code] = rows[0];
+          } catch (e) {
+            if (isAbort(e)) throw e;
+          }
         });
       } catch (e) {
         if (isAbort(e)) throw e;
@@ -1306,7 +1440,19 @@
           'RPT_SHAREBONUS_DET',
           'SECUCODE,EX_DIVIDEND_DATE,PRETAX_BONUS_RMB',
           flt,
-          { signal: opts.signal, pageSize: '500', allPages: true, sortColumns: 'EX_DIVIDEND_DATE', sortTypes: '-1' }
+          {
+            signal: opts.signal,
+            pageSize: String(EM_PAGE),
+            allPages: true,
+            sortColumns: 'EX_DIVIDEND_DATE',
+            sortTypes: '-1',
+            /* 除权日倒序，翻到早于一年前的记录就不用再翻了。 */
+            stopWhen: function (list) {
+              var last = list[list.length - 1];
+              var t = Date.parse(String((last && last.EX_DIVIDEND_DATE) || '').slice(0, 10) + 'T00:00:00+08:00');
+              return isFinite(t) && t < cutoff;
+            },
+          }
         );
         rows.forEach(function (r) {
           var code = String(r.SECUCODE || '').split('.')[0];
@@ -1426,7 +1572,7 @@
         'RPT_SHAREBONUS_DET',
         'REPORT_DATE,EX_DIVIDEND_DATE,DIVIDENT_RATIO',
         '(SECUCODE="' + secuCode(code) + '")(ASSIGN_PROGRESS="实施分配")',
-        { pageSize: '100', allPages: true }
+        { pageSize: String(EM_PAGE), allPages: true }
       );
       var best = {};
       rows.forEach(function (x) {
@@ -1478,7 +1624,7 @@
       'RPT_F10_FINANCE_MAINFINADATA',
       'SECUCODE,REPORT_DATE,REPORT_TYPE,ORG_TYPE,ROEJQ,TOTAL_ASSETS_PK,PARENTNETPROFIT,NETCASH_OPERATE_PK,OPERATE_INCOME_PK,TOTAL_EQUITY_PK,LIABILITY',
       '(SECUCODE="' + secuCode(code) + '")',
-      { pageSize: '100', allPages: true }
+      { pageSize: String(EM_PAGE), allPages: true }
     );
     var annual = rows.filter(function (x) { return x.REPORT_TYPE === '年报'; });
     annual.sort(function (a, b) {
@@ -1902,7 +2048,8 @@
       if (started) ctx.stroke();
     });
 
-    var steps = Math.min(5, n - 1);
+    // 窄屏少画几个日期刻度，避免「10-03 10:30」互相压住
+    var steps = Math.min(W < 560 ? 2 : 5, n - 1);
     ctx.fillStyle = AXIS;
     ctx.font = '10.5px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif';
     for (var s = 0; s <= steps; s++) {
@@ -2235,6 +2382,10 @@
       toast('计算中，请稍候');
       return;
     }
+    if (state.tab === 'sector') {
+      loadSectorChart(true);
+      return;
+    }
     if (!state.selected) {
       toast('请先选择一个板块');
       return;
@@ -2266,14 +2417,803 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* 板块比价：板块指数 ÷ 沪深300，起点归一为 1.000                      */
+  /* ------------------------------------------------------------------ */
+
+  function catalogBoard(code) {
+    for (var i = 0; i < state.catalog.length; i++) {
+      if (state.catalog[i].code === code) return state.catalog[i];
+    }
+    return null;
+  }
+
+  function dayKey(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  }
+
+  function weekKey(ms) {
+    var d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    var day = (d.getDay() + 6) % 7;
+    return d.getTime() - day * 86400000;
+  }
+
+  function loadSectorPrefs() {
+    var raw = readLS(LS.sectorSel, []);
+    state.sector.sel = Array.isArray(raw)
+      ? raw.map(function (c) { return String(c || ''); }).filter(Boolean).slice(0, RS_MAX)
+      : [];
+  }
+
+  function saveSectorSel() {
+    writeLS(LS.sectorSel, state.sector.sel);
+  }
+
+  function sectorRangeStart() {
+    return Date.now() - RS_WINDOW_DAYS * 86400000;
+  }
+
+  /* ---- 沪深300 基准 ---- */
+
+  async function fetchBenchBars(period) {
+    var cached = state.sector.bench[period];
+    if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return cached.bars;
+    var bars;
+    if (period === '60') {
+      var j = await fetchJson(TX_MIN + '?param=' + RS_BENCH.code + ',m60,,800', {
+        timeout: 20000, retries: 1,
+      });
+      var data = j && j.data ? j.data[RS_BENCH.code] : null;
+      bars = ((data && data.m60) || []).map(function (p) {
+        return { t: txTimeMs(p[0]), c: num(p[2]) };
+      }).filter(function (b) { return isNum(b.t) && isNum(b.c); });
+    } else {
+      var kind = period === 'w' ? 'week' : 'day';
+      var count = period === 'w' ? 1106 : 1501;
+      var j2 = await fetchJson(TX_KLINE + '?param=' + RS_BENCH.code + ',' + kind + ',,,' + count + ',', {
+        timeout: 20000, retries: 1,
+      });
+      var data2 = j2 && j2.data ? j2.data[RS_BENCH.code] : null;
+      bars = ((data2 && data2[kind]) || []).map(function (p) {
+        var parts = String(p[0] || '').split('-');
+        if (parts.length < 3) return { t: null, c: null };
+        return { t: new Date(+parts[0], +parts[1] - 1, +parts[2]).getTime(), c: num(p[2]) };
+      }).filter(function (b) { return isNum(b.t) && isNum(b.c); });
+    }
+    bars.sort(function (a, b) { return a.t - b.t; });
+    if (bars.length < 2) throw new Error('沪深300 数据不足');
+    state.sector.bench[period] = { ts: Date.now(), bars: bars };
+    return bars;
+  }
+
+  /* ---- 板块 K 线（带时间戳） ---- */
+
+  async function fetchBoardBars60(code, needFrom, signal) {
+    var year = new Date().getFullYear();
+    var years = [year];
+    if (needFrom) {
+      var fromYear = new Date(needFrom).getFullYear();
+      for (var y = year - 1; y >= fromYear && years.length < 3; y--) years.push(y);
+    }
+    var out = [];
+    for (var i = 0; i < years.length; i++) {
+      try {
+        var text = await fetchText(THS_LINE + 'bk_' + code + '/50/' + years[i] + '.js', {
+          signal: signal,
+          timeout: 20000,
+          retries: 2,
+          cache: 'default',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        });
+        out = out.concat(parseD10Bars(text));
+      } catch (e) {
+        if (isAbort(e)) throw e;
+      }
+      if (needFrom && out.length && out[0].t <= needFrom) break;
+    }
+    if (!out.length) {
+      try {
+        var alt = await fetchText(THS_LINE + 'bk_' + code + '/50/last.js', {
+          signal: signal,
+          timeout: 20000,
+          retries: 2,
+          cache: 'default',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        });
+        out = parseD10Bars(alt);
+      } catch (e) {
+        if (isAbort(e)) throw e;
+      }
+    }
+    var seen = {};
+    out = out.filter(function (b) {
+      if (seen[b.t]) return false;
+      seen[b.t] = 1;
+      return true;
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+
+  async function fetchBoardBarsWeekly(code, signal) {
+    try {
+      var text = await fetchText(THS_LINE + 'bk_' + code + '/11/last.js', {
+        signal: signal,
+        timeout: 20000,
+        retries: 2,
+        cache: 'default',
+        referrerPolicy: 'strict-origin-when-cross-origin',
+      });
+      return parseD10Bars(text);
+    } catch (e) {
+      if (isAbort(e)) throw e;
+      return [];
+    }
+  }
+
+  /** 日线聚合成周线（10jqka 周线偶发 502 时兜底），时间取该周周一，和沪深300 对齐。 */
+  function weeklyBarsFromDaily(bars) {
+    var map = new Map();
+    (bars || []).forEach(function (b) {
+      var key = weekKey(b.t);
+      map.set(key, { t: key, c: b.c });
+    });
+    return Array.from(map.values()).sort(function (a, b) { return a.t - b.t; });
+  }
+
+  async function fetchBoardDailyBarsMap(codes, days, signal) {
+    var out = {};
+    var batches = chunk(codes, 10);
+    await mapLimit(batches, 3, async function (batch) {
+      var data = await thsGet('/api/a-share-index/prices/historical-batch', {
+        thscodes: batch.map(function (c) { return c + '.TI'; }).join(','),
+        interval: '1d',
+        start: dayStart(Date.now() - days * 86400000),
+        end: dayStart(Date.now()) + 86399999,
+      }, { signal: signal, timeout: 30000 });
+      (data && data.item ? data.item : []).forEach(function (group) {
+        var code = String(group.thscode || '').split('.')[0];
+        out[code] = (group.item || []).map(function (x) {
+          return { t: num(x.date_ms), c: num(x.close_price) };
+        }).filter(function (b) { return isNum(b.t) && isNum(b.c); });
+      });
+    });
+    return out;
+  }
+
+  /* ---- 对齐 + 归一 ---- */
+
+  function alignPairs(period, boardBars, benchBars) {
+    var keyOf = period === '60'
+      ? function (ms) { return ms; }
+      : (period === 'w' ? weekKey : dayKey);
+    var map = {};
+    (benchBars || []).forEach(function (b) { map[keyOf(b.t)] = b.c; });
+    var out = [];
+    var last = null;
+    var miss = 0;
+    (boardBars || []).forEach(function (s) {
+      var k = keyOf(s.t);
+      if (Object.prototype.hasOwnProperty.call(map, k)) {
+        last = map[k];
+        miss = 0;
+        out.push({ t: s.t, s: s.c, b: last });
+      } else if (last !== null && miss < 2) {
+        // 沪深300 当天缺数据时用前值补，最多补两根，避免曲线断裂
+        miss += 1;
+        out.push({ t: s.t, s: s.c, b: last });
+      }
+    });
+    return out;
+  }
+
+  function buildRsSeries(code, name, pairs, startMs) {
+    var list = startMs
+      ? pairs.filter(function (p) { return p.t >= startMs; })
+      : pairs;
+    if (list.length < 2) return null;
+    var base = list[0].s / list[0].b;
+    if (!(base > 0)) return null;
+    var pts = list.map(function (p) {
+      return { t: p.t, rs: (p.s / p.b) / base };
+    });
+    return { code: code, name: name || code, pts: pts, last: pts[pts.length - 1].rs };
+  }
+
+  function spacingOf(pts) {
+    if (!pts || pts.length < 2) return 0;
+    return (pts[pts.length - 1].t - pts[0].t) / (pts.length - 1);
+  }
+
+  function nearestPointIdx(pts, t, tol) {
+    if (!pts || !pts.length) return -1;
+    var lo = 0;
+    var hi = pts.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (pts[mid].t < t) lo = mid + 1;
+      else hi = mid;
+    }
+    var i = lo;
+    if (i > 0 && Math.abs(pts[i - 1].t - t) <= Math.abs(pts[i].t - t)) i -= 1;
+    if (tol && Math.abs(pts[i].t - t) > tol) return -1;
+    return i;
+  }
+
+  /* ---- 选中 / 默认选择 ---- */
+
+  function toggleSector(code) {
+    code = String(code || '');
+    if (!code) return false;
+    var idx = state.sector.sel.indexOf(code);
+    if (idx >= 0) {
+      state.sector.sel.splice(idx, 1);
+    } else {
+      if (state.sector.sel.length >= RS_MAX) {
+        toast('最多同时比较 ' + RS_MAX + ' 个板块');
+        return false;
+      }
+      state.sector.sel.push(code);
+    }
+    saveSectorSel();
+    renderSide();
+    loadSectorChart(false);
+    return true;
+  }
+
+  function addSector(code) {
+    code = String(code || '');
+    if (!code) return false;
+    if (state.sector.sel.indexOf(code) >= 0) return false;
+    return toggleSector(code);
+  }
+
+  /** 默认板块：当前板块周期的偏离度在 ±5% 以内（贴着 MA250），按 |偏离| 从小到大取 10 个。 */
+  function pickDefaultCodes(rows) {
+    var list = (rows || []).filter(function (r) {
+      return r && r.code && isNum(r.dev) && Math.abs(r.dev) <= RS_DEV_EDGE;
+    });
+    if (!list.length) return [];
+    list.sort(function (a, b) {
+      var d = Math.abs(a.dev) - Math.abs(b.dev);
+      if (d) return d;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+    });
+    return list.slice(0, RS_MAX).map(function (r) { return r.code; });
+  }
+
+  async function ensureDefaultSectorSelection() {
+    if (state.sector.sel.length) return false;
+    var period = state.boardPeriod;
+    var periodText = periodLabel(period);
+    var ent = readDevCache(period);
+    var rows = ent && Array.isArray(ent.rows) ? ent.rows : [];
+    if (!rows.length) {
+      if (!state.key) {
+        setSectorState('设置 API Key 后可自动按' + periodText + '偏离度（±5% 以内）选 10 个板块；也可以直接点左侧板块');
+        updateSectorCount();
+        return false;
+      }
+      setSectorState('正在按' + periodText + '偏离度挑选板块…');
+      updateSectorCount();
+      await calcAllBoards(period);
+      if (state.sector.sel.length) return true;
+      ent = readDevCache(period);
+      rows = ent && Array.isArray(ent.rows) ? ent.rows : [];
+    }
+    var picked = pickDefaultCodes(rows);
+    if (!picked.length) {
+      setSectorState('没有' + periodText + '偏离度在 ±5% 以内的板块，点左侧板块手动选择');
+      updateSectorCount();
+      return false;
+    }
+    state.sector.sel = picked;
+    saveSectorSel();
+    renderSide();
+    await loadSectorChart(false);
+    return true;
+  }
+
+  async function resetDefaultSectors() {
+    if (state.busy) {
+      toast('计算中，请稍候或点计算按钮暂停');
+      return;
+    }
+    state.sector.sel = [];
+    state.sector.series = [];
+    state.sector.hoverT = null;
+    state.sector.hoverCode = null;
+    state.sector.token += 1;
+    state.sector.loading = false;
+    saveSectorSel();
+    renderSide();
+    renderSectorLegend();
+    drawSectorChart();
+    updateSectorCount();
+    await ensureDefaultSectorSelection();
+  }
+
+  /* ---- 取数 + 组图 ---- */
+
+  function sectorPeriodHint() {
+    return '板块比价看的是板块指数，用不到个股周期';
+  }
+
+  async function loadSectorChart(force) {
+    var period = state.boardPeriod;
+    var sel = state.sector.sel.slice();
+    if (!sel.length) {
+      state.sector.series = [];
+      renderSectorLegend();
+      drawSectorChart();
+      setSectorState('点左侧板块选择要比价的板块（可多选，最多 ' + RS_MAX + ' 个）');
+      updateSectorCount();
+      return;
+    }
+    if (period === 'd' && !state.key) {
+      state.sector.series = [];
+      renderSectorLegend();
+      drawSectorChart();
+      setSectorState('日线比价需要先设置同花顺 API Key（1 小时 / 周线免 Key）', true);
+      updateSectorCount();
+      return;
+    }
+
+    var token = ++state.sector.token;
+    state.sector.loading = true;
+    setSectorState('加载中…');
+    updateSectorCount();
+    try {
+      var bench = await fetchBenchBars(period);
+      var startMs = sectorRangeStart();
+      var barsMap = {};
+      var ttl = 5 * 60 * 1000;
+
+      if (period === 'd') {
+        var need = sel.filter(function (code) {
+          var ent = state.sector.bars[code + '|d'];
+          return force || !ent || Date.now() - ent.ts > ttl;
+        });
+        if (need.length) {
+          var days = RS_WINDOW_DAYS + 45;
+          var fresh = await fetchBoardDailyBarsMap(need, days, null);
+          need.forEach(function (code) {
+            state.sector.bars[code + '|d'] = { ts: Date.now(), bars: fresh[code] || [] };
+          });
+        }
+        sel.forEach(function (code) {
+          var ent = state.sector.bars[code + '|d'];
+          barsMap[code] = ent ? ent.bars : [];
+        });
+      } else {
+        await mapLimit(sel, 4, async function (code) {
+          var key = code + '|' + period;
+          var ent = state.sector.bars[key];
+          if (!force && ent && Date.now() - ent.ts < ttl) {
+            barsMap[code] = ent.bars;
+            return;
+          }
+          var bars = period === 'w'
+            ? await fetchBoardBarsWeekly(code, null)
+            : await fetchBoardBars60(code, null, null);
+          state.sector.bars[key] = { ts: Date.now(), bars: bars };
+          barsMap[code] = bars;
+        });
+        // 10jqka 周线偶发 502：缺数据的板块用同花顺日线聚合成周线兜底
+        if (period === 'w' && state.key) {
+          var missWk = sel.filter(function (code) {
+            var b = barsMap[code] || [];
+            return b.length < 2;
+          });
+          if (missWk.length) {
+            try {
+              var dailyMap = await fetchBoardDailyBarsMap(missWk, RS_WINDOW_DAYS + 60, null);
+              missWk.forEach(function (code) {
+                var wk = weeklyBarsFromDaily(dailyMap[code] || []);
+                if (wk.length >= 2) {
+                  barsMap[code] = wk;
+                  state.sector.bars[code + '|w'] = { ts: Date.now(), bars: wk };
+                }
+              });
+            } catch (e) {
+              if (isAbort(e)) throw e;
+            }
+          }
+        }
+      }
+
+      if (token !== state.sector.token) return;
+
+      var series = [];
+      sel.forEach(function (code, idx) {
+        var board = catalogBoard(code);
+        var pairs = alignPairs(period, barsMap[code] || [], bench);
+        var one = buildRsSeries(code, board ? board.name : code, pairs, startMs);
+        if (!one) return;
+        one.color = RS_COLORS[idx % RS_COLORS.length];
+        series.push(one);
+      });
+
+      if (!series.length) {
+        state.sector.series = [];
+        renderSectorLegend();
+        drawSectorChart();
+        setSectorState('没有取到可比数据，稍后点「默认 10 个」重试', true);
+        updateSectorCount();
+        return;
+      }
+
+      state.sector.series = series;
+      state.sector.hoverT = null;
+      state.sector.hoverCode = null;
+      setSectorState('');
+      renderSectorLegend();
+      drawSectorChart();
+      updateSectorCount();
+      var dropped = sel.length - series.length;
+      if (dropped > 0) toast(dropped + ' 个板块没有可比数据，已隐藏');
+    } catch (e) {
+      if (token !== state.sector.token) return;
+      handleApiError(e);
+      state.sector.series = [];
+      renderSectorLegend();
+      drawSectorChart();
+      setSectorState('取数失败：' + (e.message || '网络异常') + '，点「默认 10 个」重试', true);
+      updateSectorCount();
+    } finally {
+      if (token === state.sector.token) {
+        state.sector.loading = false;
+        updateSectorCount();
+      }
+    }
+  }
+
+  /* ---- 右侧渲染 ---- */
+
+  function setSectorState(text, isErr) {
+    var el = $('stkSectorState');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+    el.classList.toggle('is-err', !!isErr);
+  }
+
+  function updateSectorCount() {
+    var el = $('stkSectorCount');
+    if (!el) return;
+    var n = state.sector.sel.length;
+    el.textContent = (n ? '已选 ' + n + ' / ' + RS_MAX : '未选板块') +
+      ' · ' + periodLabel(state.boardPeriod) + ' · 近 1 年';
+  }
+
+  function renderSectorLegend() {
+    var box = $('stkSectorLegend');
+    if (!box) return;
+    var series = state.sector.series || [];
+    if (!series.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    var html = ['<span class="stk-rslegend is-bench" title="沪深300 是基准，恒为 1.000"><i></i>' +
+      '沪深300<span class="stk-rslegend__v">1.000</span></span>'];
+    series.forEach(function (s) {
+      html.push('<button type="button" class="stk-rslegend" data-code="' + esc(s.code) +
+        '" title="点击从图中移除「' + esc(s.name) + '」" style="--rs-c:' + s.color + '">' +
+        '<i></i><span class="stk-rslegend__name">' + esc(s.name) + '</span>' +
+        '<span class="stk-rslegend__v">' + s.last.toFixed(3) + '</span></button>');
+    });
+    box.innerHTML = html.join('');
+  }
+
+  function fmtSectorTime(t, period) {
+    var d = new Date(t);
+    var p2 = function (v) { return String(v).padStart(2, '0'); };
+    var md = p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    if (period === '60') return md + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    return d.getFullYear() + '-' + md;
+  }
+
+  /** 底图缓存：悬停时只贴一次底图再画竖线，避免每次移动都重画上万段折线。 */
+  var sectorBaseCv = document.createElement('canvas');
+
+  function blitSectorBase() {
+    var cv = $('stkSectorChart');
+    if (!cv || !sectorBaseCv.width || !sectorBaseCv.height) return false;
+    if (sectorBaseCv.width !== cv.width || sectorBaseCv.height !== cv.height) return false;
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(sectorBaseCv, 0, 0);
+    var dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
+  }
+
+  function drawSectorChart() {
+    var cv = $('stkSectorChart');
+    if (!cv) return;
+    var wrap = cv.parentElement;
+    if (!wrap) return;
+    var W = Math.max(wrap.clientWidth, 320);
+    var H = Math.max(wrap.clientHeight, 200);
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    state.sector.geom = null;
+
+    var series = state.sector.series || [];
+    if (!series.length) return;
+
+    var AXIS = '#8a8270';
+    var GRID = 'rgba(36,31,22,0.10)';
+    var BENCH_LINE = '#5b5344';
+    var left = 12;
+    var right = W - 58;
+    var top = 14;
+    var bottom = H - 22;
+
+    var t0 = Infinity;
+    var t1 = -Infinity;
+    var lo = 1;
+    var hi = 1;
+    series.forEach(function (s) {
+      s.pts.forEach(function (p) {
+        if (p.t < t0) t0 = p.t;
+        if (p.t > t1) t1 = p.t;
+        if (p.rs < lo) lo = p.rs;
+        if (p.rs > hi) hi = p.rs;
+      });
+    });
+    if (!isFinite(t0) || t1 <= t0) return;
+    var pad = (hi - lo) * 0.1 || 0.03;
+    lo -= pad;
+    hi += pad;
+    var span = hi - lo || 1;
+    var plotW = right - left;
+    var plotH = bottom - top;
+
+    function X(t) { return left + (t - t0) / (t1 - t0) * plotW; }
+    function Y(v) { return top + (hi - v) / span * plotH; }
+
+    ctx.font = '11px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 1;
+    var steps = [0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5];
+    var step = 5;
+    for (var si = 0; si < steps.length; si++) {
+      if (span / steps[si] <= 5) { step = steps[si]; break; }
+    }
+    var firstTick = Math.ceil(lo / step) * step;
+    for (var k = 0; firstTick + k * step <= hi + 1e-9; k++) {
+      var val = firstTick + k * step;
+      var gy = Y(val);
+      ctx.strokeStyle = GRID;
+      ctx.beginPath();
+      ctx.moveTo(left, gy);
+      ctx.lineTo(right, gy);
+      ctx.stroke();
+      ctx.fillStyle = AXIS;
+      ctx.fillText(val.toFixed(3), right + 6, gy + 3.5);
+    }
+
+    // 沪深300：比值恒为 1.000
+    var yb = Y(1);
+    ctx.strokeStyle = BENCH_LINE;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(left, yb);
+    ctx.lineTo(right, yb);
+    ctx.stroke();
+
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    series.forEach(function (s) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      for (var i = 0; i < s.pts.length; i++) {
+        var p = s.pts[i];
+        var px = X(p.t);
+        var py = Y(p.rs);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      var lastPt = s.pts[s.pts.length - 1];
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(X(lastPt.t), Y(lastPt.rs), 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 基准标签最后画，用底色描边做光晕，避免被曲线压住
+    ctx.font = '10.5px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif';
+    var benchLabel = '沪深300';
+    var benchW = ctx.measureText(benchLabel).width;
+    var benchX = right - benchW - 3;
+    ctx.textAlign = 'left';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ECE2CA';
+    ctx.strokeText(benchLabel, benchX, yb - 4);
+    ctx.fillStyle = BENCH_LINE;
+    ctx.fillText(benchLabel, benchX, yb - 4);
+
+    var steps = Math.min(5, Math.max(2, series[0].pts.length - 1));
+    ctx.fillStyle = AXIS;
+    ctx.font = '10.5px -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif';
+    for (var sIdx = 0; sIdx <= steps; sIdx++) {
+      var tt = t0 + (t1 - t0) * sIdx / steps;
+      var label = fmtSectorTime(tt, state.boardPeriod);
+      var tx = X(tt);
+      ctx.textAlign = sIdx === 0 ? 'left' : (sIdx === steps ? 'right' : 'center');
+      ctx.fillText(label, tx, H - 5);
+    }
+
+    state.sector.geom = {
+      left: left, right: right, top: top, bottom: bottom,
+      t0: t0, t1: t1, lo: lo, hi: hi, X: X, Y: Y,
+    };
+
+    sectorBaseCv.width = cv.width;
+    sectorBaseCv.height = cv.height;
+    var bctx = sectorBaseCv.getContext('2d');
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.clearRect(0, 0, cv.width, cv.height);
+    bctx.drawImage(cv, 0, 0);
+  }
+
+  function hideSectorTip() {
+    var tip = $('stkSectorTip');
+    if (tip) tip.hidden = true;
+  }
+
+  function sectorHoverAt(clientX, clientY) {
+    var g = state.sector.geom;
+    var cv = $('stkSectorChart');
+    if (!g || !cv) return;
+    var rect = cv.getBoundingClientRect();
+    var x = clientX - rect.left;
+    var y = clientY - rect.top;
+    if (x < g.left - 2 || x > g.right + 2 || y < g.top - 4 || y > g.bottom + 4) {
+      clearSectorHover();
+      return;
+    }
+    var t = g.t0 + (x - g.left) / (g.right - g.left) * (g.t1 - g.t0);
+    // 只挑离鼠标最近的那一条，避免 10 条都点亮分不清
+    var best = null;
+    (state.sector.series || []).forEach(function (s) {
+      var i = nearestPointIdx(s.pts, t, spacingOf(s.pts) * 4);
+      if (i < 0) return;
+      var p = s.pts[i];
+      var d = Math.abs(g.Y(p.rs) - y);
+      if (!best || d < best.d) best = { s: s, i: i, d: d };
+    });
+    if (!best) {
+      clearSectorHover();
+      return;
+    }
+    state.sector.hoverT = t;
+    state.sector.hoverCode = best.s.code;
+    blitSectorBase();
+    drawSectorHover(x, best);
+    showSectorTip(x, best);
+    setSectorLegendHover(best.s.code);
+  }
+
+  function clearSectorHover() {
+    if (state.sector.hoverT === null && !state.sector.hoverCode) return;
+    state.sector.hoverT = null;
+    state.sector.hoverCode = null;
+    hideSectorTip();
+    setSectorLegendHover(null);
+    blitSectorBase();
+  }
+
+  function setSectorLegendHover(code) {
+    var box = $('stkSectorLegend');
+    if (!box) return;
+    var chips = box.querySelectorAll('button.stk-rslegend');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('is-hover', !!code && chips[i].dataset.code === code);
+    }
+  }
+
+  function drawSectorHover(x, best) {
+    var g = state.sector.geom;
+    var cv = $('stkSectorChart');
+    if (!g || !cv || !best) return;
+    var ctx = cv.getContext('2d');
+    ctx.save();
+    ctx.strokeStyle = 'rgba(36,31,22,0.3)';
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, g.top);
+    ctx.lineTo(x, g.bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    var s = best.s;
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (var i = 0; i < s.pts.length; i++) {
+      var p = s.pts[i];
+      var px = g.X(p.t);
+      var py = g.Y(p.rs);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    var hp = s.pts[best.i];
+    ctx.fillStyle = '#faf5e9';
+    ctx.beginPath();
+    ctx.arc(g.X(hp.t), g.Y(hp.rs), 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function showSectorTip(x, best) {
+    var tip = $('stkSectorTip');
+    var wrap = $('stkSectorChartWrap');
+    if (!tip || !wrap || !best) return;
+    var p = best.s.pts[best.i];
+    var pct = (p.rs - 1) * 100;
+    var head = fmtSectorTime(p.t, state.boardPeriod);
+    tip.innerHTML = '<b>' + esc(head) + '</b>' +
+      '<span class="row"><i style="background:' + best.s.color + '"></i>' +
+      '<span class="stk-sector__tipname">' + esc(best.s.name) + '</span>' +
+      '<span class="val ' + (pct >= 0 ? 'is-up' : 'is-down') + '">' +
+      p.rs.toFixed(3) + ' · ' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%</span></span>';
+    tip.hidden = false;
+    var wrapW = wrap.clientWidth;
+    var tipW = tip.offsetWidth;
+    var px = x + 14;
+    if (px + tipW > wrapW - 4) px = x - tipW - 14;
+    if (px < 4) px = 4;
+    tip.style.left = px + 'px';
+    tip.style.top = '8px';
+  }
+
+  /* ------------------------------------------------------------------ */
   /* 标签 / 右侧面板                                                    */
   /* ------------------------------------------------------------------ */
 
   function loadRight(code, name) {
     if (state.tab === 'pool') {
       loadPoolStocks(code, name);
-    } else {
+    } else if (state.tab === 'stock') {
       loadCompare(code, name);
+    }
+  }
+
+  function syncDevHeadLabel() {
+    var th = document.querySelector('#stkBoardWrap th.stk-devhead-th');
+    // 表头跟着「板块 · 周期」变：1 小时偏离 / 日线偏离 / 周线偏离
+    var text = periodLabel(state.boardPeriod) + '偏离';
+    if (th) {
+      th.dataset.label = text;
+      var labelEl = th.querySelector('.stk-headlabel');
+      if (labelEl) labelEl.textContent = text;
+    }
+    var refresh = $('stkRefreshStocks');
+    if (refresh) refresh.title = state.tab === 'sector' ? '刷新比价曲线' : '刷新当前板块个股数据';
+    var calc = $('stkCalcBoard');
+    if (calc) {
+      calc.setAttribute('aria-label', state.tab === 'sector' ? '把板块加入比价图' : '计算该板块的偏离度');
     }
   }
 
@@ -2286,8 +3226,21 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     $('stkPoolView').hidden = tab !== 'pool';
-    $('stkBoardView').hidden = tab !== 'board';
+    $('stkBoardView').hidden = tab !== 'stock';
+    $('stkSectorView').hidden = tab !== 'sector';
     syncStockPeriodAvailability();
+    syncDevHeadLabel();
+    // 切 tab 时按当前板块周期重读一次偏离缓存，避免左侧列和缓存不一致
+    loadDevs(state.boardPeriod);
+
+    if (tab === 'sector') {
+      renderSectorLegend();
+      updateSectorCount();
+      drawSectorChart();
+      if (!state.sector.sel.length) ensureDefaultSectorSelection();
+      else loadSectorChart();
+      return;
+    }
 
     if (!state.selected) return;
     if (tab === 'pool') {
@@ -2442,12 +3395,14 @@
   function syncStockPeriodAvailability() {
     var btn = $('stkStockPeriodBtn');
     if (!btn) return;
-    var off = state.tab === 'board';
+    var off = state.tab === 'stock' || state.tab === 'sector';
     btn.disabled = off;
     btn.setAttribute('aria-disabled', off ? 'true' : 'false');
-    btn.title = off
-      ? '比价关系显示个股财务指标，使用不到个股周期'
-      : '选择右侧个股的 K 线周期';
+    btn.title = state.tab === 'sector'
+      ? sectorPeriodHint()
+      : (state.tab === 'stock'
+        ? '个股比价显示个股财务指标，使用不到个股周期'
+        : '选择右侧个股的 K 线周期');
     if (off) {
       var menu = $('stkStockPeriodMenu');
       if (menu) menu.hidden = true;
@@ -2515,8 +3470,13 @@
         if (state.boardPeriod === next) return;
         state.boardPeriod = next;
         syncPeriodLabels();
+        syncDevHeadLabel();
         savePrefs();
         loadDevs(next);
+        if (state.tab === 'sector') {
+          updateSectorCount();
+          loadSectorChart(true);
+        }
       });
     });
     $$('#stkStockPeriodMenu button').forEach(function (b) {
@@ -2540,6 +3500,54 @@
     document.addEventListener('click', function (e) {
       if (!e.target.closest || !e.target.closest('.stk-drop')) closePeriodMenus();
     });
+
+    /* 板块比价：图例 / 清空 / 默认挑选 / 曲线悬停 */
+    var sectorLegend = $('stkSectorLegend');
+    if (sectorLegend) {
+      sectorLegend.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-code]');
+        if (!b) return;
+        toggleSector(b.dataset.code);
+      });
+    }
+    var sectorClear = $('stkSectorClear');
+    if (sectorClear) {
+      sectorClear.addEventListener('click', function () {
+        if (state.busy) {
+          toast('计算中，请稍候');
+          return;
+        }
+        state.sector.sel = [];
+        state.sector.series = [];
+        state.sector.hoverT = null;
+      state.sector.hoverCode = null;
+        state.sector.token += 1;
+        state.sector.loading = false;
+        saveSectorSel();
+        renderSide();
+        renderSectorLegend();
+        drawSectorChart();
+        updateSectorCount();
+        setSectorState('点左侧板块选择要比价的板块（可多选，最多 ' + RS_MAX + ' 个）');
+      });
+    }
+    var sectorPick = $('stkSectorPick');
+    if (sectorPick) sectorPick.addEventListener('click', resetDefaultSectors);
+
+    var sectorCv = $('stkSectorChart');
+    if (sectorCv) {
+      sectorCv.addEventListener('pointermove', function (e) { sectorHoverAt(e.clientX, e.clientY); });
+      sectorCv.addEventListener('pointerleave', clearSectorHover);
+    }
+    if (window.ResizeObserver && $('stkSectorChartWrap')) {
+      new ResizeObserver(function () {
+        if (state.tab !== 'sector') return;
+        state.sector.hoverT = null;
+      state.sector.hoverCode = null;
+        hideSectorTip();
+        drawSectorChart();
+      }).observe($('stkSectorChartWrap'));
+    }
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         closePeriodMenus();
@@ -2661,7 +3669,7 @@
         renderPoolStocks();
       });
     });
-    function bindStockRowEvents(tab, bodyId) {
+    function bindStockRowEvents(tab, bodyId, defaultPeriod) {
       var body = $(bodyId);
       if (!body) return;
       body.addEventListener('click', function (e) {
@@ -2673,11 +3681,13 @@
         var tr = e.target.closest('tr');
         if (!tr) return;
         selectStockRow(tab, tr.dataset.code);
-        openStockDetail(tr.dataset.code, tr.dataset.name, tab === 'pool');
+        // 临界点 / 个股比价都带上最近 5 年指标，进来时折叠；
+        // 个股比价默认看周线，临界点仍是 1 小时。
+        openStockDetail(tr.dataset.code, tr.dataset.name, true, defaultPeriod);
       });
     }
-    bindStockRowEvents('pool', 'stkStockBody');
-    bindStockRowEvents('compare', 'stkCompareBody');
+    bindStockRowEvents('pool', 'stkStockBody', '60');
+    bindStockRowEvents('compare', 'stkCompareBody', 'w');
 
     $$('#stkCompareWrap th.is-sortable').forEach(function (th) {
       th.addEventListener('click', function () {
@@ -2689,7 +3699,7 @@
       });
     });
 
-    /* 比价个股：右键置顶 / 移到底部 */
+    /* 个股比价：右键置顶 / 移到底部 */
     $('stkCompareBody').addEventListener('contextmenu', function (e) {
       var tr = e.target.closest('tr');
       if (!tr) return;
@@ -2789,6 +3799,12 @@
     });
     window.addEventListener('resize', function () {
       if (!$('stkDetailModal').hidden) drawDetailChart();
+      if (state.tab === 'sector') {
+        state.sector.hoverT = null;
+      state.sector.hoverCode = null;
+        hideSectorTip();
+        drawSectorChart();
+      }
     });
     document.addEventListener('keydown', function (e) {
       if (!$('stkDetailModal').hidden) {
@@ -2837,6 +3853,7 @@
     }
     loadPrefs();
     loadPinned();
+    loadSectorPrefs();
     state.sideCollapsed = !!readLS(LS.sideCollapsed, false);
     syncPeriodLabels();
     syncStockPeriodAvailability();
@@ -2851,6 +3868,17 @@
     renderSide();
     renderPoolStocks();
     renderCompareRows();
+
+    var validCodes = {};
+    state.catalog.forEach(function (b) { validCodes[b.code] = 1; });
+    var keptSel = state.sector.sel.filter(function (c) { return validCodes[c]; }).slice(0, RS_MAX);
+    if (keptSel.length !== state.sector.sel.length) {
+      state.sector.sel = keptSel;
+      saveSectorSel();
+    }
+    syncDevHeadLabel();
+    renderSectorLegend();
+    updateSectorCount();
 
     if (state.key) checkKey(true);
   }

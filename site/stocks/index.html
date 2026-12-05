@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>乘法自选 · 临界点与比价关系 · {{SITE_NAME}}</title>
+<title>比价关系 · 临界点 / 个股比价 / 板块比价 · {{SITE_NAME}}</title>
 <meta name="theme-color" content="#F4ECD9">
 <script>
 (function () {
@@ -49,7 +49,8 @@
 
       <div class="stk-tabs" role="tablist" aria-label="工具">
         <button class="stk-tab is-on" type="button" role="tab" aria-selected="true" data-tab="pool">临界点</button>
-        <button class="stk-tab" type="button" role="tab" aria-selected="false" data-tab="board">比价关系</button>
+        <button class="stk-tab" type="button" role="tab" aria-selected="false" data-tab="stock">个股比价</button>
+        <button class="stk-tab" type="button" role="tab" aria-selected="false" data-tab="sector">板块比价</button>
       </div>
 
       <div class="stk-side-top">
@@ -146,7 +147,7 @@
         </div>
       </section>
 
-      <section class="stk-view" id="stkBoardView" role="tabpanel" aria-label="比价关系" hidden>
+      <section class="stk-view" id="stkBoardView" role="tabpanel" aria-label="个股比价" hidden>
         <div class="stk-table-wrap stk-table-wrap--tall" id="stkCompareWrap">
           <table class="stk-table stk-table--wide">
             <thead>
@@ -169,6 +170,24 @@
             <tbody id="stkCompareBody"></tbody>
           </table>
           <div class="stk-empty" id="stkCompareEmpty">点左侧板块查看当前数据</div>
+        </div>
+      </section>
+
+      <section class="stk-view stk-view--sector" id="stkSectorView" role="tabpanel" aria-label="板块比价" hidden>
+        <div class="stk-sector">
+          <div class="stk-sector__head">
+            <span class="stk-sector__title">板块比价</span>
+            <span class="stk-sector__sub">÷ 沪深300 · 左端恒 1.000 · 可多选</span>
+            <span class="stk-sector__count" id="stkSectorCount"></span>
+            <button class="stk-sector__act" id="stkSectorPick" type="button" title="按日线偏离度 ±5% 以内重选 10 个板块">默认 10 个</button>
+            <button class="stk-sector__act" id="stkSectorClear" type="button" title="清空右侧曲线">清空</button>
+          </div>
+          <div class="stk-sector__legend" id="stkSectorLegend" hidden></div>
+          <div class="stk-sector__chart" id="stkSectorChartWrap">
+            <canvas id="stkSectorChart" role="img" aria-label="板块相对沪深300的比价曲线"></canvas>
+            <div class="stk-sector__state" id="stkSectorState">点左侧板块查看比价曲线</div>
+            <div class="stk-sector__tip" id="stkSectorTip" hidden></div>
+          </div>
         </div>
       </section>
     </div>
@@ -239,11 +258,11 @@
       </button>
     </div>
 
-    <section id="stkDetailFinWrap" class="stk-detail__fin" aria-label="最近5年比价关系数据">
+    <section id="stkDetailFinWrap" class="stk-detail__fin" aria-label="最近5年比价数据">
       <div class="stk-detail__finhead">
         <button id="stkDetailFinToggle" class="stk-detail__fintoggle" type="button" aria-expanded="false" aria-controls="stkDetailFinBody">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-          <h3>最近 5 年年报 · 比价关系指标</h3>
+          <h3>最近 5 年年报 · 个股比价指标</h3>
         </button>
         <div class="stk-detail__fintools">
           <span>东方财富 · 单位见表格</span>

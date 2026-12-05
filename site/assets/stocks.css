@@ -1,7 +1,7 @@
 /* ==========================================================================
-   乘法自选 · 临界点 / 比价关系
+   比价关系 · 临界点 / 个股比价 / 板块比价
    两块圆角色块：左侧 = tabs + 周期下拉 + 搜索/计算 + 板块列表；
-   右侧 = 表格。页面不出现直角块，也没有页面级滚动条。
+   右侧 = 表格 / 板块比价曲线。页面不出现直角块，也没有页面级滚动条。
    ========================================================================== */
 
 .stk-page {
@@ -1381,9 +1381,26 @@ html.stk-root body::-webkit-scrollbar {
   }
 
   .stk-detail__head {
+    position: relative;
     flex-wrap: wrap;
     padding-left: 12px;
-    padding-right: 12px;
+    padding-right: 46px;
+  }
+
+  /* 窄屏时头部件换行，关闭按钮固定回右上角，不再单独掉到左边成一行 */
+  #stkDetailClose {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+  }
+
+  .stk-detail__finhead {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .stk-detail__fintoggle h3 {
+    white-space: nowrap;
   }
 
   .stk-detail__periods {
@@ -1501,6 +1518,273 @@ html.stk-root body::-webkit-scrollbar {
   box-shadow: 0 10px 30px rgba(36, 31, 22, 0.3);
 }
 
+/* ------------------------------ 板块比价 ------------------------------ */
+
+.stk-view--sector {
+  padding-top: 8px;
+}
+
+.stk-sector {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stk-sector__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.stk-sector__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.stk-sector__sub {
+  font-size: 11.5px;
+  color: var(--text-sec);
+  white-space: nowrap;
+}
+
+.stk-sector__count {
+  font-size: 11.5px;
+  color: var(--text-sec);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-sector__count::before {
+  content: '·';
+  margin: 0 6px 0 1px;
+  color: var(--text-sec);
+}
+
+#stkSectorPick {
+  margin-left: auto;
+}
+
+.stk-sector__act {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stk-sector__act:hover {
+  color: var(--text);
+  background: rgba(36, 31, 22, 0.05);
+}
+
+.stk-sector__legend {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  padding: 0 12px 4px;
+}
+
+.stk-rslegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  padding: 1px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stk-rslegend i {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rs-c, #6b6250);
+}
+
+.stk-rslegend__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stk-rslegend__v {
+  color: var(--text-sec);
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-rslegend:hover .stk-rslegend__name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.stk-rslegend.is-hover .stk-rslegend__name {
+  color: var(--accent-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.stk-rslegend.is-bench {
+  cursor: default;
+  color: var(--text-sec);
+}
+
+.stk-rslegend.is-bench i {
+  background: #5b5344;
+}
+
+.stk-rslegend.is-bench:hover .stk-rslegend__name {
+  text-decoration: none;
+}
+
+.stk-sector__chart {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 220px;
+  padding: 0 2px 2px;
+}
+
+.stk-sector__chart canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.stk-sector__state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 26px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-sec);
+}
+
+.stk-sector__state.is-err {
+  color: var(--stk-up);
+}
+
+.stk-sector__tip {
+  position: absolute;
+  z-index: 3;
+  min-width: 132px;
+  max-width: 250px;
+  max-height: calc(100% - 14px);
+  overflow: hidden;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(250, 245, 233, 0.97);
+  box-shadow: 0 6px 18px rgba(36, 31, 22, 0.16);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.stk-sector__tip b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text-sec);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-sector__tip .row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stk-sector__tip .row i {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.stk-sector__tipname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stk-sector__tip .val {
+  margin-left: auto;
+  padding-left: 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stk-sector__tip .val.is-up {
+  color: var(--stk-up);
+}
+
+.stk-sector__tip .val.is-down {
+  color: var(--stk-down);
+}
+
+.stk-rsdot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+/* 板块比价下：名字列统一留出圆点位置，避免有圆点的行文字被推右 */
+.stk-table--side.stk-table--rs td.stk-name {
+  position: relative;
+  padding-left: 18px;
+}
+
+.stk-table--rs td.stk-name .stk-rsdot {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
+.stk-table tbody tr.is-rs-on td {
+  background: rgba(48, 92, 56, 0.07);
+}
+
+.stk-table tbody tr.is-rs-on:hover td {
+  background: rgba(244, 237, 218, 0.8);
+}
+
+.stk-table tbody tr.is-rs-on td:first-child {
+  box-shadow: inset 3px 0 0 var(--rs, var(--accent));
+}
+
 /* ------------------------------ 嵌在首页轨道里 ------------------------------ */
 
 html.is-embedded .topnav,
@@ -1579,6 +1863,12 @@ html.is-embedded .stk-foot {
   }
 }
 
+@media (max-width: 1180px) {
+  .stk-sector__sub {
+    display: none;
+  }
+}
+
 @media (max-width: 560px) {
   .stk-tab {
     flex: 1;
@@ -1587,6 +1877,44 @@ html.is-embedded .stk-foot {
 
   .stk-tabs {
     display: flex;
+  }
+
+  .stk-sector__head {
+    gap: 4px 6px;
+    min-height: 0;
+    padding: 4px 10px 2px;
+  }
+
+  .stk-sector__title {
+    order: 1;
+  }
+
+  .stk-sector__count {
+    order: 2;
+    margin-right: auto;
+  }
+
+  #stkSectorPick {
+    order: 3;
+    margin-left: 0;
+  }
+
+  #stkSectorClear {
+    order: 4;
+  }
+
+  .stk-sector__legend {
+    gap: 2px 10px;
+    padding: 0 10px 4px;
+  }
+
+  .stk-rslegend {
+    max-width: 150px;
+    font-size: 11px;
+  }
+
+  .stk-sector__chart {
+    min-height: 240px;
   }
 
   .stk-dropbtn {

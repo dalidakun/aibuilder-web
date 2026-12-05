@@ -131,6 +131,16 @@
         <button type="button" class="cwb-boldbtn" id="cwbBoldBtn" title="加粗（选中部分或整段）" aria-label="加粗选中文字" aria-pressed="false">B</button>
       </div>
 
+      <!-- 撤销 / 重做：紧跟在工具条最后的「插入图片」后面，左右两个箭头图标 -->
+      <div class="cwb-history" id="cwbHistory" role="group" aria-label="撤销与重做">
+        <button type="button" class="cwb-hbtn" id="cwbUndo" disabled title="撤销（Ctrl+Z）" aria-label="撤销">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.5 4 11l4.5 4.5"/><path d="M4 11h9.6a5.4 5.4 0 0 1 5.4 5.4v1.1"/></svg>
+        </button>
+        <button type="button" class="cwb-hbtn" id="cwbRedo" disabled title="重做（Ctrl+Shift+Z / Ctrl+Y）" aria-label="重做">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 6.5 20 11l-4.5 4.5"/><path d="M20 11h-9.6a5.4 5.4 0 0 0-5.4 5.4v1.1"/></svg>
+        </button>
+      </div>
+
       <div class="cwb-opts" id="cwbOpts" role="toolbar" aria-label="填充与背景">
         <button type="button" class="cwb-fillbtn" id="cwbFillBtn" aria-pressed="false" title="形状填充">填充</button>
       </div>
@@ -159,6 +169,15 @@
     <button type="button" data-image-act="copy">复制图片</button>
     <button type="button" data-image-act="paste" hidden>粘贴图片</button>
     <button type="button" data-image-act="delete" class="is-danger" hidden>删除图片</button>
+  </div>
+
+  <!-- 圈选 / 选中对象后的右键菜单：复制到白板自己的剪贴板，再用 Ctrl+V 粘到鼠标处。 -->
+  <div class="cwb-pop cwb-selmenu" id="cwbSelMenu" hidden role="menu">
+    <p class="cwb-pop__head" id="cwbSelMenuHead">已选</p>
+    <button type="button" data-sel-act="copy">复制（Ctrl+C）</button>
+    <button type="button" data-sel-act="paste" hidden>粘贴（Ctrl+V）</button>
+    <div class="cwb-pop__sep" role="separator"></div>
+    <button type="button" data-sel-act="delete" class="is-danger">删除（Delete）</button>
   </div>
 
   <div class="cwb-body">

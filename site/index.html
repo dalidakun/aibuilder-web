@@ -51,7 +51,7 @@
 <main id="main" class="trade-main">
 
   <!-- 一整块：左列 = K 线 + 持仓 / 历史记录（两者同宽），
-       右列 = 下单、持仓明细、仓位计算、自选，从顶一直铺到底部边缘 -->
+       右列 = 自选、下单、持仓明细、仓位计算、账户数据，从顶一直铺到底部边缘 -->
   <section class="panel desk-panel" id="deskPanel">
     <div class="desk-main">
       <div class="desk-chart">
@@ -75,7 +75,7 @@
           <button type="button" data-iv="1w">1周</button>
           <button type="button" data-iv="1M">1月</button>
         </div>
-        <button type="button" class="trade-tab" id="tradeTab" aria-expanded="true" aria-controls="deskSide" title="收起 / 展开右侧面板"><span>TRADE</span></button>
+        <button type="button" class="trade-tab" id="tradeTab" aria-expanded="false" aria-controls="deskSide" title="展开右侧面板"><span>TRADE</span></button>
       </div>
 
       <div class="chartwrap" id="chartWrap">
@@ -86,17 +86,17 @@
           <div class="chart-price-tag chart-price-tag--hover" id="hoverTag" hidden></div>
           <canvas class="draw-layer" id="drawLayer" aria-hidden="true"></canvas>
           <div class="line-handles" id="lineHandles" aria-hidden="true"></div>
+          <!-- 成交量上沿：按住上下拖，改成交量带高度 -->
+          <div class="vol-split" id="volSplit" role="separator" aria-orientation="horizontal" aria-label="拖动调整成交量高度" tabindex="0" hidden></div>
           <div class="chart__inds" id="chartInds">
             <div class="chart__ind chart__ind--ohlc">
               <div class="chart__ind-row" id="legend">
+                <!-- 当前标的：BTCUSDT / 贵州茅台 600519 -->
+                <b class="chart-sym" id="chartSym" title=""></b>
                 <!-- 均线数值放在原来开高低收的位置，隐藏的均线也在，只是按下线样式显示 -->
                 <span class="ma-strip" id="maLegend"></span>
                 <span>涨跌 <b id="lgChg">--</b></span>
                 <span class="lg-vol">量 <b id="lgV">--</b></span>
-              </div>
-              <div class="chart-ind-tools">
-                <button type="button" class="ma-toggle" id="maToggle" aria-haspopup="true" title="添加一条均线">＋ 添加均线</button>
-                <button type="button" class="ma-toggle chart-reset" id="btnReset" title="重置当前周期走势（撤销右侧压扁/拉伸，恢复默认视图）">重置</button>
               </div>
             </div>
           </div>
@@ -122,6 +122,75 @@
             </button>
           </div>
 
+          <!-- 电脑：压在划线工具下面，两行右对齐；手机：顶部左侧一行 -->
+          <div class="chart-ind-tools">
+            <button type="button" class="ma-toggle" id="maToggle" aria-haspopup="true" title="添加一条均线">＋ 添加均线</button>
+            <button type="button" class="ma-toggle" id="btnForce" aria-pressed="false" aria-haspopup="true" title="力度对比：趋势力度（面积）/ 平均力度">力度对比</button>
+            <button type="button" class="ma-toggle" id="btnReset" title="重置当前周期走势（撤销右侧压扁/拉伸，恢复默认视图）">重置</button>
+          </div>
+
+          <!-- 交易面板：从右侧栏独立出来，浮在走势图上，按住标题栏拖动；默认收起 -->
+          <div class="trade-float is-min" id="tradeFloat" aria-label="交易面板">
+            <div class="trade-float__chip" id="tradeFloatChip" hidden title="点击展开交易面板">
+              <div class="chart-poscard__rows" id="tradeFloatChipRows"></div>
+              <button type="button" class="trade-float__chip-expand" id="tradeFloatExpand" aria-label="展开交易面板" title="展开交易面板">展开</button>
+            </div>
+            <div class="trade-float__head" id="tradeFloatHead" title="按住拖动位置">
+              <span class="trade-float__grip" aria-hidden="true">⠿</span>
+              <b class="trade-float__title">交易</b>
+              <button type="button" class="trade-float__min" id="tradeFloatMin" aria-label="展开交易面板" title="收起 / 展开">+</button>
+            </div>
+            <div class="trade-float__body" id="tradeFloatBody">
+              <section class="order-panel" id="orderPanel">
+                <div class="order" id="orderForm">
+                  <!-- 方向：背景偏白，点或左右滑动切换看多（红 ↗）/ 看空（绿 ↘），选中的一侧是浅色 -->
+                  <div class="dir-seg" id="dirSeg" data-side="long" role="radiogroup" aria-label="选择方向">
+                    <span class="dir-seg__thumb" aria-hidden="true"></span>
+                    <button type="button" class="dir-seg__btn is-on" data-side="long" role="radio" aria-checked="true">
+                      <svg class="dir-seg__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg>
+                      <span>看多</span>
+                    </button>
+                    <button type="button" class="dir-seg__btn" data-side="short" role="radio" aria-checked="false">
+                      <svg class="dir-seg__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6 18 18"/><path d="M9 18h9V9"/></svg>
+                      <span>看空</span>
+                    </button>
+                  </div>
+
+                  <div class="order__qtyrow" id="qtyRow">
+                    <div class="order__avail" id="orderAvail">
+                      <span>可用余额</span>
+                      <span class="order__avail-val"><b id="qtyAvail">--</b></span>
+                    </div>
+                    <label class="field field--qty">
+                      <em class="field__prefix">仓位</em>
+                      <input type="text" inputmode="decimal" id="fAmount" placeholder="0.00" autocomplete="off" aria-label="仓位">
+                    </label>
+                    <div class="pct-slider" id="openPctSlider" role="slider" aria-label="开仓比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                      <div class="pct-slider__track">
+                        <i class="pct-slider__line"></i>
+                        <button type="button" class="pct-slider__dot" data-pct="0" style="left:0%" title="0%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="25" style="left:25%" title="25%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="50" style="left:50%" title="50%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="75" style="left:75%" title="75%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="100" style="left:100%" title="100%"></button>
+                        <span class="pct-slider__thumb" style="left:0%"><b class="pct-slider__bubble">0%</b></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" class="ord-open" id="btnOpen">开仓</button>
+                </div>
+              </section>
+
+              <section class="side-summary" id="sideSummary" aria-label="持仓" hidden>
+                <div class="side-summary__list" id="sidePos"></div>
+                <div class="side-summary__foot">
+                  <button type="button" class="close-all" id="btnCloseAll" title="按市价把全部持仓一次平掉">平仓</button>
+                </div>
+              </section>
+            </div>
+          </div>
+
           <div class="chart-poscard" id="chartPosCard" hidden aria-label="浮动持仓" title="拖动调整位置">
             <div class="chart-poscard__rows" id="chartPosCardRows"></div>
           </div>
@@ -136,6 +205,9 @@
           </button>
         </div>
 
+        <!-- 主图 / 副图之间的分隔条：长按后上下拖，改 MACD 区高度 -->
+        <div class="pane-split" id="paneSplit" role="separator" aria-orientation="horizontal" aria-label="长按拖动调整 MACD 高度" title="长按后上下拖动，调整 MACD 高度" tabindex="0"></div>
+
         <div class="pane pane--macd" id="macdPane">
           <div class="chart" id="chartMacd"></div>
           <div class="chart__ind chart__ind--macd" id="macdLegend" aria-hidden="true"></div>
@@ -146,8 +218,29 @@
       </div>
     </div><!-- /.desk-main -->
 
-    <aside class="desk-side" id="deskSide">
-    <section class="order-panel" id="orderPanel">
+    <aside class="desk-side is-hidden" id="deskSide">
+    <!-- 自选移到侧栏顶部：点「自选」向下展开，列表浮在下单面板上方 -->
+    <div class="watch-dock">
+      <div class="watch-head" id="watchHead">
+        <button type="button" class="watch-toggle" id="watchToggle" aria-expanded="true" aria-controls="watchBox">
+          <span>自选</span>
+        </button>
+        <button type="button" class="watch-search-btn" id="watchSearchBtn" aria-label="搜索标的" title="搜索标的">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+      </div>
+
+      <section class="watch-box" id="watchBox" aria-label="自选标的">
+        <div class="watch-list" id="watchList"></div>
+        <p class="watch-empty" id="watchEmpty">搜索后点 ☆ 加入自选</p>
+      </section>
+    </div>
+
+    <!-- 手机端：开仓 / 平仓面板放回这里，跟页面底部一起滚，不悬浮 -->
+    <div class="side-order-slot" id="mobileOrderSlot"></div>
+
+    <!-- 账户数据：底部一组，仓位计算上面 -->
+    <section class="acct-dock" aria-label="账户概览">
       <div class="acct">
         <div class="acct__cell"><span>总资产</span><b id="acctEquity">--</b></div>
         <div class="acct__cell"><span>可用余额</span><b id="acctCash">--</b></div>
@@ -156,59 +249,10 @@
         <div class="acct__cell"><span>最近回撤</span><b id="statDD">--</b></div>
         <div class="acct__cell"><span>胜率</span><b id="statWin">--</b></div>
       </div>
-
-      <div class="order" id="orderForm">
-        <!-- 方向：背景偏白，点或左右滑动切换看多（红 ↗）/ 看空（绿 ↘），选中的一侧是浅色 -->
-        <div class="dir-seg" id="dirSeg" data-side="long" role="radiogroup" aria-label="选择方向">
-          <span class="dir-seg__thumb" aria-hidden="true"></span>
-          <button type="button" class="dir-seg__btn is-on" data-side="long" role="radio" aria-checked="true">
-            <svg class="dir-seg__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg>
-            <span>看多</span>
-          </button>
-          <button type="button" class="dir-seg__btn" data-side="short" role="radio" aria-checked="false">
-            <svg class="dir-seg__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6 18 18"/><path d="M9 18h9V9"/></svg>
-            <span>看空</span>
-          </button>
-        </div>
-
-        <div class="order__qtyrow" id="qtyRow">
-          <!-- 仓位框上方：左边「可用余额」，右边数值（按已用仓位算出来的） -->
-          <div class="order__avail" id="orderAvail">
-            <span>可用余额</span>
-            <span class="order__avail-val"><b id="qtyAvail">--</b></span>
-          </div>
-          <label class="field field--qty">
-            <em class="field__prefix">仓位</em>
-            <input type="text" inputmode="decimal" id="fAmount" placeholder="0.00" autocomplete="off" aria-label="仓位">
-          </label>
-          <div class="pct-slider" id="openPctSlider" role="slider" aria-label="开仓比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
-            <div class="pct-slider__track">
-              <i class="pct-slider__line"></i>
-              <button type="button" class="pct-slider__dot" data-pct="0" style="left:0%" title="0%"></button>
-              <button type="button" class="pct-slider__dot" data-pct="25" style="left:25%" title="25%"></button>
-              <button type="button" class="pct-slider__dot" data-pct="50" style="left:50%" title="50%"></button>
-              <button type="button" class="pct-slider__dot" data-pct="75" style="left:75%" title="75%"></button>
-              <button type="button" class="pct-slider__dot" data-pct="100" style="left:100%" title="100%"></button>
-              <span class="pct-slider__thumb" style="left:0%"><b class="pct-slider__bubble">0%</b></span>
-            </div>
-          </div>
-        </div>
-
-        <button type="button" class="ord-open" id="btnOpen">开仓</button>
-      </div>
-    </section>
-
-    <!-- 持仓明细：有持仓时列开仓金额 + 仓位大小，右侧一颗「平仓」按钮；
-         没持仓时整块不显示 -->
-    <section class="side-summary" id="sideSummary" aria-label="持仓" hidden>
-      <div class="side-summary__list" id="sidePos"></div>
-      <div class="side-summary__foot">
-        <button type="button" class="close-all" id="btnCloseAll" title="按市价把全部持仓一次平掉">平仓</button>
-      </div>
     </section>
 
     <!-- 仓位计算：初始资金 × 单笔风险R ÷ 止损距离 = 仓位，杠杆 = 仓位 ÷ 初始资金
-         初始资金跟随顶部「总资产」自动更新，不用手填；单笔风险R 填一次就记住；
+         初始资金跟随账户「总资产」自动更新，不用手填；单笔风险R 填一次就记住；
          止损距离每单都不一样，每次自己填。 -->
     <section class="pos-calc" id="posCalc" aria-label="仓位计算">
       <div class="pos-calc__head">
@@ -221,7 +265,7 @@
       <div class="pos-calc__row">
         <span class="pos-calc__label">初始资金<em class="pos-calc__auto" id="calcAutoTag">自动</em></span>
         <span class="pos-calc__field">
-          <input type="text" inputmode="decimal" id="calcCapital" autocomplete="off" spellcheck="false" placeholder="0" aria-label="初始资金" title="默认跟随顶部总资产，也可以自己改来当计算器用；有持仓时锁死跟随总资产">
+          <input type="text" inputmode="decimal" id="calcCapital" autocomplete="off" spellcheck="false" placeholder="0" aria-label="初始资金" title="默认跟随账户总资产，也可以自己改来当计算器用；有持仓时锁死跟随总资产">
         </span>
       </div>
       <label class="pos-calc__row">
@@ -251,31 +295,9 @@
       <p class="pos-calc__note">仓位 = 初始资金 × 风险R ÷ 止损距离<br>杠杆 = 仓位 ÷ 初始资金</p>
       </div>
     </section>
-
-    <div class="watch-dock">
-      <div class="watch-head" id="watchHead">
-        <button type="button" class="watch-toggle" id="watchToggle" aria-expanded="true" aria-controls="watchBox">
-          <span>自选</span>
-        </button>
-        <button type="button" class="watch-search-btn" id="watchSearchBtn" aria-label="搜索标的" title="搜索标的">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        </button>
-        <div class="watch-search" id="watchSearch" hidden>
-          <svg class="watch-search__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input type="search" id="symInput" placeholder="搜索标的，看走势 / 加自选" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜索标的">
-          <button type="button" class="watch-search__close" id="symClose" aria-label="收起搜索">×</button>
-        </div>
-        <div class="symsearch__list" id="symList" role="listbox" hidden></div>
-      </div>
-
-      <section class="watch-box" id="watchBox" aria-label="自选标的">
-        <div class="watch-list" id="watchList"></div>
-        <p class="watch-empty" id="watchEmpty">搜索后点 ☆ 加入自选</p>
-      </section>
-    </div>
     </aside>
 
-    <div class="desk-split" id="deskSplit" role="separator" aria-orientation="vertical" aria-valuemin="270" aria-valuemax="720" aria-valuenow="288" aria-label="拖动调整走势图与右侧面板宽度" title="拖动调整宽度，双击恢复默认"></div>
+    <div class="desk-split" id="deskSplit" role="separator" aria-orientation="vertical" aria-valuemin="270" aria-valuemax="720" aria-valuenow="288" aria-label="拖动调整走势图与右侧面板宽度" title="拖动调整宽度，双击恢复默认" hidden></div>
   </section>
 
 </main>
@@ -302,9 +324,9 @@
       <iframe id="chanFrame" title="缠论读书会"></iframe>
     </section>
 
-    <!-- 乘法自选：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
+    <!-- 比价关系：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
     <section class="page-pane page-pane--stocks" id="stocksPane" aria-hidden="true" inert>
-      <iframe id="stocksFrame" title="乘法自选"></iframe>
+      <iframe id="stocksFrame" title="比价关系"></iframe>
     </section>
 
     <!-- 燃灯页：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
@@ -351,6 +373,8 @@
 <!-- 图表右键菜单 -->
 <div class="ctx" id="ctxMenu" hidden></div>
 <div class="ctx line-ctx" id="lineMenu" hidden></div>
+<!-- 力度对比：趋势力度（面积）/ 平均力度 -->
+<div class="ctx force-pop" id="forcePop" hidden></div>
 
 <!-- 直线的价位 / 可见周期 -->
 <div class="modal" id="lineDlg" hidden>
@@ -506,6 +530,33 @@
       <button type="button" class="btn btn--primary" id="nameSave">保存</button>
     </div>
   </div>
+</div>
+
+<!-- 手机：右下角固定自选按钮，点开浮出自选面板。放在 page-track 外面，fixed 才不被 transform 限制。 -->
+<button type="button" class="watch-fab" id="watchFab" aria-label="自选" title="自选">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>
+</button>
+
+<!-- 搜索面板：从自选条左侧弹出，Crypto / A股 两个 tab，整体走站点的米黄纸面风格。
+     放在 page-track 外面，position: fixed 才不会被轨道的 transform 关在轨道里。 -->
+<div class="sympanel-backdrop" id="symBackdrop" hidden></div>
+<div class="sympanel" id="symPanel" hidden role="dialog" aria-modal="true" aria-label="搜索标的">
+  <div class="sympanel__head">
+    <div class="sympanel__tabs" id="symTabs" role="tablist" aria-label="标的类型">
+      <button type="button" class="sympanel__tab is-on" data-tab="stock" role="tab" aria-selected="true">A股</button>
+      <button type="button" class="sympanel__tab" data-tab="hk" role="tab" aria-selected="false">港股</button>
+      <button type="button" class="sympanel__tab" data-tab="us" role="tab" aria-selected="false">美股</button>
+      <button type="button" class="sympanel__tab" data-tab="crypto" role="tab" aria-selected="false">Crypto</button>
+    </div>
+    <button type="button" class="sympanel__close" id="symClose" aria-label="关闭搜索">×</button>
+  </div>
+
+  <div class="sympanel__search">
+    <svg class="sympanel__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input type="search" id="symInput" placeholder="搜索币种，看走势 / 加自选" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜索标的">
+  </div>
+
+  <div class="symsearch__list" id="symList" role="listbox"></div>
 </div>
 
 <script src="{{REL}}assets/js/lightweight-charts.standalone.production.js?v={{ASSET_VER}}"></script>

@@ -522,6 +522,15 @@ body.page-trade {
   border-bottom: 0;
 }
 
+/* 手机端把下单 / 持仓面板放回侧栏底部；桌面端这里为空 */
+.side-order-slot {
+  flex: none;
+}
+
+.side-order-slot:empty {
+  display: none;
+}
+
 /* 右侧面板收起 / 展开：贴在持仓概览面板的右下角；收起后仍留在页面右下角可再点开 */
 /* 周期栏最右侧的 TRADE：竖排（整词旋转 90°），收起 / 展开右侧面板 */
 .trade-tab {
@@ -734,8 +743,8 @@ body.page-trade {
    margin-top:auto 把这一组压到底部，开仓后上面多出持仓明细也不会把它顶下去。 */
 .pos-calc {
   flex: none;
-  /* 仓位计算放回侧栏底部、自选条上面 */
-  margin-top: auto;
+  /* 仓位计算放在侧栏最底部 */
+  margin-top: 0;
   margin-bottom: 0;
   display: flex;
   flex-direction: column;
@@ -743,6 +752,7 @@ body.page-trade {
   padding: 4px 14px 6px;
   border-top: 1px solid var(--line);
   background: var(--card);
+  position: relative;
 }
 
 .pos-calc__head {
@@ -786,10 +796,24 @@ body.page-trade {
   transform: rotate(180deg);
 }
 
+/* 展开时浮在指标上面，不占布局、不把总资产那组往上推 */
 .pos-calc__body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  z-index: 20;
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--card);
+  box-shadow: 0 -10px 24px rgba(60, 50, 30, .14);
 }
 
 .pos-calc__body[hidden] {
@@ -1248,6 +1272,169 @@ body.page-trade {
   gap: 1px;
 }
 
+/* 交易悬浮面板：从右侧栏独立出来，浮在走势图上，按住标题栏拖动 */
+.trade-float {
+  position: absolute;
+  left: 14px;
+  top: 64px;
+  z-index: 7;
+  width: 248px;
+  max-width: calc(100% - 24px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 18px 44px rgba(60, 50, 30, .26), 0 3px 10px rgba(60, 50, 30, .14);
+  overflow: hidden;
+}
+
+.trade-float__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 7px 0 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--tint-bg);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.trade-float__head.is-drag {
+  background: var(--tint-bg);
+}
+
+.trade-float__grip {
+  color: var(--text-hint);
+  font-size: 13px;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+
+.trade-float__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+
+.trade-float__min {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 2px 6px rgba(60, 50, 30, .18);
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.trade-float__min:hover {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+.trade-float__body {
+  max-height: min(72vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 有持仓、面板收起时：只剩一张和走势图持仓小卡片一样的胶囊 */
+.trade-float__chip {
+  display: none;
+  width: auto;
+  cursor: grab;
+  touch-action: none;
+  background: rgba(255, 251, 242, .97);
+}
+
+.trade-float__chip.is-drag {
+  cursor: grabbing;
+}
+
+.trade-float__chip[hidden] {
+  display: none;
+}
+
+.trade-float__chip .chart-poscard__rows {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.trade-float__chip-expand {
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: var(--tint-bg);
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+
+.trade-float__chip-expand:hover {
+  background: var(--border-soft);
+  color: var(--text);
+}
+
+.trade-float.is-min {
+  width: 168px;
+}
+
+.trade-float.is-min .trade-float__body {
+  display: none;
+}
+
+.trade-float.is-min.has-pos {
+  width: 166px;
+}
+
+.trade-float.is-min.has-pos .trade-float__head {
+  display: none;
+}
+
+.trade-float.is-min.has-pos .trade-float__body {
+  display: none;
+}
+
+.trade-float.is-min.has-pos .trade-float__chip {
+  display: flex;
+  align-items: stretch;
+}
+
+.trade-float .order-panel {
+  flex: none;
+  background: transparent;
+  border: 0;
+}
+
+.trade-float .order {
+  padding: 10px 12px 12px;
+  gap: 12px;
+}
+
+.trade-float .side-summary {
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+
+.trade-float .side-summary__list {
+  max-height: 170px;
+  overflow-y: auto;
+}
+
 .iconbtn {
   width: 30px;
   height: 28px;
@@ -1303,6 +1490,59 @@ body.page-trade {
 .pane--macd {
   flex: 0 0 168px;
   border-top: 1px solid var(--border-soft);
+}
+
+/* 主图 / 副图之间的横向分隔条：按住上下拖，改副图高度 */
+.pane-split {
+  position: relative;
+  flex: 0 0 9px;
+  z-index: 6;
+  cursor: row-resize;
+  touch-action: none;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 成交量带右边缘：竖着的一条拖拽区，按住上下拖改成交量高度 */
+.vol-split {
+  position: absolute;
+  right: 0;
+  width: 16px;
+  height: 0;
+  z-index: 7;
+  cursor: row-resize;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vol-split:hover,
+.vol-split.is-drag {
+  background: rgba(48, 92, 56, .08);
+}
+
+/* 拖拽区本身不画任何横杠：鼠标移到分隔带上时光标变成上下箭头即可 */
+.pane-split:focus-visible,
+.vol-split:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* 手机上手指粗，拖拽条给宽一点 */
+@media (max-width: 980px) {
+  .pane-split {
+    flex-basis: 14px;
+  }
+  .vol-split {
+    width: 20px;
+  }
+}
+
+.mob .pane-split {
+  flex-basis: 14px;
+}
+
+.mob .vol-split {
+  width: 20px;
 }
 
 .pane[hidden] {
@@ -1606,10 +1846,20 @@ body.is-fs {
   min-width: 0;
 }
 
-/* 「＋ 添加均线 / 重置」的容器：桌面端不建盒，两个按钮还是图例那一行的行内项；
+/* 「＋ 添加均线 / 力度对比」：电脑端压在右侧划线工具下面，两个按钮同一行、整体右对齐；
    手机端整块被绝对定位到工具条那一行的左侧（见窄屏媒体查询） */
 .chart-ind-tools {
-  display: contents;
+  position: absolute;
+  top: 34px;
+  /* 贴走势图右侧边缘；三个按钮并排，不占图例行 */
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
 }
 
 .ma-toggle {
@@ -1629,6 +1879,19 @@ body.is-fs {
 .ma-toggle:hover {
   color: var(--text);
   border-color: var(--border);
+}
+
+/* 趋势力度开关：打开时整颗按钮填色，和右上角 is-on 的工具按钮一个意思 */
+.ma-toggle.is-on {
+  color: #FFFDF6;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ma-toggle.is-on:hover {
+  color: #FFFDF6;
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
 }
 
 /* 图例里的均线读数：接在币种后面，占原来开高低收的位置。
@@ -1788,6 +2051,19 @@ body.is-fs {
   background: var(--tint-bg);
   border-bottom: 1px solid var(--line);
   flex: none;
+}
+
+/* 移到侧栏底部：自选区块一直铺到这里，账户数据 + 仓位计算在下面，中间不留白 */
+.acct-dock {
+  flex: none;
+  margin-top: 0;
+  border-top: 1px solid var(--line);
+  background: var(--tint-bg);
+}
+
+.acct-dock .acct {
+  border-bottom: 0;
+  background: transparent;
 }
 
 .acct__cell span {
@@ -1962,6 +2238,18 @@ body.is-fs {
 .ord-open:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* 看非 BTC 走势时下单区整块置灰（只读）：方向、仓位、滑杆、开仓都不能点 */
+.order.is-off .dir-seg,
+.order.is-off .order__qtyrow {
+  opacity: 0.45;
+  filter: grayscale(1);
+  pointer-events: none;
+}
+
+.order.is-off .ord-open {
+  filter: grayscale(1);
 }
 
 /* 平仓模式：已去掉开仓 / 平仓切换，底部不再有第二排按钮 */
@@ -2489,6 +2777,15 @@ body.is-fs .review-tab {
     left: 8px;
     top: 8px;
   }
+
+  /* 手机端不用悬浮交易面板，下单 / 平仓在侧栏底部 */
+  .trade-float {
+    display: none;
+  }
+
+  .desk-side {
+    width: auto;
+  }
 }
 
 .pos-panel .tbl-wrap {
@@ -2884,6 +3181,16 @@ body.is-fs .review-tab {
 
 .ctx button:hover {
   background: var(--tint-bg);
+}
+
+/* 力度对比的下拉：两个选项，当前项打勾 */
+.force-pop {
+  min-width: 150px;
+}
+
+.force-pop button.is-on {
+  background: var(--tint-bg);
+  font-weight: 600;
 }
 
 .line-ctx__colors {
@@ -3282,14 +3589,13 @@ body.is-fs .review-tab {
     border-top: 1px solid var(--border);
   }
 
-  /* 手机：逐笔持仓在下面的大表里已经有了，这里只留「平仓」按钮（按市价全平），
-     列表收起、按钮铺满一行，省下那点高度 */
+  /* 手机：持仓预览要显示在「开仓」和「平仓」之间，不再只留一个平仓按钮 */
   .side-summary {
     display: flex;
   }
 
   .side-summary__list {
-    display: none;
+    display: flex;
   }
 
   .side-summary__foot {
@@ -3299,6 +3605,32 @@ body.is-fs .review-tab {
 
   .close-all {
     width: 100%;
+  }
+
+  /* 手机：自选挪到仓位计算上面，默认折叠；展开时向上浮，不占布局 */
+  .watch-dock {
+    flex: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .watch-box {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    top: auto;
+    z-index: 30;
+    max-height: 60vh;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    background: var(--card);
+    box-shadow: 0 -10px 24px rgba(60, 50, 30, .14);
+  }
+
+  .watch-head {
+    height: auto;
   }
 
   /* 右侧边缘上部竖着「交易复盘」，周期栏别钻到它下面（22px 刚好还是两行） */
@@ -3389,13 +3721,15 @@ body.is-fs .review-tab {
     gap: 2px 3px;
   }
 
-  /* 「＋ 添加均线 / 重置」挪到工具栏那一行的左侧（和右上角图标同一水平线），
+  /* 「＋ 添加均线 / 力度对比」挪到工具栏那一行的左侧（和右上角图标同一水平线），
      不再占图例下面的一行，K 线能多露一截 */
   .chart-ind-tools {
     display: flex;
+    flex-direction: row;
     position: absolute;
     left: 0;
-    top: -30px;
+    right: auto;
+    top: 0;
     height: 28px;
     align-items: center;
     gap: 6px;
@@ -3629,6 +3963,244 @@ body.is-fs .review-tab {
   font-size: 12px;
 }
 
+/* 搜索结果分组：Crypto / Stock */
+.symsearch__group {
+  padding: 7px 8px 3px;
+  color: var(--text-sec);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.symsearch__group:first-child {
+  padding-top: 3px;
+}
+
+/* ------------------------------ 搜索面板 ------------------------------
+   点自选条右侧的搜索图标，从右边一列的左侧弹出一整块面板（不是窄下拉）：
+   上面 Crypto / Stock 两个 tab，下面是搜索框和结果。 */
+.sympanel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(36, 31, 22, .14);
+}
+
+.sympanel {
+  position: fixed;
+  z-index: 310;
+  left: 12px;
+  right: auto;
+  bottom: 12px;
+  width: 540px;
+  /* 高度固定：切 Crypto / A股 / 港股 / 美股 时底部标的数量不一样，
+     面板如果跟着内容长高长矮，整个面板会上下跳。列表在面板里自己滚。 */
+  height: min(660px, calc(100vh - 120px));
+  max-height: min(660px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #FBF5E6;
+  box-shadow: 0 24px 64px rgba(50, 40, 20, .24);
+}
+
+.sympanel:not([hidden]) {
+  animation: sympanel-in .18s ease-out;
+}
+
+@keyframes sympanel-in {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.sympanel__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sympanel__tabs {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 0;
+  border-radius: 11px;
+  background: #EFE4CB;
+}
+
+.sympanel__tab {
+  flex: 1 1 0;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: .02em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sympanel__tab:hover {
+  color: var(--text);
+}
+
+.sympanel__tab.is-on {
+  background: var(--accent);
+  color: #FFFDF6;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .14);
+}
+
+.sympanel__close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sympanel__close:hover {
+  background: rgba(36, 31, 22, .06);
+  color: var(--text);
+}
+
+.sympanel__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: #FFFDF5;
+}
+
+.sympanel__ico {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  color: var(--text-sec);
+}
+
+.sympanel__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.sympanel__search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.sympanel .symsearch__list {
+  position: static;
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: none;
+  margin: 10px -4px 0;
+  padding: 2px 4px;
+  overflow-y: auto;
+  /* 面板里不要滚动条：还能滚（滚轮 / 触摸），只是不画那条竖线 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  box-shadow: none;
+}
+
+.sympanel .symsearch__list::-webkit-scrollbar {
+  display: none;
+}
+
+.sympanel .sym-row__pick {
+  padding: 10px 9px;
+  font-size: 13.5px;
+}
+
+.sympanel .sym-row__star {
+  width: 34px;
+  height: 34px;
+}
+
+.sympanel .symsearch__group {
+  padding: 8px 9px 4px;
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  color: #8A7F68;
+}
+
+.watch-search-btn.is-on {
+  background: rgba(36, 31, 22, .06);
+  color: var(--text);
+}
+
+/* 手机：搜索面板改成贴底的整块，左右留 10px */
+@media (max-width: 980px) {
+  .sympanel {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    height: 78vh;
+    max-height: 78vh;
+    z-index: 120;
+  }
+
+  .sympanel-backdrop {
+    position: fixed;
+    z-index: 110;
+  }
+}
+
+.mob .sympanel {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: auto;
+  height: 78vh;
+  max-height: 78vh;
+  z-index: 120;
+}
+
+.mob .sympanel-backdrop {
+  position: fixed;
+  z-index: 110;
+}
+
+/* 图例最前面的当前标的（BTCUSDT / 贵州茅台 600519） */
+.chart-sym {
+  font-weight: 600;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+/* 股票不支持的周期置灰（1m/5m/15m/30m/1h/1d/1w 以外） */
+.tf button:disabled,
+.tf button.is-off {
+  opacity: 0.32;
+  cursor: default;
+}
+
 .symsearch__note {
   margin: 6px 0 0;
   color: var(--text-sec);
@@ -3643,7 +4215,8 @@ body.is-fs .review-tab {
   flex: none;
   display: flex;
   align-items: center;
-  border-top: 1px solid var(--line);
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
   background: var(--tint-bg);
 }
 
@@ -3753,43 +4326,54 @@ body.is-fs .review-tab {
   color: var(--text);
 }
 
-/* 自选：钉在合并列的**最下边缘**。展开时浮在它上方，不挤压上面的开仓 / 概览 /
-   仓位计算；右侧一列内容超高（矮屏笔记本）时也贴着面板底边，滚到底就能看到。
-   （吸底主要靠上面 .pos-calc 的 margin-top:auto，把这一组一起推到底部） */
+/* 自选：侧栏顶部，默认展开；区块一直铺到账户数据上边，中间不留白 */
 .watch-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 6;
-  flex: none;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--card);
 }
 
 .watch-box {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  z-index: 30;
-  max-height: 60vh;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: static;
+  max-height: none;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
+  overscroll-behavior: contain;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: var(--card);
-  box-shadow: 0 -10px 24px rgba(60, 50, 30, .12);
+  box-shadow: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.watch-box::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .watch-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 4px 8px;
+  padding: 0;
 }
 
 .watch-row {
   display: flex;
   align-items: center;
   gap: 2px;
+  user-select: none;
+}
+
+.watch-row.is-dragging {
+  background: var(--tint-bg);
+  opacity: .7;
 }
 
 .watch-row__sym {
@@ -3798,15 +4382,20 @@ body.is-fs .review-tab {
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 0;
   background: none;
   font: inherit;
   font-size: 12px;
   color: var(--text);
   text-align: left;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+}
+
+.watch-row.is-dragging .watch-row__sym {
+  cursor: grabbing;
 }
 
 .watch-row__sym:hover,
@@ -3913,5 +4502,180 @@ body.is-fs .review-tab {
 .page-trade #chart,
 .page-trade #chartMacd {
   touch-action: pan-y;
+}
+
+
+/* 手机端自选浮层：必须在基础 .watch-box 规则之后覆盖 */
+@media (max-width: 900px) {
+  .watch-dock {
+    flex: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .watch-box {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 100%;
+    z-index: 30;
+    max-height: 60vh;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    background: var(--card);
+    box-shadow: 0 -10px 24px rgba(60, 50, 30, .14);
+  }
+
+  .watch-head {
+    height: auto;
+  }
+}
+
+
+/* 手机：去掉成交量右侧的浅色缩放手柄和全屏按钮的浅色底，避免挡点击 */
+@media (max-width: 900px) {
+  .mob .scale-strip {
+    display: none !important;
+  }
+
+  .mob .chart-fs,
+  .mob .chart-fs.is-on {
+    background: transparent;
+    border-color: transparent;
+  }
+}
+
+
+/* MACD 与成交量之间少留白：分隔条从 9/14px 收到 4/6px */
+.pane-split {
+  flex: 0 0 4px;
+}
+@media (max-width: 980px) {
+  .pane-split {
+    flex-basis: 6px;
+  }
+}
+.mob .pane-split {
+  flex-basis: 6px;
+}
+
+
+/* 手机：右下角固定自选按钮 + 弹层（覆盖前面的底部自选浮层规则） */
+.watch-fab {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .watch-fab {
+    position: fixed;
+    right: 30px;
+    bottom: 84px;
+    z-index: 140;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border-soft);
+    border-radius: 50%;
+    background: var(--card);
+    box-shadow: 0 6px 18px rgba(60, 50, 30, .18);
+    color: var(--accent-deep);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .watch-fab svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .watch-fab.is-on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFDF6;
+  }
+
+  .watch-dock {
+    position: fixed;
+    left: auto;
+    right: 12px;
+    top: auto;
+    bottom: 142px;
+    width: min(280px, calc(100vw - 24px));
+    max-height: 60vh;
+    z-index: 141;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 12px 30px rgba(60, 50, 30, .22);
+  }
+
+  .watch-dock.is-open {
+    display: flex;
+  }
+
+  .watch-dock .watch-box {
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    flex: 1 1 auto;
+    max-height: none;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+    background: var(--card);
+    box-shadow: none;
+  }
+
+  .watch-dock .watch-head {
+    height: auto;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  body.is-fs .watch-fab,
+  body.is-fs .watch-dock {
+    display: none !important;
+  }
+}
+
+
+/* 恢复右边缘 44px 缩放手柄；去掉成交量右侧点击才出现的浅色块；全屏按钮恢复原底色 */
+.mob .scale-strip {
+  display: flex !important;
+}
+
+.mob .vol-split {
+  display: none !important;
+}
+
+.mob .chart-fs {
+  background: rgba(244, 237, 218, 0.9);
+  border-color: var(--border-soft);
+}
+
+.mob .chart-fs.is-on {
+  background: var(--tint-bg);
+}
+
+
+/* 手机自选按钮再往右下；面板跟着上移并让开复盘竖条 */
+.mob .watch-fab {
+  right: 10px;
+  bottom: 24px;
+}
+
+.mob .watch-dock {
+  right: 28px;
+  bottom: 78px;
 }
 
