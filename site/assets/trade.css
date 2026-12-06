@@ -4679,3 +4679,12 @@ body.is-fs .review-tab {
   bottom: 78px;
 }
 
+/* 手机：右下角自选星标和它的面板只属于交易练习这一轨，
+   切到缠论读书会 / 比价关系 / 大正藏经时一起藏起来（跟右侧复盘竖条同一套做法） */
+@media (max-width: 900px) {
+  body:not([data-pane="trade"]) .watch-fab,
+  body:not([data-pane="trade"]) .watch-dock {
+    display: none;
+  }
+}
+
