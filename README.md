@@ -16,7 +16,7 @@
 | `site/index.html` | 首页（BTC 行情 / 模拟盘），`#app` 是燃灯 App 视图（iframe 到 `site/app/`） |
 | `site/download.html`、`site/app/` | 下载页与 App 介绍页 |
 | `site/post.html`、`site/note.html`、`site/notes/`、`site/review/`、`site/trade/`、`site/changelog.html` | 分享落地页、交易笔记、复盘、行情子页、更新日志 |
-| `site/stocks/`、`site/assets/js/stocks.js`、`site/assets/stocks.css` | 比价关系（临界点 / 个股比价 / 板块比价）独立菜单页，纯前端；320 个行业板块，板块/个股各自选 1 小时 / 日线 / 周线（个股比价、板块比价下个股周期灰显），固定 MA250，无导出；个股比价表支持右键置顶/取消置顶/移到底部/移回上方，左侧栏可折叠；个股单击选中、双击弹不复权走势图（临界点 / 个股比价都带最近 5 年指标，默认折叠）；板块比价把板块指数除以沪深300、区间起点归一为 1.000，可多选最多 10 个板块同图，默认取当前周期偏离度 ±5% 以内、离 MA250 最近的 10 个板块 |
+| `site/stocks/`、`site/assets/js/stocks.js`、`site/assets/stocks.css` | 比价关系（临界点 / 个股比价 / 板块比价）独立菜单页，纯前端；320 个行业板块，可在搜索框按名称 / 6 位代码全局搜索个股并定位到所属行业板块，板块周期可选日线 / 周线，个股周期可选 1 小时 / 日线 / 周线（个股比价、板块比价下个股周期灰显），固定 MA250，无导出；个股比价表支持右键置顶/取消置顶/移到底部/移回上方，左侧栏可折叠；个股单击选中、双击弹不复权走势图（临界点 / 个股比价都带最近 5 年指标，默认折叠）；板块比价把板块指数除以沪深300、区间起点归一为 1.000，可多选最多 10 个板块同图，默认取当前周期偏离度 ±5% 以内、离 MA250 最近的 10 个板块 |
 | `site/assets/data/stock-boards.json` | 行业板块静态目录（320 个，无 Key 时兜底） |
 | `site/community.template.html` + `site/data/communities.json` | 20 个栏目邀请页（构建时生成 20 页） |
 | `site/chan.template.html` + `site/data/chan-lessons.json` | 缠论读书会（108 课），含右上角整屏教学白板 |

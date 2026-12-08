@@ -302,6 +302,7 @@ html.stk-root body::-webkit-scrollbar {
 /* ------------------------------ 搜索 / 计算 ------------------------------ */
 
 .stk-filterrow {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -407,6 +408,125 @@ html.stk-root body::-webkit-scrollbar {
 
 .stk-calcbtn.is-busy .stk-ico-pause {
   display: block;
+}
+
+/* ------------------------------ 个股搜索下拉 ------------------------------ */
+
+.stk-hits {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 0;
+  right: 0;
+  z-index: 32;
+  max-height: min(44vh, 328px);
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 12px 30px rgba(36, 31, 22, 0.22);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.stk-hits[hidden] {
+  display: none !important;
+}
+
+.stk-hits::-webkit-scrollbar {
+  width: 6px;
+}
+
+.stk-hits::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.stk-hits__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 7px 4px;
+  color: var(--text-sec);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.stk-hits__head span:last-child {
+  color: var(--text-hint);
+  font-weight: 400;
+}
+
+.stk-hits__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stk-hits__row:hover,
+.stk-hits__row.is-active {
+  background: var(--tint-bg);
+}
+
+.stk-hits__row.is-active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.stk-hits__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stk-hits__meta {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-hint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stk-hits__note {
+  padding: 7px 7px 8px;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.stk-hits__note--err {
+  color: var(--stk-up);
+}
+
+.stk-hits__link {
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.stk-hits__foot {
+  padding: 4px 7px 3px;
+  color: var(--text-hint);
+  font-size: 10.5px;
 }
 
 /* ------------------------------ 左侧列表 ------------------------------ */
@@ -534,6 +654,22 @@ html.stk-root body::-webkit-scrollbar {
 
 .stk-table tbody tr.is-stock-selected td:first-child {
   box-shadow: inset 3px 0 0 var(--accent-deep);
+}
+
+/* 全局搜索定位到个股后，闪一下该行，避免在一屏里找不到 */
+.stk-table tbody tr.is-flash td {
+  animation: stk-row-flash 1.8s ease;
+}
+
+@keyframes stk-row-flash {
+  0%,
+  100% {
+    background: rgba(48, 92, 56, 0.18);
+  }
+
+  30% {
+    background: rgba(48, 92, 56, 0.42);
+  }
 }
 
 .stk-pinmark {
@@ -1828,6 +1964,203 @@ html.stk-root body::-webkit-scrollbar {
   box-shadow: inset 3px 0 0 var(--rs, var(--accent));
 }
 
+/* ------------------------------ 自选 ------------------------------ */
+
+.stk-watch-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 220;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #f7f1e2;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(36, 31, 22, 0.28);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.stk-watch-btn:hover {
+  background: var(--accent-deep);
+}
+
+.stk-watch-btn:active {
+  transform: scale(0.97);
+}
+
+.stk-watch-btn__ico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.stk-watch-btn__badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f4ecd9;
+  color: var(--accent-deep);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-watch-btn__badge[hidden] {
+  display: none;
+}
+
+.stk-watch {
+  position: fixed;
+  right: 20px;
+  bottom: 70px;
+  z-index: 215;
+  width: 268px;
+  max-height: min(62vh, 460px);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--tint-bg);
+  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.26);
+  animation: stk-watch-in 0.16s ease-out;
+}
+
+@keyframes stk-watch-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+.stk-watch[hidden] {
+  display: none !important;
+}
+
+.stk-watch__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 2px 6px;
+}
+
+.stk-watch__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stk-watch__count {
+  font-size: 11.5px;
+  color: var(--text-sec);
+}
+
+.stk-watch__close {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stk-watch__close:hover {
+  background: rgba(36, 31, 22, 0.06);
+  color: var(--text);
+}
+
+.stk-watch__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 2px 0;
+}
+
+.stk-watch__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.stk-watch__row:hover,
+.stk-watch__row:focus-visible {
+  background: rgba(244, 237, 218, 0.85);
+  outline: none;
+}
+
+.stk-watch__name {
+  font-size: 12.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stk-watch__code {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-hint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stk-watch__del {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-hint);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.stk-watch__row:hover .stk-watch__del,
+.stk-watch__row:focus-within .stk-watch__del {
+  opacity: 1;
+}
+
+.stk-watch__del:hover {
+  background: rgba(126, 19, 25, 0.1);
+  color: var(--stk-up);
+}
+
+.stk-watch__empty {
+  padding: 10px 8px 12px;
+  font-size: 11.5px;
+  color: var(--text-sec);
+  text-align: center;
+}
+
+.stk-watch__empty[hidden] {
+  display: none;
+}
+
 /* ------------------------------ 嵌在首页轨道里 ------------------------------ */
 
 html.is-embedded .topnav,
@@ -1864,6 +2197,12 @@ html.is-embedded .stk-foot {
   .stk-side {
     max-height: 380px;
     margin-bottom: 10px;
+    /* 个股搜索下拉允许浮到侧栏外面，别被 380px 高度裁掉 */
+    overflow: visible;
+  }
+
+  .stk-hits {
+    max-height: 260px;
   }
 
   .stk-layout.is-side-collapsed {
@@ -1960,6 +2299,18 @@ html.is-embedded .stk-foot {
     min-height: 240px;
   }
 
+  .stk-watch-btn {
+    right: 14px;
+    bottom: 14px;
+    height: 38px;
+  }
+
+  .stk-watch {
+    right: 14px;
+    bottom: 62px;
+    width: min(280px, calc(100vw - 28px));
+  }
+
   .stk-dropbtn {
     font-size: 11.5px;
     padding: 0 3px;
@@ -1980,5 +2331,9 @@ html.is-embedded .stk-foot {
   .stk-calcbtn,
   .stk-btn {
     transition: none;
+  }
+
+  .stk-table tbody tr.is-flash td {
+    animation: none;
   }
 }

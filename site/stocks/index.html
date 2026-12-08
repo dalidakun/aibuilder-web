@@ -60,7 +60,6 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
           </button>
           <div class="stk-dropmenu" id="stkBoardPeriodMenu" role="listbox" aria-label="板块周期" hidden>
-            <button type="button" data-value="60">1 小时</button>
             <button type="button" data-value="d" class="is-on">日线</button>
             <button type="button" data-value="w">周线</button>
           </div>
@@ -84,13 +83,14 @@
       <div class="stk-filterrow">
         <div class="stk-search">
           <svg class="stk-searchico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <div id="stkBoardFilter" class="stk-filterinput" contenteditable="plaintext-only" role="textbox" inputmode="search" aria-label="筛选板块" aria-placeholder="输入板块名称" data-placeholder="输入板块名称" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other"></div>
+          <div id="stkBoardFilter" class="stk-filterinput" contenteditable="plaintext-only" role="textbox" inputmode="search" aria-label="筛选板块或搜索个股" aria-placeholder="输入板块 / 个股名称" data-placeholder="输入板块 / 个股名称" aria-haspopup="listbox" aria-controls="stkStockHits" aria-expanded="false" title="板块：名称 / 代码 / 拼音首字母；个股：名称 / 6 位代码" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other"></div>
         </div>
-        <button id="stkCalcBoard" class="stk-calcbtn" type="button" aria-label="计算该板块的偏离度">
+        <button id="stkCalcBoard" class="stk-calcbtn" type="button" aria-label="计算板块偏离度，或定位搜索到的个股">
           <svg class="stk-ico-calc" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
           <svg class="stk-ico-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
           <span class="stk-calc-txt">计算</span>
         </button>
+        <div id="stkStockHits" class="stk-hits" role="listbox" aria-label="个股搜索结果" hidden></div>
       </div>
 
       <div class="stk-side-list" id="stkBoardWrap">
@@ -285,11 +285,28 @@
 
 <div id="stkCompareMenu" class="stk-ctxmenu" role="menu" hidden>
   <div id="stkCompareMenuTitle" class="stk-ctxmenu__title"></div>
+  <button id="stkWatchPick" type="button" role="menuitem" data-act="watch">加入自选</button>
   <button id="stkComparePin" type="button" role="menuitem" data-act="pin">置顶</button>
   <button id="stkCompareUnpin" type="button" role="menuitem" data-act="unpin">取消置顶</button>
   <button id="stkCompareBottom" type="button" role="menuitem" data-act="bottom">移到底部</button>
   <button id="stkCompareRestore" type="button" role="menuitem" data-act="restore">移回上方</button>
 </div>
+
+<div id="stkWatchPane" class="stk-watch" role="region" aria-label="自选" hidden>
+  <div class="stk-watch__head">
+    <span class="stk-watch__title">自选</span>
+    <span id="stkWatchCount" class="stk-watch__count"></span>
+    <button id="stkWatchClose" class="stk-watch__close" type="button" aria-label="收起自选" title="收起">✕</button>
+  </div>
+  <div id="stkWatchList" class="stk-watch__list"></div>
+  <div id="stkWatchEmpty" class="stk-watch__empty">右键个股 →「加入自选」</div>
+</div>
+
+<button id="stkWatchBtn" class="stk-watch-btn" type="button" aria-expanded="false" aria-controls="stkWatchPane" title="自选">
+  <svg class="stk-watch-btn__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.2 2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.7 5.2-.8z"/></svg>
+  <span>自选</span>
+  <span id="stkWatchBadge" class="stk-watch-btn__badge" hidden></span>
+</button>
 
 <script src="{{REL}}assets/js/stocks.js?v={{ASSET_VER}}" defer></script>
 </body>
