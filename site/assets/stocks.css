@@ -889,15 +889,58 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-keyhelp {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--bg);
   font-size: 12.5px;
-  color: var(--text-hint);
+  line-height: 1.7;
+  color: var(--text-sec);
 }
 
-.stk-keyhelp a {
-  color: var(--accent-deep);
+.stk-keyhelp__title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stk-keyhelp strong {
+  color: var(--text);
+}
+
+.stk-keyhelp code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--tint-bg);
+  font-size: 12px;
+}
+
+.stk-keyhelp__steps {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+}
+
+.stk-keyhelp__steps li + li {
+  margin-top: 2px;
+}
+
+.stk-keyapply {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #FFFDF6;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.14s ease;
+}
+
+.stk-keyapply:hover {
+  background: var(--accent-deep);
+  color: #FFFDF6;
 }
 
 .stk-testresult {

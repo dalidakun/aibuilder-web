@@ -213,8 +213,15 @@
         <button id="stkKeyToggle" class="stk-btn stk-btn--ghost stk-btn--sm" type="button">显示</button>
       </div>
       <div class="stk-keyhelp">
-        <span>免费申请：</span>
-        <a href="https://fuyao.aicubes.cn/admin/" target="_blank" rel="noopener noreferrer">fuyao.aicubes.cn ↗</a>
+        <p class="stk-keyhelp__title">还没有 API Key？按下面三步来：</p>
+        <ol class="stk-keyhelp__steps">
+          <li>点下面的按钮，用<strong>同花顺账号</strong>登录，进入「API Key 管理」；</li>
+          <li>点「创建 API Key」，填个别名（随便起，比如 <code>my-key</code>）并提交；</li>
+          <li>复制生成的 Key，粘贴到<strong>上面的输入框</strong>，再点「保存并使用」。</li>
+        </ol>
+        <a class="stk-keyapply" href="https://fuyao.aicubes.cn/admin/" target="_blank" rel="noopener noreferrer">
+          去登录同花顺，免费申请 API Key<span class="stk-keyapply__arrow" aria-hidden="true">↗</span>
+        </a>
       </div>
       <div id="stkKeyResult" class="stk-testresult" role="status"></div>
     </div>

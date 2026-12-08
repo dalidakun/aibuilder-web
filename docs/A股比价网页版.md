@@ -104,7 +104,7 @@
 - 保存成功后按钮消失，页面不再显示任何 API 信息。
 - 只有 Key 失效 / 无权限时，按钮才会重新出现「重设 Key」。
 - Key 只保存在本机浏览器，请求时由浏览器直接发给 `https://fuyao.aicubes.cn`，不经过本站服务器。
-- 免费申请：<https://fuyao.aicubes.cn/admin/>。
+- 免费申请：弹窗里按三步走——点「**去登录同花顺，免费申请 API Key**」用同花顺账号登录；在「API Key 管理」点「创建 API Key」；把生成的 Key 粘贴回上面的输入框，点「保存并使用」。申请地址：<https://fuyao.aicubes.cn/admin/>。
 
 ## 缓存
 
