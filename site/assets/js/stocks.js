@@ -2181,6 +2181,8 @@
         '<td class="stk-name" title="' + esc(r.name || r.code) + '">' + mark + esc(r.name || r.code) + '</td>' +
         '<td class="stk-code">' + esc(r.code) + '</td>' +
         '<td class="is-num">' + fmtMoney(r.float_cap) + '</td>' +
+        '<td class="is-num">' + fmtPE(r.pe) + '</td>' +
+        '<td class="is-num">' + fmtPE(r.pe_static) + '</td>' +
         '<td class="is-num">' + fmtPct(r.roe) + '</td>' +
         '<td class="is-num">' + fmtPct(r.net_margin) + '</td>' +
         '<td class="is-num">' + fmtNum(r.asset_turnover, 4) + '</td>' +
@@ -2189,8 +2191,6 @@
         '<td class="is-num">' + fmtMoney(r.liability) + '</td>' +
         '<td class="is-num">' + fmtPct(r.debt_coverage) + '</td>' +
         '<td class="is-num">' + fmtPct(r.dividend_yield) + '</td>' +
-        '<td class="is-num">' + fmtPE(r.pe) + '</td>' +
-        '<td class="is-num">' + fmtPE(r.pe_static) + '</td>' +
         '</tr>';
     }).join('');
     setEmpty('stkCompareEmpty', rows.length === 0,
