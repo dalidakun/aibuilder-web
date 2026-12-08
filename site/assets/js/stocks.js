@@ -1592,6 +1592,37 @@
     return out;
   }
 
+  /** 各年年末最后一个交易日的市盈率：
+   *  动 = 东方财富的滚动市盈率 PE_TTM；静 = 该年末总市值 ÷ 当年年报归母净利润。 */
+  async function fetchYearEndPE(code, years, annualProfits) {
+    var out = {};
+    if (!years || !years.length) return out;
+    var secu = secuCode(code);
+    await mapLimit(years, 3, async function (y) {
+      var flt = '(SECUCODE="' + secu + '")(TRADE_DATE>=\'' + y + '-12-01\')(TRADE_DATE<=\'' + y +
+        '-12-31\')';
+      try {
+        var rows = await emQuery(
+          'RPT_VALUEANALYSIS_DET',
+          'SECUCODE,TRADE_DATE,PE_TTM,TOTAL_MARKET_CAP',
+          flt,
+          { pageSize: String(EM_PAGE), sortColumns: 'TRADE_DATE', sortTypes: '-1' }
+        );
+        var row = rows[0];
+        if (!row) return;
+        var cap = num(row.TOTAL_MARKET_CAP);
+        var profit = annualProfits ? annualProfits[y] : null;
+        out[y] = {
+          pe: num(row.PE_TTM),
+          pe_static: isNum(cap) && isNum(profit) ? (profit > 0 ? cap / profit : -1) : null,
+        };
+      } catch (e) {
+        if (isAbort(e)) throw e;
+      }
+    });
+    return out;
+  }
+
   function computeAnnualMetrics(x, divYield) {
     var profit = x ? num(x.PARENTNETPROFIT) : null;
     var revenue = x ? num(x.OPERATE_INCOME_PK) : null;
@@ -1636,9 +1667,17 @@
       if (/^\d{4}$/.test(y) && !byYear[y]) byYear[y] = x;
     });
     var list = Object.keys(byYear).sort().reverse().slice(0, years || 5);
-    var divs = await fetchDividendYears(code);
+    var profits = {};
+    list.forEach(function (y) { profits[y] = num(byYear[y] && byYear[y].PARENTNETPROFIT); });
+    var divsP = fetchDividendYears(code);
+    var pesP = fetchYearEndPE(code, list, profits);
+    var divs = await divsP;
+    var pes = await pesP;
     return list.map(function (y) {
       var m = computeAnnualMetrics(byYear[y], divs[y]);
+      var pe = pes[y] || {};
+      m.pe = pe.pe;
+      m.pe_static = pe.pe_static;
       m.year = y;
       return m;
     });
@@ -1656,6 +1695,8 @@
       ['净利率', 'net_margin', 'pct'],
       ['总资产周转率', 'asset_turnover', 'turn'],
       ['权益乘数', 'equity_multiplier', 'mult'],
+      ['市盈率(动)', 'pe', 'pe'],
+      ['市盈率(静)', 'pe_static', 'pe'],
       ['经营现金流净额', 'ocf', 'money'],
       ['总负债', 'liability', 'money'],
       ['保障率', 'debt_coverage', 'pct'],
@@ -1666,6 +1707,7 @@
       money: function (v) { return isNum(v) ? fmtMoney(v) : '—'; },
       turn: function (v) { return isNum(v) ? fmtNum(v, 4) : '—'; },
       mult: function (v) { return isNum(v) ? fmtNum(v, 3) : '—'; },
+      pe: function (v) { return fmtPE(v); },
     };
     var html = '<table class="stk-detail-table"><thead><tr><th>指标</th>' +
       rows.map(function (r) { return '<th>' + esc(r.year) + '</th>'; }).join('') +
