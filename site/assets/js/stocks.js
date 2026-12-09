@@ -692,9 +692,9 @@
     box.innerHTML = html;
     box.hidden = false;
     s.open = true;
-    // 手机端：真的有个股结果时把左侧栏放高一点，给下面的板块列表留空间
+    // 结果区显示时板块列表不再撑满整栏，个股结果紧跟其下；手机端顺便放高左侧栏
     var side = document.querySelector('.stk-side');
-    if (side) side.classList.toggle('has-hits', s.items.length > 0);
+    if (side) side.classList.add('has-hits');
     var input = $('stkBoardFilter');
     if (input) input.setAttribute('aria-expanded', 'true');
   }

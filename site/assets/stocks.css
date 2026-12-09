@@ -410,12 +410,12 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 /* ------------------------------ 个股搜索结果 ------------------------------
-   直接排在搜索框下面，和板块列表上下排列；不用浮层，避免盖住板块。 */
+   排在板块列表下面，和板块上下排列；不用浮层，避免盖住板块。 */
 
 .stk-hits {
   flex: 0 0 auto;
   max-height: min(32vh, 260px);
-  margin: 0 0 6px;
+  margin: 6px 0 0;
   padding: 3px 4px 4px;
   overflow-y: auto;
   border-radius: 8px;
@@ -435,6 +435,16 @@ html.stk-root body::-webkit-scrollbar {
 .stk-hits::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 999px;
+}
+
+/* 有个股结果时：板块列表不再硬撑满整栏，个股紧跟在板块列表下面；
+   底部的「收起」仍然贴在最下面。 */
+.stk-side.has-hits .stk-side-list {
+  flex-grow: 0;
+}
+
+.stk-side.has-hits .stk-side-foot {
+  margin-top: auto;
 }
 
 .stk-hits__head {
