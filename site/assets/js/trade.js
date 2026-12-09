@@ -28,11 +28,12 @@
   var SYMBOL = 'BTCUSDT';
   var LIMIT = 5000;
   var PAGE = 1000;
-  var TF = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '10h', '12h', '1d', '3d', '5d', '1w', '1M'];
+  var TF = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '10h', '12h', '1d', '2d', '3d', '4d', '5d', '10d', '1w', '1M'];
   var TF_LABEL = {
     '1m': '1 分钟', '3m': '3 分钟', '5m': '5 分钟', '15m': '15 分钟', '30m': '30 分钟',
     '1h': '1 小时', '2h': '2 小时', '4h': '4 小时', '6h': '6 小时', '8h': '8 小时',
-    '10h': '10 小时', '12h': '12 小时', '1d': '1 天', '3d': '3 天', '5d': '5 天',
+    '10h': '10 小时', '12h': '12 小时', '1d': '1 天', '2d': '2 天', '3d': '3 天',
+    '4d': '4 天', '5d': '5 天', '10d': '10 天',
     '1w': '1 周', '1M': '1 月'
   };
   // 1M 用 28 天，只给「断档补齐」当阈值用，避免月末 31 天被误判成断档
@@ -40,15 +41,23 @@
     '1m': 60000, '3m': 180000, '5m': 300000, '15m': 900000, '30m': 1800000,
     '1h': 3600000, '2h': 7200000, '4h': 14400000, '6h': 21600000,
     '8h': 28800000, '10h': 36000000, '12h': 43200000,
-    '1d': 86400000, '3d': 259200000, '5d': 432000000,
+    '1d': 86400000, '2d': 172800000, '3d': 259200000, '4d': 345600000,
+    '5d': 432000000, '10d': 864000000,
     '1w': 604800000, '1M': 2419200000
   };
-  // 交易所没有 10h / 5d 这两个 interval，用 base 周期的 group 根合成：
-  // 10h = 5 x 2h，5d = 5 x 1d（6h、3d Binance 原生就有）。
+  // 交易所没有 10h / 2d / 4d / 5d / 10d 这些 interval，用 base 周期的 group 根合成：
+  // 10h = 5 x 2h，2d / 4d / 5d / 10d = N x 1d（6h、3d Binance 原生就有）。
   var TF_SYNTH = {
     '10h': { iv: '2h', group: 5 },
-    '5d': { iv: '1d', group: 5 }
+    '2d': { iv: '1d', group: 2 },
+    '4d': { iv: '1d', group: 4 },
+    '5d': { iv: '1d', group: 5 },
+    '10d': { iv: '1d', group: 10 }
   };
+  // 2/3/4/5/10 天这类多日周期，十字线只到月日
+  function isMultiDayIv(iv) {
+    return iv === '1w' || /^(2|3|4|5|10)d$/.test(iv);
+  }
   // 图表右侧留白（根）。换周期还原视口时也按它算最右能到哪。
   var RIGHT_OFFSET = 6;
 
@@ -381,7 +390,7 @@
   }
 
   /**
-   * 把 base 周期的原始 K 线压成 bucketSec 一根（10h / 5d 这类交易所没有的周期）。
+   * 把 base 周期的原始 K 线压成 bucketSec 一根（10h / 2d / 4d / 5d / 10d 这类交易所没有的周期）。
    * 时间取 bucket 起点；最早那根如果缺了 bucket 前半段就丢掉，等更早的一页
    * 从 bucket 起点往回拉，避免留一根开高低收都不对的历史 K 线。
    */
@@ -778,7 +787,7 @@
   function wsUrl(iv) {
     var s = state.symbol.toLowerCase();
     // ticker 始终订阅 BTC（模拟盘按 BTC 结算），K 线流跟着走势图币种走；
-    // 合成周期（10h / 5d）没有对应的 kline 流，只订阅 ticker，K 线走 REST 轮询。
+    // 合成周期（10h / 2d / 4d / 5d / 10d）没有对应的 kline 流，只订阅 ticker，K 线走 REST 轮询。
     // 看股票时也只留 BTC ticker，账户 / 页头继续实时，股票 K 线走腾讯。
     var streams = 'btcusdt@ticker';
     if (!isStockSym(state.symbol) && !TF_SYNTH[iv]) streams += '/' + s + '@kline_' + iv;
@@ -949,7 +958,7 @@
     }).catch(function () {});
   }
 
-  // 合成周期（10h / 5d）没有 kline 流：WS 正常时也每 5 秒拉一小段 base K 线回来
+  // 合成周期（10h / 2d / 4d / 5d / 10d）没有 kline 流：WS 正常时也每 5 秒拉一小段 base K 线回来
   // 合并，最后一根蜡烛跟得上；WS 断了走 startPoll 里的 pollKlines，不重复跑。
   var synthTimer = null;
 
@@ -1191,6 +1200,124 @@
     return ['BTCUSDT'];
   }
 
+  /* 比价关系页（临界点 / 个股比价）的自选是单向同步进来的：
+   * 那边写入 stk_watchlist_v1，这边把它并入交易自选；反过来不导。 */
+  var LS_STOCK_WATCH = 'stk_watchlist_v1';
+  var LS_WATCH_SEEN = 'huideng.trade.watchSeen';
+  var LS_WATCH_NAMES = 'huideng.trade.watchNames';
+
+  function readJSONLS(key, fallback) {
+    try {
+      var raw = readLS(key);
+      if (!raw) return fallback;
+      var v = JSON.parse(raw);
+      return v == null ? fallback : v;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  /** 6 位代码 → SH/SZ/BJ 前缀；认不出返回空。 */
+  function stockSymFromCode(code) {
+    code = String(code || '');
+    if (!/^\d{6}$/.test(code)) return '';
+    var c = code.charAt(0);
+    var pre = (c === '6' || c === '9') ? 'SH' : (c === '4' || c === '8') ? 'BJ' : 'SZ';
+    var sym = pre + code;
+    return watchValid(sym) ? sym : '';
+  }
+
+  function stockCodeFromSym(sym) {
+    var m = String(sym || '').match(/^(?:SH|SZ|BJ)(\d{6})$/);
+    return m ? m[1] : '';
+  }
+
+  /** 交易练习里删掉某只自选时，同步从比价关系的自选里删掉（删除单向回流）。 */
+  function removeStockWatchBySym(sym) {
+    var code = stockCodeFromSym(sym);
+    if (!code) return false;
+    var list = readStockWatch();
+    if (!list.length) return false;
+    var next = list.filter(function (w) { return w.code !== code; });
+    if (next.length === list.length) return false;
+    writeLS(LS_STOCK_WATCH, JSON.stringify(next.map(function (w) {
+      return { code: w.code, name: w.name };
+    })));
+    // 也从「已处理」里去掉：以后在比价关系里重新加，仍然能再同步一次
+    var seen = loadWatchSeen().filter(function (c) { return c !== code; });
+    writeLS(LS_WATCH_SEEN, JSON.stringify(seen));
+    return true;
+  }
+
+  function readStockWatch() {
+    var arr = readJSONLS(LS_STOCK_WATCH, []);
+    if (!Array.isArray(arr)) return [];
+    return arr.map(function (w) {
+      return { code: String((w && w.code) || ''), name: String((w && w.name) || '') };
+    }).filter(function (w) { return /^\d{6}$/.test(w.code); });
+  }
+
+  function loadWatchSeen() {
+    var arr = readJSONLS(LS_WATCH_SEEN, []);
+    return Array.isArray(arr) ? arr.filter(function (c) { return /^\d{6}$/.test(String(c)); }) : [];
+  }
+
+  var watchNamesMem = null;
+  function watchNamesMap() {
+    if (watchNamesMem) return watchNamesMem;
+    var obj = readJSONLS(LS_WATCH_NAMES, {});
+    watchNamesMem = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+    return watchNamesMem;
+  }
+
+  function stockWatchName(sym) {
+    var n = watchNamesMap()[sym];
+    return typeof n === 'string' ? n : '';
+  }
+
+  /**
+   * 把比价关系页的自选并入交易自选（只进不出）。
+   * seen 记录已经处理过的代码：交易里手动删掉后，刷新不会又被加回来；
+   * 比价关系里删掉某只时，seen 也把它去掉，之后再加还能重新导入。
+   */
+  function importStockWatch(opts) {
+    opts = opts || {};
+    var list = readStockWatch();
+    if (!list.length) {
+      var emptySeen = loadWatchSeen();
+      if (emptySeen.length) writeLS(LS_WATCH_SEEN, '[]');
+      return 0;
+    }
+    var seen = loadWatchSeen();
+    var seenSet = {};
+    seen.forEach(function (c) { seenSet[c] = 1; });
+    var current = {};
+    list.forEach(function (w) { current[w.code] = 1; });
+    var nextSeen = seen.filter(function (c) { return current[c]; });
+    var added = 0;
+    list.forEach(function (w) {
+      var sym = stockSymFromCode(w.code);
+      if (!seenSet[w.code]) {
+        if (sym && state.watch.indexOf(sym) < 0) {
+          state.watch.push(sym);
+          added += 1;
+        }
+        if (sym && w.name && watchNamesMap()[sym] !== w.name) {
+          watchNamesMap()[sym] = w.name;
+          writeLS(LS_WATCH_NAMES, JSON.stringify(watchNamesMap()));
+        }
+        nextSeen.push(w.code);
+      }
+    });
+    writeLS(LS_WATCH_SEEN, JSON.stringify(nextSeen));
+    if (added) {
+      saveWatch();
+      if (opts.render !== false) renderWatch();
+      if (opts.toast !== false) toast('已同步 ' + added + ' 只自选到交易练习');
+    }
+    return added;
+  }
+
   var watchCloudTimer = 0;
 
   /** 登录账号时把自选推一份到云端，换设备/手机电脑之间同步。 */
@@ -1350,8 +1477,16 @@
 
   function toggleWatch(sym) {
     var i = state.watch.indexOf(sym);
-    if (i >= 0) state.watch.splice(i, 1);
-    else state.watch.push(sym);
+    if (i >= 0) {
+      state.watch.splice(i, 1);
+      var alsoStocks = removeStockWatchBySym(sym);
+      saveWatch();
+      renderWatch();
+      if (alsoStocks) toast('已同步移出比价关系自选');
+      if (symState.open) renderSymResults();
+      return;
+    }
+    state.watch.push(sym);
     saveWatch();
     renderWatch();
     if (symState.open) renderSymResults();
@@ -1783,7 +1918,7 @@
 
   // ---------------------------------------------------------------- 股票搜索 / 走势
   // 只读：搜索走腾讯 smartbox（script 标签绕 CORS），报价 / K 线走腾讯公开接口（ACAO *）。
-  // A 股 17 档周期；港股 / 美股腾讯只给日线、周线，所以只开放 1d/3d/5d/1w/1M。
+  // A 股 20 档周期；港股 / 美股腾讯只给日线、周线，所以只开放 1d/2d/3d/4d/5d/10d/1w/1M。
   // 选中股票只换走势图，模拟盘仍然只做 BTCUSDT。
   var STOCK_PERIOD = {
     '1m': { p: 'm1', kind: 'min', count: 640, g: 1 },
@@ -1799,17 +1934,23 @@
     '10h': { p: 'm60', kind: 'min', count: 640, g: 10 },
     '12h': { p: 'm60', kind: 'min', count: 640, g: 12 },
     '1d': { p: 'day', kind: 'day', count: 640, g: 1 },
+    '2d': { p: 'day', kind: 'day', count: 640, g: 2 },
     '3d': { p: 'day', kind: 'day', count: 640, g: 3 },
+    '4d': { p: 'day', kind: 'day', count: 640, g: 4 },
     '5d': { p: 'day', kind: 'day', count: 640, g: 5 },
+    '10d': { p: 'day', kind: 'day', count: 640, g: 10 },
     '1w': { p: 'week', kind: 'week', count: 640, g: 1 },
     '1M': { p: 'day', kind: 'day', count: 640, g: 'month' }
   };
   // 港股 / 美股：腾讯只有日线（而且不复权，拆股会断崖），
-  // 统一取日线后在本地对齐拆股、再合并 3d/5d/周/月
+  // 统一取日线后在本地对齐拆股、再合并 2d/3d/4d/5d/10d/周/月
   var STOCK_PERIOD_OVERSEAS = {
     '1d': { p: 'day', kind: 'day', count: 640, g: 1 },
+    '2d': { p: 'day', kind: 'day', count: 640, g: 2 },
     '3d': { p: 'day', kind: 'day', count: 640, g: 3 },
+    '4d': { p: 'day', kind: 'day', count: 640, g: 4 },
     '5d': { p: 'day', kind: 'day', count: 640, g: 5 },
+    '10d': { p: 'day', kind: 'day', count: 640, g: 10 },
     '1w': { p: 'day', kind: 'day', count: 640, g: 'week' },
     '1M': { p: 'day', kind: 'day', count: 640, g: 'month' }
   };
@@ -1857,7 +1998,7 @@
   function stockCodeText(sym) {
     return stockMarket(sym) === 'US' ? String(sym).slice(3) : String(sym).slice(2);
   }
-  function stockName(sym) { return STOCK_NAMES[sym] || STOCK_HOT_NAMES[sym] || ''; }
+  function stockName(sym) { return STOCK_NAMES[sym] || STOCK_HOT_NAMES[sym] || stockWatchName(sym) || ''; }
   function stockLabel(sym) {
     var n = stockName(sym);
     return n ? n + ' ' + stockCodeText(sym) : String(sym);
@@ -1872,7 +2013,7 @@
     var m = symTabMarket(symState.tab);
     return m === 'HK' ? STOCK_HOT_HK.slice() : m === 'US' ? STOCK_HOT_US.slice() : STOCK_HOT.slice();
   }
-  /** 当前标的可用的周期表；A 股 17 档，港美 5 档。 */
+  /** 当前标的可用的周期表；A 股 20 档，港美 8 档。 */
   function stockPeriodOf(iv, sym) {
     var m = stockMarket(sym || state.symbol);
     var table = m === 'A' ? STOCK_PERIOD : STOCK_PERIOD_OVERSEAS;
@@ -2099,7 +2240,7 @@
 
   /**
    * 腾讯只给 1/5/15/30/60 分钟、日、周；其余周期用基础周期合并：
-   * 3m = 3 根 1m，2h…12h = N 根 60m，3d/5d = N 根日线，1月 = 按自然月合并日线，
+   * 3m = 3 根 1m，2h…12h = N 根 60m，2d/3d/4d/5d/10d = N 根日线，1月 = 按自然月合并日线，
    * 港美的周线 = 按自然周合并日线。
    */
   function groupStockBars(bars, g) {
@@ -2190,7 +2331,7 @@
     return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (iv !== state.iv || seq !== state.seq || state.symbol !== sym) return;
       var bars = parseStockBars(j, sym, p);
-      // 港美日线不复权，先对齐拆股，再合并周/月/3d/5d
+      // 港美日线不复权，先对齐拆股，再合并周/月/2d/3d/4d/5d/10d
       if (stockMarket(sym) !== 'A') bars = adjustStockSplits(bars);
       bars = groupStockBars(bars, p.g);
       if (!bars.length) throw new Error('empty');
@@ -2221,7 +2362,7 @@
     state.chartPct = 0;
     state.bars = [];
     state.view = null;
-    // 兜底：周期不在该市场的表里就退回日线（港股/美股只有 5 档）
+    // 兜底：周期不在该市场的表里就退回日线（港股/美股只有 8 档）
     if (!stockPeriodOf(state.iv, sym)) {
       state.iv = '1d';
       applyChartTimeFormat(state.iv);
@@ -2244,7 +2385,7 @@
       : (market === 'HK' ? '港股' : '美股') + '走势只读，暂只支持日/周线；模拟下单仍只做 BTCUSDT');
   }
 
-  /** 周期按钮：A 股 17 档全开；港股/美股只留 1d/3d/5d/1w/1M，其余置灰。 */
+  /** 周期按钮：A 股 20 档全开；港股/美股只留 1d/2d/3d/4d/5d/10d/1w/1M，其余置灰。 */
   function syncTfButtons() {
     var box = $('tf');
     if (!box) return;
@@ -5033,11 +5174,11 @@
       if (type === 1 || type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
       return pad(d.getHours()) + ':' + pad(d.getMinutes());
     };
-    // 十字线的时间标签：月线只到年月，3/5 日线和周线只到月日
+    // 十字线的时间标签：月线只到年月，2/3/4/5/10 日线和周线只到月日
     var crossTime = function (t) {
       var d = new Date(t * 1000);
       if (state.iv === '1M') return d.getFullYear() + '/' + (d.getMonth() + 1);
-      if (state.iv === '1w' || state.iv === '3d' || state.iv === '5d') {
+      if (isMultiDayIv(state.iv)) {
         return (d.getMonth() + 1) + '/' + d.getDate();
       }
       return fmtDateTime(t * 1000);
@@ -5315,7 +5456,7 @@
     var cross = function (t) {
       var d = new Date(t * 1000);
       if (iv === '1M') return d.getFullYear() + '/' + (d.getMonth() + 1);
-      if (iv === '1w' || iv === '3d' || iv === '5d') return (d.getMonth() + 1) + '/' + d.getDate();
+      if (isMultiDayIv(iv)) return (d.getMonth() + 1) + '/' + d.getDate();
       return fmtDateTime(t * 1000);
     };
     try {
@@ -8788,6 +8929,11 @@
     window.addEventListener('resize', syncTradeLayout);
     // 回到页面 / 切回前台时再拉一次自选，手机电脑同时开着也能补上
     window.addEventListener('focus', cloudWatchPull);
+    // 比价关系页（首页内嵌 iframe 或另一个标签页）加/删自选时，实时并进来
+    window.addEventListener('storage', function (e) {
+      if (!e || e.key !== LS_STOCK_WATCH) return;
+      importStockWatch();
+    });
     if (document.addEventListener) {
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) cloudWatchPull();
@@ -9492,6 +9638,8 @@
     Account.data = loadGuest();
     restoreAuth();
     state.watch = loadWatch();
+    // 比价关系页加的自选，首次打开交易页时并进来（静默，等 renderAll 统一画）
+    importStockWatch({ render: false, toast: false });
     state.watchOpen = false; // 自选默认折叠，点标题栏展开
 
     // 指标偏好要在建图之前读，均线列表 / 成交量 / MACD 的初始状态才对

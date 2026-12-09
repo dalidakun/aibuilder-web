@@ -4481,6 +4481,12 @@
       e.preventDefault();
       openWatchStock(row.getAttribute('data-code'), row.getAttribute('data-name'));
     });
+    // 交易练习页删自选时会回写 stk_watchlist_v1，这边跟着收起来
+    window.addEventListener('storage', function (e) {
+      if (!e || e.key !== LS.watch) return;
+      loadWatch();
+      renderWatch();
+    });
 
     /* 个股走势 / 5 年数据弹窗 */
     var detailDrag = null;
