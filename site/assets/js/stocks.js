@@ -649,6 +649,8 @@
   function closeStockHits() {
     var box = $('stkStockHits');
     if (box) box.hidden = true;
+    var side = document.querySelector('.stk-side');
+    if (side) side.classList.remove('has-hits');
     state.stockSearch.open = false;
     state.stockSearch.active = -1;
     var input = $('stkBoardFilter');
@@ -690,6 +692,9 @@
     box.innerHTML = html;
     box.hidden = false;
     s.open = true;
+    // 手机端：真的有个股结果时把左侧栏放高一点，给下面的板块列表留空间
+    var side = document.querySelector('.stk-side');
+    if (side) side.classList.toggle('has-hits', s.items.length > 0);
     var input = $('stkBoardFilter');
     if (input) input.setAttribute('aria-expanded', 'true');
   }
@@ -4257,10 +4262,6 @@
       scheduleStockSearch(filterInput.textContent);
     });
     filterInput.addEventListener('blur', clearFilterIfUntyped);
-    filterInput.addEventListener('blur', function () {
-      // 点下拉项时 pointerdown 已经 preventDefault，不会触发这里
-      window.setTimeout(cancelStockSearch, 120);
-    });
     filterInput.addEventListener('focus', function () {
       var q = stockSearchText(filterInput.textContent);
       if (q) scheduleStockSearch(q);
@@ -4298,7 +4299,7 @@
       if (e.key === 'Escape') {
         if (s.open) {
           e.preventDefault();
-          cancelStockSearch();
+          clearBoardFilterInput();
         }
         return;
       }
@@ -4316,7 +4317,8 @@
         onCalcClick();
       }
     });
-    /* 个股搜索下拉：鼠标选择 / 点「设置 API」/ 点外面关闭 */
+    /* 个股搜索结果是搜索框下面的常驻区域，点板块 / 右侧表格都不收起；
+       清空输入、按 Esc、选中个股或按计算算板块时才收起。 */
     var stockHits = $('stkStockHits');
     if (stockHits) {
       stockHits.addEventListener('pointerdown', function (e) {
@@ -4334,9 +4336,6 @@
         chooseStockHit(Number(row.dataset.idx));
       });
     }
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('.stk-filterrow')) cancelStockSearch();
-    });
 
     window.addEventListener('pageshow', clearFilterIfUntyped);
     window.addEventListener('focus', clearFilterIfUntyped);

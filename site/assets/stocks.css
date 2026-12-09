@@ -302,7 +302,6 @@ html.stk-root body::-webkit-scrollbar {
 /* ------------------------------ 搜索 / 计算 ------------------------------ */
 
 .stk-filterrow {
-  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -410,20 +409,17 @@ html.stk-root body::-webkit-scrollbar {
   display: block;
 }
 
-/* ------------------------------ 个股搜索下拉 ------------------------------ */
+/* ------------------------------ 个股搜索结果 ------------------------------
+   直接排在搜索框下面，和板块列表上下排列；不用浮层，避免盖住板块。 */
 
 .stk-hits {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 0;
-  right: 0;
-  z-index: 32;
-  max-height: min(44vh, 328px);
+  flex: 0 0 auto;
+  max-height: min(32vh, 260px);
+  margin: 0 0 6px;
+  padding: 3px 4px 4px;
   overflow-y: auto;
-  padding: 4px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--card);
-  box-shadow: 0 12px 30px rgba(36, 31, 22, 0.22);
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
@@ -2197,12 +2193,16 @@ html.is-embedded .stk-foot {
   .stk-side {
     max-height: 380px;
     margin-bottom: 10px;
-    /* 个股搜索下拉允许浮到侧栏外面，别被 380px 高度裁掉 */
-    overflow: visible;
   }
 
+  /* 有个股搜索结果时，左侧栏临时放高，让下面的板块列表还能看到几行 */
+  .stk-side.has-hits {
+    max-height: 560px;
+  }
+
+  /* 手机：个股结果区再矮一点，给下面的板块列表留出空间 */
   .stk-hits {
-    max-height: 260px;
+    max-height: 130px;
   }
 
   .stk-layout.is-side-collapsed {

@@ -83,15 +83,16 @@
       <div class="stk-filterrow">
         <div class="stk-search">
           <svg class="stk-searchico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <div id="stkBoardFilter" class="stk-filterinput" contenteditable="plaintext-only" role="textbox" inputmode="search" aria-label="筛选板块或搜索个股" aria-placeholder="输入板块 / 个股名称" data-placeholder="输入板块 / 个股名称" aria-haspopup="listbox" aria-controls="stkStockHits" aria-expanded="false" title="板块：名称 / 代码 / 拼音首字母；个股：名称 / 6 位代码" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other"></div>
+          <div id="stkBoardFilter" class="stk-filterinput" contenteditable="plaintext-only" role="textbox" inputmode="search" aria-label="筛选板块或搜索个股" aria-placeholder="输入板块 / 个股名称" data-placeholder="输入板块 / 个股名称" aria-controls="stkStockHits" aria-expanded="false" title="板块：名称 / 代码 / 拼音首字母；个股：名称 / 6 位代码" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other"></div>
         </div>
         <button id="stkCalcBoard" class="stk-calcbtn" type="button" aria-label="计算板块偏离度，或定位搜索到的个股">
           <svg class="stk-ico-calc" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
           <svg class="stk-ico-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
           <span class="stk-calc-txt">计算</span>
         </button>
-        <div id="stkStockHits" class="stk-hits" role="listbox" aria-label="个股搜索结果" hidden></div>
       </div>
+
+      <div id="stkStockHits" class="stk-hits" role="listbox" aria-label="个股搜索结果" hidden></div>
 
       <div class="stk-side-list" id="stkBoardWrap">
         <table class="stk-table stk-table--side">
