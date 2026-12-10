@@ -5,6 +5,7 @@
  *   - 同花顺板块分钟线 / 周线 https://d.10jqka.com.cn（免 Key）
  *   - 腾讯行情 qt.gtimg.cn / ifzq.gtimg.cn（实时快照、60 分钟线、沪深300 K 线）
  *   - 东方财富数据中心 datacenter-web.eastmoney.com（财务、分红）
+ *   - 本地 A 股名称 / 拼音首字母索引 assets/data/stock-initials.json（左侧个股搜索）
  *
  * 左侧 320 个行业板块常驻；偏离度按板块按需计算，算过就缓存在本机。
  * 板块比价：板块指数 ÷ 沪深300，区间起点归一为 1.000，多条曲线同图对比。
@@ -94,13 +95,10 @@
       items: [],
       loading: false,
       err: '',
-      needKey: false,
       active: -1,
       open: false,
       autoPick: false,
       token: 0,
-      abort: null,
-      cache: {},
     },
     pendingStock: null,
     detail: { code: '', name: '', period: '60', bars: [], token: 0, finToken: 0, loadToken: 0, hover: -1, geom: null, panEnd: 0, nav: 'list' },
@@ -574,15 +572,16 @@
 
   /* ------------------------------------------------------------------ */
   /* 全局个股搜索                                                       */
-  /* 搜索框既能筛板块，也能按个股名称 / 6 位代码全局搜 A 股；            */
+  /* 搜索框既能筛板块，也能按个股名称 / 6 位代码 / 拼音首字母全局搜 A 股； */
   /* 选中后定位到该股所属行业板块，并在右侧表格里选中、闪一下。          */
   /* ------------------------------------------------------------------ */
 
   var STOCK_SEARCH_LIMIT = 12;
-  var STOCK_SEARCH_TTL = 10 * 60 * 1000;
-  var STOCK_SEARCH_DEBOUNCE = 320;
-  var STOCK_SEARCH_CACHE_MAX = 30;
+  var STOCK_SEARCH_DEBOUNCE = 220;
   var stockSearchTimer = null;
+  // 本地 A 股索引：[[代码, 名称, 拼音首字母], ...]，首次搜索时加载
+  var stockIndex = null;
+  var stockIndexPromise = null;
 
   function stockSearchText(text) {
     return String(text || '').replace(/\s+/g, ' ').trim();
@@ -592,7 +591,7 @@
     if (!q) return false;
     if (/^88\d{4}$/.test(q)) return false; // 行业板块代码（881xxx / 884xxx），不用查个股
     if (/[\u3400-\u9fff]/.test(q)) return true; // 中文名一个字也可以搜
-    if (/^\d+$/.test(q)) return q.length >= 6;  // 数字按代码，6 位才发请求
+    if (/^\d+$/.test(q)) return q.length >= 6;  // 数字按代码，6 位才搜
     return q.length >= 2;
   }
 
@@ -613,37 +612,98 @@
     return { SH: '沪', SZ: '深', BJ: '北' }[String(exchange || '').toUpperCase()] || '';
   }
 
-  function parseStockHits(data) {
-    var list = data && data.item ? data.item : [];
-    var out = [];
-    var seen = {};
-    list.forEach(function (x) {
-      var thscode = String((x && x.thscode) || '');
-      var ticker = String((x && x.ticker) || '') || thscode.split('.')[0];
-      var name = String((x && x.name) || '').trim();
-      var type = String((x && x.asset_type) || '');
-      var exchange = String((x && x.exchange) || thscode.split('.')[1] || '').toUpperCase();
-      if (!/^\d{6}$/.test(ticker) || !name) return;
-      if (type && type !== 'a-share') return;
-      if (exchange && ['SH', 'SZ', 'BJ'].indexOf(exchange) < 0) return;
-      if (x && x.end_date) return; // 已退市
-      if (seen[ticker]) return;
-      seen[ticker] = 1;
-      out.push({
-        code: ticker,
-        name: name,
-        exchange: exchange || secuCode(ticker).split('.')[1],
-      });
-    });
-    return out;
+  function stockIndexUrl() {
+    var link = document.querySelector('link[href*="site.css"]');
+    var ver = link && (link.getAttribute('href') || '').match(/[?&]v=([^&]+)/);
+    return new URL('../assets/data/stock-initials.json' +
+      (ver ? '?v=' + encodeURIComponent(ver[1]) : ''), location.href).toString();
   }
 
-  function trimStockSearchCache() {
-    var cache = state.stockSearch.cache;
-    var keys = Object.keys(cache);
-    if (keys.length <= STOCK_SEARCH_CACHE_MAX) return;
-    keys.sort(function (a, b) { return (cache[a].ts || 0) - (cache[b].ts || 0); });
-    keys.slice(0, keys.length - STOCK_SEARCH_CACHE_MAX).forEach(function (k) { delete cache[k]; });
+  function loadStockIndex() {
+    if (stockIndex) return Promise.resolve(stockIndex);
+    if (stockIndexPromise) return stockIndexPromise;
+    stockIndexPromise = fetchJson(stockIndexUrl(), { timeout: 20000 })
+      .then(function (j) {
+        var rows = j && Array.isArray(j.stocks) ? j.stocks : [];
+        stockIndex = rows.map(function (r) {
+          if (!Array.isArray(r) || !/^\d{6}$/.test(String(r[0] || ''))) return null;
+          var name = String(r[1] || '').trim();
+          if (!name) return null;
+          return {
+            code: String(r[0]),
+            name: name,
+            initials: String(r[2] || '').toLowerCase(),
+          };
+        }).filter(Boolean);
+        stockIndexPromise = null;
+        return stockIndex;
+      })
+      .catch(function (e) {
+        stockIndexPromise = null;
+        throw e;
+      });
+    return stockIndexPromise;
+  }
+
+  /* 本地索引搜个股：代码 / 中文名 / 拼音首字母；首字母还容忍字母顺序打乱
+     （比如 zgmt 也能落到 GZMT 贵州茅台），仅在没有精确匹配时兜底。 */
+  function searchStockIndex(q) {
+    var text = stockSearchText(q).toLowerCase();
+    var compact = text.replace(/\s+/g, '');
+    if (!compact || !stockIndex) return [];
+    var chinese = /[\u3400-\u9fff]/.test(compact);
+    var digits = /^\d+$/.test(compact);
+    var fuzzyKey = (!chinese && !digits && compact.length >= 4)
+      ? compact.split('').sort().join('')
+      : '';
+    var exact = [];
+    var prefix = [];
+    var contains = [];
+    var fuzzy = [];
+    for (var i = 0; i < stockIndex.length; i++) {
+      var s = stockIndex[i];
+      var nameLower = s.name.toLowerCase();
+      var rank = -1;
+      if (digits) {
+        if (s.code === compact) rank = 0;
+        else if (s.code.indexOf(compact) === 0) rank = 1;
+        else if (s.code.indexOf(compact) >= 0) rank = 2;
+      } else if (chinese) {
+        if (nameLower === compact) rank = 0;
+        else if (nameLower.indexOf(compact) === 0) rank = 1;
+        else if (nameLower.indexOf(compact) >= 0) rank = 2;
+      } else {
+        if (s.initials === compact) rank = 0;
+        else if (s.initials.indexOf(compact) === 0) rank = 1;
+        else if (s.initials.indexOf(compact) >= 0) rank = 2;
+        else if (
+          fuzzyKey &&
+          s.initials &&
+          s.initials.length === compact.length &&
+          s.initials.split('').sort().join('') === fuzzyKey
+        ) {
+          rank = 3;
+        }
+      }
+      if (rank < 0) continue;
+      var item = {
+        code: s.code,
+        name: s.name,
+        exchange: secuCode(s.code).split('.')[1],
+        rank: rank,
+      };
+      if (rank === 0) exact.push(item);
+      else if (rank === 1) prefix.push(item);
+      else if (rank === 2) contains.push(item);
+      else fuzzy.push(item);
+    }
+    function byName(a, b) {
+      return (a.name.length - b.name.length) || a.code.localeCompare(b.code);
+    }
+    var out = exact.sort(byName).concat(prefix.sort(byName), contains.sort(byName));
+    // 只有完全找不到时才用「首字母顺序打乱」兜底，避免正常搜索混进无关股票
+    if (!out.length) out = fuzzy.sort(byName);
+    return out.slice(0, STOCK_SEARCH_LIMIT);
   }
 
   function closeStockHits() {
@@ -668,10 +728,6 @@
     var html;
     if (s.loading) {
       html = '<div class="stk-hits__note">正在搜索个股…</div>';
-    } else if (s.needKey) {
-      html = '<div class="stk-hits__note">' +
-        (state.keyValid === false ? '同花顺 API Key 无效，请重设。' : '搜索个股需要先设置同花顺 API Key。') +
-        '<button type="button" class="stk-hits__link" data-act="key">设置 API</button></div>';
     } else if (s.err) {
       html = '<div class="stk-hits__note stk-hits__note--err">' + esc(s.err) + '</div>';
     } else if (s.items.length) {
@@ -685,7 +741,9 @@
             (it.exchange ? ' · ' + esc(exchangeLabel(it.exchange)) : '') + '</span>' +
             '</button>';
         }).join('') +
-        '<div class="stk-hits__foot">点击定位到所属行业板块</div>';
+        '<div class="stk-hits__foot">' +
+        (state.key ? '点击定位到所属行业板块' : '点击后设置 API Key 并定位到行业板块') +
+        '</div>';
     } else {
       html = '<div class="stk-hits__note">没有匹配的个股</div>';
     }
@@ -702,16 +760,11 @@
   function cancelStockSearch() {
     clearTimeout(stockSearchTimer);
     var s = state.stockSearch;
-    if (s.abort) {
-      try { s.abort.abort(); } catch (e) {}
-      s.abort = null;
-    }
-    s.token += 1; // 让在途请求的结果作废
+    s.token += 1; // 让在途的索引加载 / 搜索结果作废
     s.q = '';
     s.items = [];
     s.loading = false;
     s.err = '';
-    s.needKey = false;
     s.active = -1;
     s.autoPick = false;
     closeStockHits();
@@ -733,7 +786,6 @@
     if (s.q !== q) {
       s.items = [];
       s.err = '';
-      s.needKey = false;
       s.active = -1;
     }
     s.q = q;
@@ -741,89 +793,48 @@
       s.loading = false;
       s.items = [];
       s.err = '';
-      s.needKey = false;
       closeStockHits();
       return;
     }
     if (!stockSearchReady(q)) {
       s.loading = false;
       s.items = [];
-      if (!state.key && !findBoard(q) && q.length >= 2) {
-        s.needKey = true;
-        renderStockHits();
-      } else {
-        closeStockHits();
-      }
-      return;
-    }
-    if (!state.key) {
-      s.loading = false;
-      s.items = [];
-      s.needKey = true;
-      if (!findBoard(q) || state.keyValid === false) renderStockHits();
-      else closeStockHits();
-      return;
-    }
-    var cached = s.cache[q];
-    if (cached && Date.now() - (cached.ts || 0) < STOCK_SEARCH_TTL) {
-      s.items = cached.items;
-      s.loading = false;
       s.err = '';
-      s.needKey = false;
-      s.active = -1;
-      renderStockHits();
+      closeStockHits();
       return;
     }
     s.loading = true;
     s.items = [];
     s.err = '';
-    s.needKey = false;
     renderStockHits();
     stockSearchTimer = setTimeout(function () { runStockSearch(q); }, STOCK_SEARCH_DEBOUNCE);
   }
 
   async function runStockSearch(q) {
     var s = state.stockSearch;
-    if (s.q !== q || !state.key) return;
-    if (s.abort) {
-      try { s.abort.abort(); } catch (e) {}
-    }
-    var controller = new AbortController();
-    s.abort = controller;
+    if (s.q !== q) return;
     var token = ++s.token;
     try {
-      var data = await thsGet('/api/meta/tickers/search', {
-        q: q,
-        asset_type: 'a-share',
-        limit: STOCK_SEARCH_LIMIT,
-      }, { timeout: 15000, signal: controller.signal });
+      await loadStockIndex();
       if (token !== s.token || s.q !== q) return;
-      var items = parseStockHits(data);
-      s.items = items;
+      s.items = searchStockIndex(q);
       s.loading = false;
       s.err = '';
-      s.needKey = false;
-      s.cache[q] = { ts: Date.now(), items: items };
-      trimStockSearchCache();
       renderStockHits();
       if (s.autoPick) {
         s.autoPick = false;
-        if (items.length) chooseStockHit(0);
+        if (s.items.length) chooseStockHit(0);
         else toast('没有找到「' + q + '」相关的个股', 'err');
       }
     } catch (e) {
       if (token !== s.token || s.q !== q) return;
-      if (isAbort(e)) return;
       var autoPick = s.autoPick;
       s.autoPick = false;
       s.loading = false;
       s.items = [];
-      s.err = e.message || '个股搜索失败';
-      handleApiError(e);
+      s.err = e.message || '个股索引加载失败';
       renderStockHits();
       if (autoPick) toast(s.err, 'err');
-    } finally {
-      if (s.abort === controller) s.abort = null;
     }
   }
 
@@ -1465,10 +1476,6 @@
         return true;
       }
       if (!stockSearchReady(qq)) return false;
-      if (!state.key) {
-        requireKey();
-        return true;
-      }
       if (s.q !== qq) {
         s.q = qq;
         s.items = [];
@@ -1477,7 +1484,6 @@
       s.loading = true;
       s.items = [];
       s.err = '';
-      s.needKey = false;
       clearTimeout(stockSearchTimer);
       renderStockHits();
       toast('正在搜索「' + qq + '」…');

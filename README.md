@@ -69,8 +69,8 @@ tcb fn code update api --dir cloudfunctions/api -e randeng-d8gs968w22a3d98e8
   入口和面板写在 `site/chan.template.html`，内容存浏览器 `localStorage["chan:wb:v1"]`，
   详见 `docs/缠论读书会-页面说明.md`
 - 行情 / 交易 / 复盘页：`site/trade/`、`site/index.html`、`site/assets/js/trade.js`
-- A股比价页（菜单名「比价关系」）：`site/stocks/index.html` + `site/assets/{stocks.css,js/stocks.js,data/stock-boards.json}`，
-  320 个行业板块、板块 / 个股各自三周期、固定 MA250；空输入算全部板块；比价表右键置顶/取消置顶/移到底部/移回上方；个股单击选中、双击看不复权走势（临界点 / 个股比价都带 5 年指标，默认折叠）；左侧栏可折叠；数据源与缓存见 `docs/A股比价网页版.md`
+- A股比价页（菜单名「比价关系」）：`site/stocks/index.html` + `site/assets/{stocks.css,js/stocks.js,data/stock-boards.json,data/stock-initials.json}`，
+  320 个行业板块、板块 / 个股各自三周期、固定 MA250；空输入算全部板块；比价表右键置顶/取消置顶/移到底部/移回上方；个股单击选中、双击看不复权走势（临界点 / 个股比价都带 5 年指标，默认折叠）；左侧栏可折叠；板块 / 个股都支持名称、代码、拼音首字母搜索，个股首字母索引由 `tools/build_stock_initials.py` 生成；数据源与缓存见 `docs/A股比价网页版.md`
 - 首页左右轨道：`site/index.html` 的 `stocksPane` + `site/assets/js/trade.js` 的 `PANES`（比价关系作为第四页）
 - 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `NAV_CURRENT`（新增页面时三处一起改）
 
