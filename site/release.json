@@ -1,10 +1,10 @@
 {
-  "version": "3.5.7",
-  "versionCode": 43,
-  "releaseDate": "2026-12-05",
+  "version": "4.0.3",
+  "versionCode": 46,
+  "releaseDate": "2026-12-09",
   "apkFilename": "huideng.apk",
-  "apkSize": 33323425,
-  "sha256": "e3e4c92fd33f2b03203c0c112c10ac8f410a0742b9b52fb6ac6cc121cf496ee6",
+  "apkSize": 35326121,
+  "sha256": "3b32d8a9f8be58e919ff238364aa2830ba3435f3d907917c952e36a6881f5495",
   "notes": "本次更新以修复与体验优化为主。",
   "_note": "官网发布版本信息。由 tools/update_site.py 写入；单独改页面内容不需要动它。"
 }

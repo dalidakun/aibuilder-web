@@ -2,6 +2,7 @@
    ---------------------------------------------------------------------------
    右上角「白板」按钮打开一块整屏教学白板：
    - 画笔 / 荧光笔 / 橡皮 / 直线 / 箭头 / 矩形 / 椭圆 / 文字 / 激光笔 / 插图
+   - 自动配色：切换绘图工具时使用该工具默认 / 手动选过的颜色，可用颜色条右侧「自动」开关关掉
    - 无限画布：按住空格或中键拖动平移，Ctrl+滚轮或双指缩放，0 一键适应内容
    - 选中元素后短按空格从它右侧伸出带连线的新文字节点，可连续接龙；按住空格是抓手平移
    - 一块连续白板：上有顶部、左、右边界，向下无限延伸，不分页
@@ -98,6 +99,29 @@
     { hex: "#ec4899", name: "粉" },
     { hex: "#ffffff", name: "白" }
   ];
+
+  // 各绘图工具的默认颜色：没有手动选过颜色时，切到该工具就用这个颜色。
+  // 白色是给黑板用的；如果当前是浅色背景，白色笔迹会看不见（可切到黑板）。
+  var TOOL_DEFAULT_COLORS = {
+    pen: "#ffffff",
+    highlighter: "#f39c12",
+    line: "#ffffff",
+    arrow: "#27ae60",
+    rect: "#f39c12",
+    ellipse: "#f39c12",
+    text: "#ffffff"
+  };
+  // 会留下颜色的工具：只有这些工具参与「默认色 / 手动色」记录；
+  // 选择 / 圈选 / 橡皮 / 激光笔 / 拖动画布 / 插图不使用当前颜色。
+  var INK_TOOLS = {
+    pen: 1,
+    highlighter: 1,
+    line: 1,
+    arrow: 1,
+    rect: 1,
+    ellipse: 1,
+    text: 1
+  };
 
   var WIDTHS = [2, 4, 7, 11];
   var DEFAULT_TOOL_WIDTHS = {
@@ -364,6 +388,12 @@
   var color = "#1f2937";
   var width = 4;
   var fillShape = false;
+  // 自动配色：默认开启；切换绘图工具时使用该工具的默认色或手动选过的颜色
+  var autoColor = true;
+  // 每个工具手动选过的颜色；有值时优先于 TOOL_DEFAULT_COLORS
+  var toolColors = {};
+  // 浅色背景上用白色默认色时，提示一次「切到黑板」
+  var whiteHintShown = false;
   var selectedId = null;
   var lassoIds = [];
   var lastTextId = null;
@@ -2580,6 +2610,15 @@
     var width = clamp(baseWidth, t === "text" ? 0 : 1, 40);
     if (t === "text" && !textCustom) width = 2;
     if (widths[t] != null) widths[t] = width;
+    var toolColors = {};
+    if (s.toolColors && typeof s.toolColors === "object") {
+      Object.keys(INK_TOOLS).forEach(function (k) {
+        var v = s.toolColors[k];
+        if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) {
+          toolColors[k] = v.toLowerCase();
+        }
+      });
+    }
     return {
       tool: t,
       color:
@@ -2589,7 +2628,9 @@
       width: width,
       widths: widths,
       textSizeCustomized: textCustom,
-      fill: !!s.fill
+      fill: !!s.fill,
+      autoColor: s.autoColor !== false,
+      toolColors: toolColors
     };
   }
 
@@ -2707,11 +2748,13 @@
       updatedAt: 0,
       settings: {
         tool: "pen",
-        color: "#1f2937",
+        color: "#ffffff",
         width: 4,
         widths: toolWidths,
         textSizeCustomized: false,
-        fill: false
+        fill: false,
+        autoColor: true,
+        toolColors: {}
       }
     };
   }
@@ -2739,7 +2782,9 @@
         width: width,
         widths: toolWidths,
         textSizeCustomized: textSizeCustomized,
-        fill: fillShape
+        fill: fillShape,
+        autoColor: autoColor,
+        toolColors: toolColors
       };
       var payload = {
         v: 1,
@@ -3641,9 +3686,13 @@
     }
     if (!valid) return;
     if (textState) commitText();
+    // 自动配色：切到某个绘图工具时，用该工具手动选过的颜色；
+    // 没手动选过就用 TOOL_DEFAULT_COLORS 里的默认色（不碰已画好的内容）。
+    var prevTool = tool;
     tool = id;
     wheelSizeAcc = 0;
     if (toolWidths[id] != null) width = toolWidths[id];
+    if (autoColor && INK_TOOLS[id] && prevTool !== id) applyToolColor(id);
     if (id !== "select" && id !== "text") lastTextId = null;
     // V / 选择工具会保留圈选结果，其它工具切换时收起圈选
     if (id !== "select" && lassoIds.length) clearLasso(false);
@@ -3688,6 +3737,47 @@
     }
   }
 
+  /* 手机上的坑：刚用触摸画完一笔，300ms 内再点工具按钮，浏览器会把这次
+     触摸的 click 吞掉（当成双击的一部分），工具没切过去，接着画出来的还是
+     上一笔的工具 / 颜色。这里让 pointerup 直接触发一次，click 只留给键盘
+     和读屏；同一按钮 700ms 内去重。横向滑动工具条超过 10px 不算点击。 */
+  function bindToolTap(btn, fn) {
+    var start = null;
+    var handled = 0;
+    function fire() {
+      handled = Date.now();
+      fn();
+    }
+    btn.addEventListener("pointerdown", function (e) {
+      if (e.button !== undefined && e.button !== 0) {
+        start = null;
+        return;
+      }
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    btn.addEventListener("pointermove", function (e) {
+      if (!start || e.pointerId !== start.id) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+        start = null;
+      }
+    });
+    btn.addEventListener("pointerup", function (e) {
+      var st = start;
+      start = null;
+      if (!st || e.pointerId !== st.id) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) return;
+      fire();
+    });
+    btn.addEventListener("pointercancel", function () {
+      start = null;
+    });
+    btn.addEventListener("click", function () {
+      if (Date.now() - handled < 700) return;
+      fire();
+    });
+  }
+
   function buildTools() {
     if (!el.tools) return;
     TOOLS.forEach(function (t) {
@@ -3715,7 +3805,7 @@
         key.textContent = t.key;
         b.appendChild(key);
       }
-      b.addEventListener("click", function () {
+      bindToolTap(b, function () {
         if (t.action === "image") {
           pickImage();
           return;
@@ -3744,6 +3834,7 @@
 
   var colorButtons = [];
   var customColorInput = null;
+  var autoColorBtn = null;
 
   /* 点颜色 / 加粗按钮时不要抢走文字编辑框的焦点：
      桌面上靠 mousedown preventDefault，手机上还要拦 pointerdown / touchstart，
@@ -3804,7 +3895,7 @@
       b.innerHTML = '<span class="cwb-color__dot"></span>';
       b.querySelector(".cwb-color__dot").style.setProperty("--cwb-swatch", c.hex);
       bindPressNoBlur(b, function () {
-        setColor(c.hex);
+        setColor(c.hex, { remember: true });
         closePopovers();
       });
       el.colors.appendChild(b);
@@ -3818,20 +3909,80 @@
       '<input type="color" value="#1f2937" aria-label="自定义颜色">';
     customColorInput = label.querySelector("input");
     customColorInput.addEventListener("input", function () {
-      setColor(customColorInput.value);
+      setColor(customColorInput.value, { remember: true });
     });
     customColorInput.addEventListener("change", function () {
       closePopovers();
     });
     el.colors.appendChild(label);
+
+    // 自动配色开关：放在颜色圆点最后，默认开启
+    var auto = document.createElement("button");
+    auto.type = "button";
+    auto.id = "cwbAutoColor";
+    auto.className = "cwb-autocolor";
+    auto.textContent = "自动";
+    auto.setAttribute("aria-label", "自动配色");
+    auto.setAttribute("aria-pressed", "false");
+    bindPressNoBlur(auto, function () {
+      setAutoColor(!autoColor);
+    });
+    el.colors.appendChild(auto);
+    autoColorBtn = auto;
+    syncAutoColorUi();
   }
 
   function setColor(hex, opts) {
     if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
     color = hex.toLowerCase();
+    // 手动点颜色时记到当前工具名下：以后切回这个工具还用这个颜色
+    if (opts && opts.remember && INK_TOOLS[tool]) toolColors[tool] = color;
     if (!opts || opts.recolor !== false) recolorActiveInk(color);
     syncColorUi();
     saveSettings();
+  }
+
+  /* 切到某个绘图工具时用它自己的颜色：手动选过的优先，否则用默认色。 */
+  function applyToolColor(id) {
+    var next = toolColors[id] || TOOL_DEFAULT_COLORS[id];
+    if (!next || !/^#[0-9a-f]{6}$/i.test(next)) return;
+    if (next.toLowerCase() === String(color).toLowerCase()) return;
+    maybeHintWhiteOnLight(next);
+    setColor(next, { recolor: false });
+  }
+
+  /* 白色是给黑板用的；浅色背景上给一次提示，避免用户以为画笔坏了。 */
+  function maybeHintWhiteOnLight(hex) {
+    if (whiteHintShown || !page || theme().dark) return;
+    if (String(hex).toLowerCase() !== "#ffffff") return;
+    whiteHintShown = true;
+    showToast(
+      "白色画笔在浅色背景上看不见，点右上角黑白圆钮可切到黑板",
+      null,
+      null,
+      5200
+    );
+  }
+
+  function setAutoColor(on) {
+    on = !!on;
+    if (autoColor === on) return;
+    autoColor = on;
+    syncAutoColorUi();
+    saveSettings();
+    showToast(
+      on
+        ? "自动配色已开启：切换绘图工具时会使用该工具的默认 / 手动选的颜色"
+        : "自动配色已关闭：切换绘图工具时保持当前颜色"
+    );
+  }
+
+  function syncAutoColorUi() {
+    if (!autoColorBtn) return;
+    autoColorBtn.setAttribute("aria-pressed", autoColor ? "true" : "false");
+    autoColorBtn.title = autoColor
+      ? "自动配色：开（切换工具时使用该工具默认 / 手动选的颜色）"
+      : "自动配色：关（切换工具时保持当前颜色）";
   }
 
   /* 点颜色时：正在编辑的文字、选中的文字 / 线条 / 形状、或刚编辑过的文字都跟着换色，
@@ -4042,7 +4193,9 @@
       width: width,
       widths: toolWidths,
       textSizeCustomized: textSizeCustomized,
-      fill: fillShape
+      fill: fillShape,
+      autoColor: autoColor,
+      toolColors: toolColors
     };
     markDirty();
   }
@@ -4051,14 +4204,25 @@
     s = sanitizeSettings(s);
     tool = s.tool;
     color = s.color;
+    toolColors = s.toolColors;
     toolWidths = s.widths;
     textSizeCustomized = !!s.textSizeCustomized;
     width = s.width;
     fillShape = s.fill;
+    autoColor = s.autoColor !== false;
+    // 打开白板时就把当前工具的颜色对准：手动选过的优先，否则工具的默认色
+    if (autoColor && INK_TOOLS[tool]) {
+      var initialColor = toolColors[tool] || TOOL_DEFAULT_COLORS[tool];
+      if (initialColor) {
+        color = initialColor.toLowerCase();
+        maybeHintWhiteOnLight(color);
+      }
+    }
     syncToolUi();
     syncColorUi();
     syncWidthUi();
     syncFillUi();
+    syncAutoColorUi();
   }
 
   /* ------------------------------- 内容边界 ------------------------------- */
@@ -6975,6 +7139,8 @@
           open: isOpen,
           tool: tool,
           color: color,
+          autoColor: autoColor,
+          toolColors: toolColors,
           width: width,
           selectedId: selectedId,
           selectedType: selectedId && findObject(selectedId) ? findObject(selectedId).type : "",

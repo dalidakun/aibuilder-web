@@ -2,6 +2,24 @@
   "_note": "更新日志数据源。build_site.py --notes 会把新版本插到最前面，并重新生成 changelog.html。",
   "releases": [
     {
+      "version": "4.0.3",
+      "versionCode": 46,
+      "date": "2026-12-09",
+      "notes": "本次更新以修复与体验优化为主。"
+    },
+    {
+      "version": "4.0.2",
+      "versionCode": 45,
+      "date": "2026-12-09",
+      "notes": "本次更新以修复与体验优化为主。"
+    },
+    {
+      "version": "4.0.1",
+      "versionCode": 44,
+      "date": "2026-12-09",
+      "notes": "本次更新以修复与体验优化为主。"
+    },
+    {
       "version": "3.5.7",
       "versionCode": 43,
       "date": "2026-12-05",

@@ -13,12 +13,12 @@
 </script>
 <script>if(window.self!==window.top)document.documentElement.classList.add('is-embedded');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{SITE_NAME}} · {{TAGLINE}}</title>
-<meta name="description" content="{{DESCRIPTION}}">
+<title>{{SITE_NAME}} · 大正藏经</title>
+<meta name="description" content="世间所有的困惑，都能在佛经中找到答案。{{SITE_NAME}}收录大正藏 8,982 部经文，按八大宗派、十二法门归类，AI 白话解读，可离线阅读。">
 <meta name="theme-color" content="#F4ECD9">
 <meta property="og:type" content="website">
-<meta property="og:title" content="{{SITE_NAME}} · {{TAGLINE}}">
-<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:title" content="{{SITE_NAME}} · 大正藏经">
+<meta property="og:description" content="世间所有的困惑，都能在佛经中找到答案。">
 <meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
 <meta property="og:url" content="{{BASE_URL}}/index.html#app">
 <meta name="twitter:card" content="summary">
@@ -34,101 +34,90 @@
 
 <main id="main">
 
+  <!-- 首屏只留四样东西：slogan、一行规模数字、一个下载入口、一张 App 截图。
+       版本号 / 体积 / 系统要求 / 功能概述全部下移，首屏不做信息展板。 -->
   <section class="hero">
     <div class="container hero__inner">
       <div class="hero__col">
-        <div class="hero__lead">
-          <span class="hero__badge">v{{VERSION}} · {{RELEASE_DATE}}</span>
-          <h1 class="hero__title">燃灯，看见<em>自己</em>，照亮别人</h1>
-          <p class="hero__slogan">{{TAGLINE}}</p>
-          <div class="hero__desc">
-            <p>收录大藏经丰富经典内容，借助 AI 翻译与解读，让原本难懂的古文经书更容易阅读和理解。通过社区交流，与同修分享心得、讨论经典；通过功课打卡、日历记录，帮助建立持续的修行习惯。</p>
-            <p>同时整理八大宗派、十二大法门及核心经典，帮助初学者了解佛教不同的思想体系与修行方向。</p>
-            <p>无论是想读一部经、了解佛法，还是寻找适合自己的修行方式，都可以从这里开始。</p>
-          </div>
-        </div>
-        <div class="hero__foot">
-          <div class="hero__actions">
-            <a class="btn btn--primary btn--lg" href="download.html">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              下载 Android 版
-            </a>
-            <a class="btn btn--ghost btn--lg" href="#features">看看能做什么</a>
-          </div>
-          <p class="hero__meta">{{MIN_ANDROID}} · 安装包 {{APK_SIZE}} · 支持离线阅读</p>
-          <div class="stats">
-            <div class="stat"><div class="stat__num">8,982</div><div class="stat__label">部经文收录</div></div>
-            <div class="stat"><div class="stat__num">56</div><div class="stat__label">分卷 · 大正藏全藏</div></div>
-            <div class="stat"><div class="stat__num">8 + 12</div><div class="stat__label">宗派与法门</div></div>
-            <div class="stat"><div class="stat__num">AI</div><div class="stat__label">白话翻译与解读</div></div>
-          </div>
+        <p class="hero__brand">
+          <span class="hero__seal" aria-hidden="true">燃<br>灯</span>
+          <span class="hero__canon">大正藏经</span>
+        </p>
+        <h1 class="hero__title">世间所有的困惑，<br>都能在<em>佛经</em>中找到答案。</h1>
+        <p class="hero__meta">
+          <span>8,982 部经文</span>
+          <span>八宗十二门</span>
+          <span>AI 白话解读</span>
+        </p>
+        <div class="hero__actions">
+          <a class="btn btn--primary btn--lg" href="download.html">下载燃灯 App</a>
+          <span class="hero__hint">Android · 免费</span>
         </div>
       </div>
       <div class="hero__art">
         <div class="hero__phone">
-          <img src="{{REL}}assets/shot-home.jpg" alt="燃灯 App 首页" width="852" height="1846" loading="eager" data-zoom>
+          <img src="{{REL}}assets/shot-home.jpg" alt="燃灯 App 经藏首页" width="852" height="1231" loading="eager" data-zoom>
         </div>
       </div>
     </div>
+    <p class="hero__spine" aria-hidden="true">大正新修大藏經</p>
   </section>
 
   <section class="section" id="features">
     <div class="container">
-      <div class="section__head section__head--bar">
-        <div>
-          <span class="eyebrow">功能</span>
-          <h2 class="section__title">从选经到读懂，一条路走通</h2>
-          <p class="section__sub">不知道从哪部经开始？宗派经典，锁定榜，讨论榜等等选择。</p>
-        </div>
+      <div class="section__head">
+        <span class="eyebrow">功能</span>
+        <h2 class="section__title">一部可以随身携带的大藏经</h2>
+        <p class="section__sub">从选经、读经，到笔记、打卡，把读经拆成能坚持下来的小步骤。</p>
       </div>
 
       <div class="features">
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
           <h3 class="feature__title">经藏 · 八宗十二门</h3>
-          <p class="feature__desc">禅宗、净土、天台等八大宗派，观音、地藏等十二法门，各自的核心思想、历代祖师、修行方式与历史地位，先看懂脉络再读经。</p>
+          <p class="feature__desc">禅宗、净土、天台等八大宗派，观音、地藏等十二法门，先看懂脉络再读经。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div>
           <h3 class="feature__title">逐段精读</h3>
-          <p class="feature__desc">长文分段呈现，标注生僻字与难句，支持划线、批注、段落感想。读慢一点，才读得进去。</p>
+          <p class="feature__desc">长文分段，标注生僻字与难句，可划线、批注、写段落感想。读慢一点，才读得进去。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v1a3 3 0 0 0-3 3v1a3 3 0 0 0 0 6v1a3 3 0 0 0 3 3v1a3 3 0 0 0 6 0v-1a3 3 0 0 0 3-3v-1a3 3 0 0 0 0-6V9a3 3 0 0 0-3-3V5a3 3 0 0 0-3-3z"/><path d="M12 8v8"/></svg></div>
           <h3 class="feature__title">AI 助手</h3>
-          <p class="feature__desc">读不懂的段落直接问。AI 助手基于 DeepSeek 回答经文义理、白话翻译与修行指引，答完还能一键存成笔记。</p>
+          <p class="feature__desc">读不懂的段落直接问。AI 依据经文回答义理、翻译与修行指引，答完一键存成笔记。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div>
           <h3 class="feature__title">笔记与读后感</h3>
-          <p class="feature__desc">写笔记、草稿、回收站，笔记能关联到具体经文段落。日后回看，知道自己当时想到了什么。</p>
+          <p class="feature__desc">笔记关联具体段落，草稿随时续写，日后回看时知道自己当时想到了什么。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10"/><polyline points="12 6 12 12 16 14"/><path d="M18.4 2.6A10 10 0 0 1 22 6.2"/></svg></div>
           <h3 class="feature__title">打卡与坚持</h3>
-          <p class="feature__desc">记录每日阅读时长与进度，攒徽章、看得见的连续天数。读经是长跑，需要一点正反馈。</p>
+          <p class="feature__desc">记录每日阅读时长与进度，连续天数与徽章让读经成为一场长跑。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
           <h3 class="feature__title">讨论与同修</h3>
-          <p class="feature__desc">菩提空间里发读经心得、回复楼层、关注同修。也可以只看热门讨论，自己安静地读。</p>
+          <p class="feature__desc">在菩提空间分享读经心得、回复楼层、关注同修，也可以只看热门讨论。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M12 14v4M10 16h4"/></svg></div>
           <h3 class="feature__title">打卡日历</h3>
-          <p class="feature__desc">农历日期与十斋日一并标出，并记录你的每日阅读打卡。想知道今天是什么日子，看一眼就知道。</p>
+          <p class="feature__desc">农历日期与十斋日一并标出，今天是什么日子，看一眼就知道。</p>
         </div>
 
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
           <h3 class="feature__title">离线阅读</h3>
-          <p class="feature__desc">经文按需下载，地铁、山里、飞机上都没有信号也能读。笔记全部存在本地，登录后可跨设备同步。</p>
+          <p class="feature__desc">经文按需下载，地铁、山里、飞机上都能读；登录后笔记可跨设备同步。</p>
         </div>
       </div>
     </div>
@@ -139,8 +128,8 @@
       <div class="section__head section__head--bar">
         <div>
           <span class="eyebrow">界面</span>
-          <h2 class="section__title">看看实际界面</h2>
-          <p class="section__sub">从经藏检索到逐段精读，从菩提空间到功课打卡，App 里最常用的四个地方。</p>
+          <h2 class="section__title">界面一览</h2>
+          <p class="section__sub">从经藏检索到逐段精读，从菩提空间到功课打卡。</p>
         </div>
         <div class="shots__nav">
           <button class="shots__btn" type="button" data-shots="prev" aria-label="向左滑动查看上一张">
@@ -162,43 +151,41 @@
         </figure>
         <figure class="shot">
           <img src="{{REL}}assets/shot-note.jpg" alt="菩提空间" width="852" height="1846" loading="lazy" data-zoom>
-          <figcaption class="shot__cap">菩提空间 · 同修交流社区</figcaption>
+          <figcaption class="shot__cap">菩提空间 · 同修交流</figcaption>
         </figure>
         <figure class="shot">
           <img src="{{REL}}assets/shot-duty.jpg" alt="功课打卡" width="852" height="1846" loading="lazy" data-zoom>
-          <figcaption class="shot__cap">功课 · 诵经持咒念佛记数</figcaption>
+          <figcaption class="shot__cap">功课 · 诵经持咒记数</figcaption>
         </figure>
       </div>
       <p class="shots__hint">左右滑动查看全部 · 点击图片看大图</p>
     </div>
   </section>
 
-  <section class="section" id="download">
+  <section class="section app-cta" id="download">
     <div class="container">
-      <div class="download">
-        <div>
-          <div class="download__head">
-            <img class="download__logo" src="{{REL}}assets/icon.png" alt="" width="60" height="60">
+      <div class="app-cta__card">
+        <span class="app-cta__mark" aria-hidden="true">藏</span>
+        <div class="app-cta__main">
+          <div class="app-cta__head">
+            <img class="app-cta__icon" src="{{REL}}assets/icon.png" alt="" width="56" height="56">
             <div>
-              <div class="download__name">{{SITE_NAME}}</div>
-              <div class="download__ver">最新版本 <b>v{{VERSION}}</b> · {{APK_SIZE}} · {{MIN_ANDROID}}</div>
+              <p class="app-cta__name">{{SITE_NAME}}</p>
+              <p class="app-cta__ver">v{{VERSION}} · {{APK_SIZE}} · {{MIN_ANDROID}}</p>
             </div>
           </div>
-
-          <div class="download__notes">
-            <b>本次更新：</b>{{NOTES}}
+          <p class="app-cta__line">8,982 部经文，离线也能读。</p>
+          <div class="app-cta__actions">
+            <a class="btn btn--primary btn--lg" href="{{APK_HREF}}" download="{{APK_FILENAME}}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载 Android 版
+            </a>
+            <a class="app-cta__more" href="{{REL}}changelog.html">更新日志</a>
           </div>
-
-          <a class="btn btn--primary btn--lg btn--block" href="{{APK_HREF}}" download="{{APK_FILENAME}}">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            下载 {{APK_FILENAME}}
-          </a>
         </div>
-
-        <div class="download__qr">
-          <img src="{{REL}}assets/qr-download.png" alt="扫码下载二维码" width="168" height="168" loading="lazy">
-          <p class="download__qr-tip">手机扫码，直接跳转下载</p>
-          <p class="download__qr-note">二维码指向下载页，页面永远是最新版</p>
+        <div class="app-cta__qr">
+          <img src="{{REL}}assets/qr-download.png" alt="扫码下载二维码" width="148" height="148" loading="lazy">
+          <p>手机扫码下载</p>
         </div>
       </div>
     </div>
@@ -209,7 +196,7 @@
       <div class="section__head">
         <span class="eyebrow">安装</span>
         <h2 class="section__title">四步装好</h2>
-        <p class="section__sub">燃灯不在应用商店上架，安装包由官方直接分发，因此需要手动允许一次安装权限。</p>
+        <p class="section__sub">燃灯不在应用商店上架，安装包由官方直接分发，需要手动允许一次安装权限。</p>
       </div>
       <div class="steps">
         <div class="step">
@@ -240,7 +227,7 @@
       <div class="section__head">
         <h2 class="section__title">用得放心</h2>
       </div>
-      <div class="features">
+      <div class="features features--3">
         <div class="feature">
           <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
           <h3 class="feature__title">隐私说清楚</h3>

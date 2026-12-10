@@ -1070,6 +1070,21 @@
 
   /** 走势图换币种后的界面：图例币种、价格浮标、自选高亮；非 BTC 时开仓 / 平仓按钮置灰。 */
   function setSymbolUI() {
+    var cfg = autoCfg();
+    if (document.body && document.body.classList) document.body.classList.toggle('is-btc-chart', !!cfg);
+    // 自动直线只在 BTC / 上证指数上出现；切到别的品种时连弹窗一起收起
+    var autoBtn = $('btnAutoLine');
+    if (autoBtn) {
+      autoBtn.hidden = !cfg;
+      autoBtn.title = cfg ? cfg.buttonTitle : '自动直线';
+    }
+    if (!cfg) closeAutoLineDlg();
+    // 每个标的各存一份自动直线 k，切回来时恢复自己的
+    if (Draw.autoSymbol !== state.symbol) {
+      Draw.autoSymbol = state.symbol;
+      closeAutoLineDlg();
+      Draw.autoKs = cfg ? loadAutoKs() : [];
+    }
     var cs = $('chartSym');
     if (cs) {
       cs.textContent = isStockSym(state.symbol) ? stockLabel(state.symbol) : state.symbol;
@@ -1313,7 +1328,7 @@
     if (added) {
       saveWatch();
       if (opts.render !== false) renderWatch();
-      if (opts.toast !== false) toast('已同步 ' + added + ' 只自选到交易练习');
+      if (opts.toast !== false) toast('已同步 ' + added + ' 只自选到模拟练习');
     }
     return added;
   }
@@ -2324,6 +2339,11 @@
     var sym = state.symbol;
     var p = stockPeriodOf(iv, sym);
     if (!p) return Promise.reject(new Error('unsupported period'));
+    // 上证指数月线直接用腾讯的 month 字段，能拿到 1990 年以来的全历史；
+    // 自动直线的 1992 / 2013 / 2015 参考点要靠它才看得到。
+    if (sym === 'SH000001' && iv === '1M') {
+      p = { p: 'month', kind: 'day', count: 500, g: 1 };
+    }
     var code = klineCode(sym);
     var url = p.kind === 'min'
       ? 'https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=' + code + ',' + p.p + ',,' + p.count
@@ -3139,10 +3159,16 @@
     if (DRAW_DEV === 'm') {
       // 手机长按：直线上仍给直线菜单；空白处弹出副图指标
       if (ln && !Draw.active) openLineCtx(e.clientX, e.clientY, ln);
-      else openCtx(e.clientX, e.clientY, null);
+      else {
+        var autoM = autoLineAtPoint(e.clientX, e.clientY);
+        if (autoM) openAutoLineCtx(e.clientX, e.clientY, autoM);
+        else openCtx(e.clientX, e.clientY, null);
+      }
       return;
     }
     if (ln) { openLineCtx(e.clientX, e.clientY, ln); return; }
+    var auto = autoLineAtPoint(e.clientX, e.clientY);
+    if (auto) { openAutoLineCtx(e.clientX, e.clientY, auto); return; }
     var box = $('chart');
     if (!box) return;
     var r = box.getBoundingClientRect();
@@ -3503,7 +3529,8 @@
     canvas: null, ctx: null, lines: [], undo: [],
     active: false, drawing: null, drag: null, raf: 0,
     tool: 'free', measure: null, pending: null, hover: null,
-    showTrades: false, trades: [], flash: null, flashTimer: 0
+    showTrades: false, trades: [], flash: null, flashTimer: 0,
+    hidden: false, autoKs: [], autoSymbol: ''
   };
 
   // 当前是手机还是电脑：手机上只显示手机上画的线，电脑上只显示电脑上画的线。
@@ -3878,6 +3905,279 @@
     return [x1 + dx * tMin, y1 + dy * tMin, x1 + dx * tMax, y1 + dy * tMax];
   }
 
+  // 自动直线：不同标的各有一套固定交叉点 / 月份数 / 斜率倍率。
+  // x 是月份数，0 表示交叉点所在月份。
+  var AUTO_LINE_COLORS = ['#8E5A9E', '#B08A2E', '#1E5AA8', '#7E1319', '#305C38'];
+  var AUTO_LINE_MAX = 20;
+  var AUTO_CONFIGS = {
+    BTCUSDT: {
+      y0: 1242,
+      scale: 1500,
+      x1: 91,
+      x2: 129,
+      epochY: 2013,
+      epochM: 10,
+      origin: '2013-11',
+      date1: '2021-06',
+      date2: '2024-08',
+      lsKey: 'huideng.trade.autoline',
+      buttonTitle: '自动直线（仅 BTC）：输入斜率 k，直线经过 2013-11 的 1242（当月K线最高点），按 y=1242+1500×k×x 计算',
+      placeholder: '输入斜率 k，例如 11/32'
+    },
+    SH000001: {
+      y0: 1429,
+      scale: 30,
+      x1: 253,
+      x2: 277,
+      epochY: 1992,
+      epochM: 4,
+      origin: '1992-05',
+      date1: '2013-06',
+      date2: '2015-06',
+      lsKey: 'huideng.trade.autoline.sh',
+      buttonTitle: '自动直线（仅上证指数）：输入斜率 k，直线经过 1992-05 的 1429（当月K线最高点），按 y=1429+30×k×x 计算',
+      placeholder: '输入斜率 k，例如 6/64'
+    }
+  };
+
+  function autoCfg() {
+    return AUTO_CONFIGS[state.symbol] || null;
+  }
+
+  function autoLineValue(x, k) {
+    var c = autoCfg();
+    return c ? c.y0 + c.scale * k * x : NaN;
+  }
+
+  /** x（月数，0=交叉点月份）→ 该月月初的 UTC 时间戳（秒）。 */
+  function autoMonthTime(x) {
+    var c = autoCfg();
+    if (!c) return null;
+    return Math.floor(Date.UTC(c.epochY, c.epochM + x, 1) / 1000);
+  }
+
+  /** 解析斜率：支持 11/32、-0.5、k=0.25 这几种写法。 */
+  function parseSlope(raw) {
+    var s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '');
+    s = s.replace(/^[kK]=/, '');
+    if (!s) return NaN;
+    var parts = s.split('/');
+    if (parts.length > 1) {
+      if (parts.length !== 2) return NaN;
+      var a = parseFloat(parts[0]);
+      var b = parseFloat(parts[1]);
+      if (!isFinite(a) || !isFinite(b) || b === 0) return NaN;
+      return a / b;
+    }
+    var n = parseFloat(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  function fmtSlope(k) {
+    var s = Number(k).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    return s === '-0' ? '0' : s;
+  }
+
+  /** 保留用户输入的分数写法（去掉 k= 和空格），右键菜单直接显示它。 */
+  function normalizeSlopeRaw(raw) {
+    var s = String(raw == null ? '' : raw).trim().replace(/^[kK]\s*=\s*/, '');
+    return s.replace(/\s+/g, '');
+  }
+
+  /** 旧数据只存了小数：尽量还原成最简分数（分母 ≤128），找不到就保留小数。 */
+  function fractionOf(k) {
+    if (!isFinite(k)) return fmtSlope(k);
+    if (Math.abs(k - Math.round(k)) < 1e-9) return String(Math.round(k));
+    var sign = k < 0 ? '-' : '';
+    var a = Math.abs(k);
+    for (var d = 2; d <= 128; d += 1) {
+      var n = Math.round(a * d);
+      if (n < 1) continue;
+      if (Math.abs(a - n / d) < 1e-9) return sign + n + '/' + d;
+    }
+    return fmtSlope(k);
+  }
+
+  /** 自动直线存 {k, raw}：k 用来算，raw 保留用户输入的分数写法。 */
+  function autoSlopeOf(e) {
+    return e && typeof e === 'object' ? +e.k : +e;
+  }
+
+  function autoRawOf(e) {
+    var k = autoSlopeOf(e);
+    return e && typeof e === 'object' && e.raw ? String(e.raw) : fractionOf(k);
+  }
+
+  function autoIndexOfK(k) {
+    for (var i = 0; i < Draw.autoKs.length; i += 1) {
+      if (Math.abs(autoSlopeOf(Draw.autoKs[i]) - k) < 1e-12) return i;
+    }
+    return -1;
+  }
+
+  function loadAutoKsForKey(key) {
+    var raw = readLS(key);
+    if (!raw) return [];
+    var list = [];
+    try {
+      var o = JSON.parse(raw);
+      if (Array.isArray(o)) list = o;
+      else if (o && Array.isArray(o.ks)) list = o.ks;
+      else if (o && typeof o === 'object') list = [o];
+      else list = [o];
+    } catch (e) {
+      list = [parseFloat(raw)];
+    }
+    var out = [];
+    list.forEach(function (v) {
+      var k = autoSlopeOf(v);
+      if (!isFinite(k) || out.length >= AUTO_LINE_MAX) return;
+      for (var i = 0; i < out.length; i += 1) {
+        if (Math.abs(out[i].k - k) < 1e-12) return;
+      }
+      out.push({ k: k, raw: autoRawOf(v) });
+    });
+    return out;
+  }
+
+  function loadAutoKs() {
+    var c = autoCfg();
+    return c ? loadAutoKsForKey(c.lsKey) : [];
+  }
+
+  function saveAutoKs(ks) {
+    var c = autoCfg();
+    if (!c) return;
+    if (!ks || !ks.length) {
+      dropLS(c.lsKey);
+      return;
+    }
+    var out = ks.slice(0, AUTO_LINE_MAX).map(function (e) {
+      return { k: autoSlopeOf(e), raw: autoRawOf(e) };
+    });
+    try { writeLS(c.lsKey, JSON.stringify({ ks: out })); } catch (e) {}
+  }
+
+  /** 月份数 → 图表逻辑下标（月线上一格就是一个月）。 */
+  function autoLogicalAtMonth(month) {
+    if (!state.bars.length) return null;
+    var t = autoMonthTime(month);
+    if (t == null) return null;
+    var step = (TF_MS[state.iv] || 60000) / 1000;
+    return logicalAtTime(state.bars, step, t);
+  }
+
+  /**
+   * 公共交叉点的逻辑下标。用后面两个已知月份反推，
+   * 而不是拿交叉点月份去按 30 天一个月外推，避免月长不等造成的偏移。
+   */
+  function autoOriginLogical() {
+    var c = autoCfg();
+    if (!c) return null;
+    var l1 = autoLogicalAtMonth(c.x1);
+    var l2 = autoLogicalAtMonth(c.x2);
+    if (l1 == null || l2 == null) return null;
+    return l1 + (l2 - l1) * (0 - c.x1) / (c.x2 - c.x1);
+  }
+
+  function autoLinePixelLogical(l, p) {
+    if (l == null || !Chart.chart || !Chart.candle) return null;
+    var x = logicalToX(Chart.chart.timeScale(), l, plotWidth());
+    var y = Chart.candle.priceToCoordinate(p);
+    if (x == null || y == null || !isFinite(x) || !isFinite(y)) return null;
+    return { x: x, y: y };
+  }
+
+  /** 月份数 + 价格 → 画线层像素（按固定日期换算，不随周期跳）。 */
+  function autoLinePixel(month, p) {
+    return autoLinePixelLogical(autoLogicalAtMonth(month), p);
+  }
+
+  /** 右键命中自动直线：只在射线上、离鼠标 9px 内算命中。 */
+  function autoLineAtPoint(clientX, clientY) {
+    var c = autoCfg();
+    if (!c || Draw.hidden || !Draw.autoKs.length || !Draw.canvas) return null;
+    var origin = autoLinePixelLogical(autoOriginLogical(), c.y0);
+    if (!origin) return null;
+    var r = Draw.canvas.getBoundingClientRect();
+    var px = clientX - r.left;
+    var py = clientY - r.top;
+    var best = null;
+    var bestD = 9;
+    Draw.autoKs.forEach(function (entry, idx) {
+      var k = autoSlopeOf(entry);
+      var b = autoLinePixel(c.x2, autoLineValue(c.x2, k));
+      if (!b) return;
+      var dx = b.x - origin.x;
+      var dy = b.y - origin.y;
+      var len2 = dx * dx + dy * dy;
+      if (!len2) return;
+      var t = ((px - origin.x) * dx + (py - origin.y) * dy) / len2;
+      if (t < 0) return; // 只命中交叉点右边的射线
+      var cx = origin.x + dx * t;
+      var cy = origin.y + dy * t;
+      var d = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+      if (d < bestD) {
+        bestD = d;
+        best = { idx: idx, k: k, raw: autoRawOf(entry) };
+      }
+    });
+    return best;
+  }
+
+  /** 所有自动直线都从各自标的的交叉点向右发射。 */
+  function drawAutoLines(w, h) {
+    var c = autoCfg();
+    if (!c || !Draw.autoKs.length) return;
+    var l0 = autoOriginLogical();
+    var origin = autoLinePixelLogical(l0, c.y0);
+    Draw.autoKs.forEach(function (entry, i) {
+      var k = autoSlopeOf(entry);
+      if (!isFinite(k) || !origin) return;
+      var b = autoLinePixel(c.x2, autoLineValue(c.x2, k));
+      if (!b) return;
+      var dx = b.x - origin.x;
+      var dy = b.y - origin.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (!len) return;
+      // 从交叉点出发，经过后面的参考点，一直射到画布外
+      var far = (w + h) * 4 / len;
+      drawAutoRay(origin, { x: origin.x + dx * far, y: origin.y + dy * far }, AUTO_LINE_COLORS[i % AUTO_LINE_COLORS.length]);
+    });
+    // 交叉点落在画布里时画一个标记，方便确认所有线都从这里出发
+    if (origin && origin.x >= -24 && origin.x <= w + 24 && origin.y >= -24 && origin.y <= h + 24) {
+      drawDot(Draw.ctx, origin.x, origin.y, '#1A1A1A', 3.4, true);
+      Draw.ctx.save();
+      Draw.ctx.font = '600 10px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif');
+      Draw.ctx.fillStyle = '#1A1A1A';
+      Draw.ctx.textBaseline = 'bottom';
+      Draw.ctx.fillText('交叉点 ' + c.origin + ' · ' + c.y0, origin.x + 8, origin.y - 4);
+      Draw.ctx.restore();
+    }
+  }
+
+  /** 自动直线用射线画，保证所有线从同一个交叉点出发。 */
+  function drawAutoRay(a, b, color) {
+    if (!Draw.ctx || !a || !b) return;
+    var ctx = Draw.ctx;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.strokeStyle = color || '#8E5A9E';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   /** 「直线」工具画的是无限直线，两个端点可拖动调整；命中返回 {line, idx}。 */
   function lineHandleAt(x, y) {
     if (!Draw.canvas) return null;
@@ -3899,6 +4199,7 @@
 
   /** 直线在当前周期是否可见（tfs 为空表示所有周期都显示）；设备不对的一律不显示。 */
   function lineShown(ln) {
+    if (Draw.hidden) return false;
     if (lineDev(ln) !== DRAW_DEV) return false;
     return !ln.tfs || !ln.tfs.length || ln.tfs.indexOf(state.iv) >= 0;
   }
@@ -4004,6 +4305,60 @@
     toast(sel.length ? '这条直线只在 ' + sel.length + ' 个周期显示' : '这条直线已全部隐藏');
   }
 
+  // 自动直线弹窗：只保留输入框 + 取消 / 添加两个按钮
+  function openAutoLineDlg() {
+    var c = autoCfg();
+    if (!c) return;
+    var dlg = $('autoLineDlg');
+    if (!dlg) return;
+    var input = $('autoLineInput');
+    if (input) {
+      input.value = '';
+      input.placeholder = c.placeholder;
+    }
+    var err = $('autoLineErr');
+    if (err) err.textContent = '';
+    dlg.hidden = false;
+    if (input) {
+      setTimeout(function () {
+        try { input.focus(); input.select(); } catch (e) {}
+      }, 30);
+    }
+  }
+
+  function closeAutoLineDlg() {
+    var dlg = $('autoLineDlg');
+    if (dlg) dlg.hidden = true;
+  }
+
+  function confirmAutoLine() {
+    var input = $('autoLineInput');
+    var rawInput = input ? input.value : '';
+    var k = parseSlope(rawInput);
+    var raw = normalizeSlopeRaw(rawInput) || fmtSlope(k);
+    var err = $('autoLineErr');
+    if (!isFinite(k)) {
+      if (err) err.textContent = '斜率格式不对，请输入数字或分数，例如 11/32。';
+      return;
+    }
+    if (autoIndexOfK(k) >= 0) {
+      if (err) err.textContent = '这条斜率已经画过了，删掉旧的再加。';
+      return;
+    }
+    if (Draw.autoKs.length >= AUTO_LINE_MAX) {
+      if (err) err.textContent = '最多同时保留 ' + AUTO_LINE_MAX + ' 条自动直线，请先删几条。';
+      return;
+    }
+    if (err) err.textContent = '';
+    // 画线藏着的时候先显示出来，避免输入完看不到线
+    if (Draw.hidden) setDrawHidden(false, true);
+    Draw.autoKs.push({ k: k, raw: raw });
+    saveAutoKs(Draw.autoKs);
+    closeAutoLineDlg();
+    if (Chart.ready) drawRedraw();
+    toast('已添加自动直线：k=' + raw);
+  }
+
   /** 命中直线本体（右键菜单用），锁定的也算。 */
   function lineAtPoint(clientX, clientY) {
     if (!Draw.canvas) return null;
@@ -4024,6 +4379,36 @@
       if (d <= 8) return ln;
     }
     return null;
+  }
+
+  /** 自动直线的右键菜单：删除这一条。 */
+  function openAutoLineCtx(x, y, hit) {
+    if (!hit) return;
+    closeMenus();
+    var menu = $('lineMenu');
+    if (!menu) return;
+    menu.innerHTML = '';
+    var raw = hit.raw || fmtSlope(hit.k);
+    ctxLabel(menu, '自动直线 k = ' + raw);
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'is-danger';
+    del.textContent = '删除自动直线';
+    del.onclick = function () {
+      var pos = hit.idx;
+      if (pos == null || pos < 0 || pos >= Draw.autoKs.length ||
+          Math.abs(autoSlopeOf(Draw.autoKs[pos]) - hit.k) >= 1e-12) {
+        pos = autoIndexOfK(hit.k);
+      }
+      if (pos >= 0) Draw.autoKs.splice(pos, 1);
+      saveAutoKs(Draw.autoKs);
+      closeMenus();
+      drawRedraw();
+      toast('已删除自动直线 k=' + raw);
+    };
+    menu.appendChild(del);
+    menu.hidden = false;
+    placeCtx(menu, x, y);
   }
 
   /** 直线的右键菜单：删除 / 锁定 / 输入价位 / 可见周期 / 颜色。 */
@@ -4588,11 +4973,13 @@
       });
       if (pts.length > 1) strokePath(Draw.ctx, pts);
     });
-    if (Draw.drawing && Draw.drawing.points.length > 1 && Draw.tool !== 'measure') {
+    // 自动直线：只在 BTC 图上画；隐藏画线时一起藏起来
+    if (!Draw.hidden) drawAutoLines(w, h);
+    if (!Draw.hidden && Draw.drawing && Draw.drawing.points.length > 1 && Draw.tool !== 'measure') {
       strokePath(Draw.ctx, Draw.drawing.points);
     }
     // 直线的第一个点已定：预览一条穿过起点和鼠标的无限直线
-    if (Draw.pending) {
+    if (!Draw.hidden && Draw.pending) {
       var pa = lineCoord(Draw.pending);
       if (pa) {
         var pb = Draw.hover ? lineCoord(Draw.hover) : null;
@@ -4604,8 +4991,8 @@
         if (pb && (pb.x !== pa.x || pb.y !== pa.y)) drawCrosshair(pb.x, pb.y, w, h);
       }
     }
-    if (Draw.measure) drawMeasure(Draw.measure);
-    if (Draw.drawing && Draw.tool === 'measure') {
+    if (!Draw.hidden && Draw.measure) drawMeasure(Draw.measure);
+    if (!Draw.hidden && Draw.drawing && Draw.tool === 'measure') {
       var mc = Draw.drawing.points[Draw.drawing.points.length - 1];
       drawCrosshair(mc.x, mc.y, w, h);
       if (Draw.drawing.points.length > 1) {
@@ -4653,7 +5040,38 @@
     positionVolSplit();
   }
 
+  /**
+   * 暂时隐藏 / 恢复所有画线：只影响画布显示，不删数据、也不改云端同步。
+   * noPaint 给 setDrawActive 用，避免同一次操作里连着重画两遍。
+   */
+  function setDrawHidden(on, noPaint) {
+    Draw.hidden = !!on;
+    var btn = $('btnHideDraw');
+    if (btn) {
+      btn.classList.toggle('is-active', Draw.hidden);
+      btn.setAttribute('aria-pressed', Draw.hidden ? 'true' : 'false');
+      btn.title = Draw.hidden
+        ? '显示画线：把刚才藏起来的画线重新显示'
+        : '隐藏画线：暂时藏起走势图上的所有画线，再点一次恢复显示';
+      btn.setAttribute('aria-label', Draw.hidden ? '显示画线' : '隐藏画线');
+    }
+    if (!noPaint && Chart.ready) drawRedraw();
+  }
+
+  function toggleDrawHidden() {
+    if (!Draw.hidden) {
+      // 先退出画线 / 测距，免得工具还开着却看不到笔迹
+      if (Draw.active) setDrawActive(false);
+      setDrawHidden(true);
+      toast('已隐藏所有画线，再点一次恢复显示');
+      return;
+    }
+    setDrawHidden(false);
+    toast('画线已重新显示');
+  }
+
   function setDrawActive(on, tool) {
+    if (on && Draw.hidden) setDrawHidden(false, true);
     Draw.active = !!on;
     if (tool) Draw.tool = tool;
     if (!on) {
@@ -4981,6 +5399,21 @@
     }
   }
 
+  function bindAutoLineDlg() {
+    var dlg = $('autoLineDlg');
+    if (!dlg) return;
+    var cancel = $('autoLineCancel');
+    if (cancel) cancel.addEventListener('click', closeAutoLineDlg);
+    var ok = $('autoLineOk');
+    if (ok) ok.addEventListener('click', confirmAutoLine);
+    var input = $('autoLineInput');
+    if (input) {
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); confirmAutoLine(); }
+      });
+    }
+  }
+
   /** 端点热区：按下就拖，右键出直线菜单。 */
   function onHandleDown(e) {
     var el = e.currentTarget;
@@ -5040,11 +5473,19 @@
     if (!Draw.canvas) return;
     e.preventDefault();
     var ln = lineAtPoint(e.clientX, e.clientY);
-    if (ln) openLineCtx(e.clientX, e.clientY, ln);
-    else closeMenus();
+    if (ln) { openLineCtx(e.clientX, e.clientY, ln); return; }
+    var auto = autoLineAtPoint(e.clientX, e.clientY);
+    if (auto) { openAutoLineCtx(e.clientX, e.clientY, auto); return; }
+    closeMenus();
   }
 
   function eraseDrawings() {
+    // 画线藏着的时候先显示出来，避免看不见就擦掉
+    if (Draw.hidden) {
+      setDrawHidden(false);
+      toast('画线已显示，再点一次擦除');
+      return;
+    }
     // 只擦当前这台设备上的画线，另一台设备的原样留着
     var mine = Draw.lines.filter(function (ln) { return lineDev(ln) === DRAW_DEV; });
     var free = mine.filter(function (ln) { return !ln.infinite; });
@@ -5088,6 +5529,11 @@
     if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
       if (!Draw.undo.length && !Draw.lines.length) return;
       e.preventDefault();
+      if (Draw.hidden) {
+        setDrawHidden(false);
+        toast('画线已显示，再按一次撤销');
+        return;
+      }
       undoDrawings();
       return;
     }
@@ -5901,10 +6347,15 @@
     if (measureBtn) measureBtn.addEventListener('click', function () {
       setDrawActive(!(Draw.active && Draw.tool === 'measure'), 'measure');
     });
+    var autoBtn = $('btnAutoLine');
+    if (autoBtn) autoBtn.addEventListener('click', openAutoLineDlg);
     bindLineDlg();
+    bindAutoLineDlg();
     // 手机双击不再作为添加均线入口
     var eraseBtn = $('btnErase');
     if (eraseBtn) eraseBtn.addEventListener('click', eraseDrawings);
+    var hideBtn = $('btnHideDraw');
+    if (hideBtn) hideBtn.addEventListener('click', toggleDrawHidden);
   }
 
   // ---------------------------- 手机手势 ----------------------------
@@ -6739,6 +7190,8 @@
     }
     toast('正在同步交易记录…');
     loadCloudState(true);
+    // 复盘页的「同步交易记录」按钮也在用这条路径，同步完成后让它重读一次
+    window.setTimeout(function () { tellReview('review:refresh'); }, 1800);
   }
 
   /**
@@ -7135,6 +7588,7 @@
       closeReset();
       if (btn) btn.disabled = false;
       toast('资金已重置为 ' + group(amount, 2) + '，历史与总单数保留');
+      tellReview('review:refresh');
       return;
     }
     api('tradeReset', { amount: amount }).then(function (j) {
@@ -7143,6 +7597,7 @@
       renderAll();
       closeReset();
       toast('资金已重置为 ' + group(amount, 2) + '，历史与总单数保留');
+      tellReview('review:refresh');
     }).catch(showErr).then(function () {
       if (btn) btn.disabled = false;
     });
@@ -8352,10 +8807,54 @@
       toast('暂无持仓');
       return;
     }
-    var msg = Account.mode === 'cloud'
-      ? '按当前价平掉服务器上的全部持仓（包括右侧未显示的）？\n\n会正常结算盈亏并记入历史，不会重置资金。'
-      : '按当前价平掉全部 ' + shown + ' 笔持仓？\n\n会正常结算盈亏并记入历史，不会重置资金。';
-    if (typeof window.confirm === 'function' && !window.confirm(msg)) return;
+    openFlattenConfirm();
+  }
+
+  /** 清仓确认弹窗：跟重置资金同一套米黄纸面弹窗，不再用浏览器原生 confirm。 */
+  function openFlattenConfirm() {
+    var m = $('flattenModal');
+    var a = Account.data;
+    var shown = ((a && a.positions) || []).length;
+    if (!m) {
+      var msg = Account.mode === 'cloud'
+        ? '按当前价平掉服务器上的全部持仓（包括右侧未显示的）？\n\n会正常结算盈亏并记入历史，不会重置资金。'
+        : '按当前价平掉全部 ' + shown + ' 笔持仓？\n\n会正常结算盈亏并记入历史，不会重置资金。';
+      if (typeof window.confirm === 'function' && window.confirm(msg)) doFlatten();
+      return;
+    }
+    var intro = $('flattenIntro');
+    if (intro) {
+      intro.innerHTML = Account.mode === 'cloud'
+        ? '按当前价平掉服务器上的<b>全部持仓</b>（包括右侧未显示的）。'
+        : '按当前价平掉全部 <b>' + shown + '</b> 笔持仓。';
+    }
+    m.hidden = false;
+    var ok = $('flattenOk');
+    if (ok && ok.focus) window.setTimeout(function () { ok.focus(); }, 30);
+  }
+
+  function closeFlattenConfirm() {
+    var m = $('flattenModal');
+    if (m) m.hidden = true;
+  }
+
+  function confirmFlatten() {
+    closeFlattenConfirm();
+    doFlatten();
+  }
+
+  /** 真正执行清仓：确认弹窗点「确认清仓」之后才走到这里。 */
+  function doFlatten() {
+    var a = Account.data;
+    if (!a || flattening) return;
+    if (!isTradingSymbol()) {
+      toast('当前品种不支持一键清仓');
+      return;
+    }
+    if (!tradeMark()) {
+      toast('行情还没连上，稍等一下再清');
+      return;
+    }
     flattening = true;
     var price = tradeMark();
     if (Account.mode === 'guest') {
@@ -8370,6 +8869,7 @@
       flattening = false;
       renderAll();
       toast('已一键清仓 ' + done + ' 笔持仓');
+      tellReview('review:refresh');
       return;
     }
     api('tradeFlatten', { price: price }).then(function (j) {
@@ -8377,6 +8877,7 @@
       flattening = false;
       renderAll();
       toast('已清空全部持仓' + (j.closed ? '（' + j.closed + ' 笔）' : ''));
+      tellReview('review:refresh');
     }).catch(function (e) {
       flattening = false;
       showErr(e);
@@ -8517,7 +9018,9 @@
     addModalCloseX('emailModal', closeEmail);
     addModalCloseX('resetModal', closeReset);
     addModalCloseX('nameModal', closeNameModal);
+    addModalCloseX('flattenModal', closeFlattenConfirm);
     addModalCloseX('lineDlg', closeLineDlg);
+    addModalCloseX('autoLineDlg', closeAutoLineDlg);
   }
 
   function mailValue() {
@@ -9215,6 +9718,10 @@
     // 重置资金：默认 10 万，可改金额或点快捷额度
     var resetCancel = $('resetCancel');
     if (resetCancel) resetCancel.onclick = closeReset;
+    var flattenCancel = $('flattenCancel');
+    if (flattenCancel) flattenCancel.onclick = closeFlattenConfirm;
+    var flattenOk = $('flattenOk');
+    if (flattenOk) flattenOk.onclick = confirmFlatten;
     var resetSubmit = $('resetSubmit');
     if (resetSubmit) resetSubmit.onclick = doReset;
     var resetModal = $('resetModal');
@@ -9249,6 +9756,12 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        // 有弹窗时先关弹窗，别把弹窗背后的复盘浮层关掉
+        var openModal = document.querySelector('.modal:not([hidden])');
+        if (openModal) {
+          var closeX = openModal.querySelector('.modal__close');
+          if (closeX) { closeX.click(); return; }
+        }
         closeMenus();
         closeReview();
       }
@@ -9332,7 +9845,12 @@
     if (!frame || Review.loaded) return;
     Review.loaded = true;
     frame.addEventListener('load', function () { hideEmbedChrome(frame); });
-    frame.setAttribute('src', (cfg.rel || '') + 'review/index.html?embed=1');
+    // 复盘页 HTML 也带上资源指纹：不带的话页面本身会被缓存，顶部新按钮要等缓存过期才出现
+    var reviewVer = assetVer();
+    frame.setAttribute(
+      'src',
+      (cfg.rel || '') + 'review/index.html?embed=1' + (reviewVer ? '&v=' + encodeURIComponent(reviewVer) : '')
+    );
   }
 
   /** 给复盘页发个消息：刚平完仓再打开，左栏记录是新的，不用手动点刷新。 */
@@ -9440,8 +9958,12 @@
     }
     if (item.key === 'chan') frame.addEventListener('load', function () { hideEmbedChrome(frame); });
     var url = item.url;
-    if (item.key === 'stocks' || item.key === 'chan') {
-      var ver = assetVer();
+    // 三个 iframe 页面都拼上资源指纹：页面本身没有文件名版本号，不换 URL
+    // 就会被浏览器和 CDN 缓存住（html 的 max-age 是 5 分钟、边缘 10 分钟），
+    // 改完页面用户还看到旧版。app 页再额外吃 build 生成的 APP_VER：
+    // 只改文案时 css/js 指纹不变，靠它换 URL 才能立刻生效。
+    if (item.key === 'stocks' || item.key === 'chan' || item.key === 'app') {
+      var ver = item.key === 'app' ? (cfg.appVer || assetVer()) : assetVer();
       if (ver) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(ver);
     }
     frame.src = (cfg.rel || '') + url;
@@ -9563,10 +10085,20 @@
       setPane(paneFromHash(), false);
       if ((location.hash || '') === '#review') openReview(false);
     });
-    // 复盘页里按 Esc（焦点在 iframe 里，按键出不来）由它发消息过来收起浮层
+    // 复盘页里按 Esc（焦点在 iframe 里，按键出不来）由它发消息过来收起浮层；
+    // 顶部的同步 / 一键清仓 / 重置资金三个按钮也由它转发过来，由本页执行。
     window.addEventListener('message', function (e) {
       if (!e || e.origin !== location.origin || !e.data) return;
-      if (e.data.type === 'review:close') closeReview();
+      if (e.data.type === 'review:close') {
+        closeReview();
+        return;
+      }
+      if (e.data.type === 'review:action') {
+        var act = e.data.action;
+        if (act === 'sync') syncAccount();
+        else if (act === 'flatten') flattenAllPositions();
+        else if (act === 'reset') openReset();
+      }
     });
     setPane(paneFromHash(), false);
     // 旧链接 / 书签里的 #review 也照旧能直接把复盘铺开
@@ -9646,6 +10178,8 @@
     loadIndPrefs();
     syncForceBtn();
     Draw.lines = loadDrawings();
+    Draw.autoKs = loadAutoKs();
+    Draw.autoSymbol = state.symbol;
     fillLegends();
     renderMaTools();
     chartInit();

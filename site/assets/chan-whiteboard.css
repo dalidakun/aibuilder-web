@@ -925,6 +925,33 @@ html.cwb-open .cwb-launch {
   cursor: pointer;
 }
 
+/* 自动换色开关：颜色圆点最后的小胶囊，开 / 关两种状态 */
+.cwb-autocolor {
+  flex: 0 0 auto;
+  height: 21px;
+  margin-left: 1px;
+  padding: 0 7px;
+  border: 1px dashed rgba(48, 92, 56, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cwb-accent-deep);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cwb-autocolor:hover {
+  background: #e3ead9;
+}
+
+.cwb-autocolor[aria-pressed="true"] {
+  border-style: solid;
+  border-color: rgba(48, 92, 56, 0.55);
+  background: #e3ead9;
+}
+
 .cwb-widths {
   flex: 0 0 auto;
   display: flex;

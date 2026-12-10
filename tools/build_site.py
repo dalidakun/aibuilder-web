@@ -549,7 +549,7 @@ SIDE_ICONS = {
 }
 
 SIDE_LINKS = (
-    ("trade", "index.html", "交易练习", ""),
+    ("trade", "index.html", "模拟练习", ""),
     ("chan", "chan/index.html", "缠中说禅", ""),
     ("stocks", "stocks/index.html", "比价关系", ""),
     ("app", "index.html#app", "大正藏经", ""),
@@ -566,7 +566,8 @@ NAV_CURRENT = {
     "app/index.html": "app",
 }
 
-# 交易练习页把账户菜单挪进侧边栏底部，登录 / 换头像 / 重置资金都还在。
+# 模拟练习页把账户菜单挪进侧边栏底部，登录 / 换头像 / 换邮箱都还在。
+# 同步交易记录 / 一键清仓 / 重置资金 已挪到「交易复盘」页顶部，做成三个按钮。
 TRADE_ACCOUNT_SIDE = """<div class="topnav__account">
       <button type="button" class="avatar-btn" id="btnMenu" aria-label="账户菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu">
         <img src="{rel}assets/icon.png" alt="">
@@ -582,9 +583,6 @@ TRADE_ACCOUNT_SIDE = """<div class="topnav__account">
           <button type="button" role="menuitem" data-act="email" id="menuEmail" hidden>绑定邮箱</button>
         </div>
         <button type="button" role="menuitem" data-act="login" id="menuLogin">登录 / 注册</button>
-        <button type="button" role="menuitem" data-act="sync" id="menuSync" hidden>同步交易记录</button>
-        <button type="button" role="menuitem" data-act="flatten" id="menuFlatten">一键清仓</button>
-        <button type="button" role="menuitem" data-act="reset" id="menuReset">重置资金</button>
         <button type="button" role="menuitem" data-act="logout" id="menuLogout" hidden>退出登录</button>
       </div>
     </div>"""
@@ -850,6 +848,12 @@ def build(args: argparse.Namespace) -> pathlib.Path:
             h.update(asset.read_bytes())
     css_ver = h.hexdigest()[:8]
 
+    # 大正藏经页的内容指纹：只改这页的 HTML 文案时 ASSET_VER 不会变，
+    # 首页 iframe 的 URL 就不会换，浏览器 / CDN 会继续拿缓存里的旧页面。
+    # 这里单独按页面源文件算一个指纹，首页把它拼在 app/index.html?v= 后面。
+    app_page = SITE / "app" / "index.html"
+    app_ver = hashlib.md5(app_page.read_bytes()).hexdigest()[:8] if app_page.is_file() else "0"
+
     # 品牌 logo 单独给一个内容指纹：换图后文件名不变，只靠 CDN/浏览器缓存
     # 就会一直显示旧图（已经踩过一次），拼在 src 的查询串上才能立刻刷新。
     # 图直接从 App 仓库里那张取（config.brandLogoSrc），换图后重跑构建即可，
@@ -872,6 +876,7 @@ def build(args: argparse.Namespace) -> pathlib.Path:
         "BRAND_LOGO": brand_logo,
         "BRAND_LOGO_VER": logo_ver,
         "ASSET_VER": css_ver,
+        "APP_VER": app_ver,
         "TAGLINE": config["tagline"],
         "DESCRIPTION": config["description"],
         "BASE_URL": base,

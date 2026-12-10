@@ -324,7 +324,45 @@ body.review-page {
 .review-editor__acts {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 原来在头像菜单里的三个账户操作，放到「交易复盘」标题右侧并排显示。
+   不用描边按钮，改成无边框的浅绿色底，悬停加深，和整站的淡色块一致。 */
+.review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.review-action {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(48, 92, 56, 0.08);
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.review-action:hover {
+  background: rgba(48, 92, 56, 0.16);
+  color: var(--accent-deep);
+}
+
+.review-action:active {
+  transform: translateY(1px);
 }
 
 .review-saved {

@@ -28,7 +28,7 @@
       </span>
     </div>
     <div class="review-list__items" id="reviewList"></div>
-    <p class="review-list__empty" id="reviewListEmpty">还没有平仓记录，先去「交易练习」下几单。</p>
+    <p class="review-list__empty" id="reviewListEmpty">还没有平仓记录，先去「模拟练习」下几单。</p>
   </aside>
 
   <section class="review-editor" aria-label="交易复盘">
@@ -36,6 +36,11 @@
       <span>交易复盘</span>
       <span class="review-editor__acts">
         <span class="review-saved" id="reviewSaved" hidden>已保存</span>
+        <span class="review-actions" id="reviewActions">
+          <button type="button" class="review-action" data-review-act="sync">同步交易记录</button>
+          <button type="button" class="review-action" data-review-act="flatten">一键清仓</button>
+          <button type="button" class="review-action" data-review-act="reset">重置资金</button>
+        </span>
       </span>
     </div>
     <div class="review-info" id="reviewInfo" hidden></div>

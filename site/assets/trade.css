@@ -1680,6 +1680,15 @@ body.page-trade {
   background: var(--up);
 }
 
+/* 隐藏画线：眼睛图标平时不带斜杠，藏起画线后加一道斜杠，表示当前「看不见」 */
+.toolbtn__slash {
+  display: none;
+}
+
+.toolbtn.is-active .toolbtn__slash {
+  display: inline;
+}
+
 /* ---------------------------- 手机专属：全屏 / 压扁手势 ----------------------------
    .mob 由 trade.js 在检测到手机时挂到 <html> 上：横屏全屏后宽度会超过 760px，
    单靠媒体查询会失效，所以这几条按设备而不是按宽度走。 */
@@ -1816,7 +1825,7 @@ body.is-fs {
   position: absolute;
   left: 10px;
   /* 右边给画线工具条让出位置，图例和均线下拉不会压到按钮 */
-  right: 222px;
+  right: 258px;
   top: 6px;
   z-index: 3;
   display: flex;
@@ -1825,6 +1834,13 @@ body.is-fs {
   align-items: stretch;
   gap: 2px;
   pointer-events: none;
+}
+
+/* BTC 多一个「自动直线」按钮，图例右边界再让出 36px */
+@media (min-width: 761px) {
+  body.is-btc-chart .chart__inds {
+    right: 294px;
+  }
 }
 
 .chart__ind--ohlc {
@@ -3242,6 +3258,89 @@ body.is-fs .review-tab {
   padding: 8px 11px;
 }
 
+/* 自动直线弹窗：已经画过的斜率列表 */
+.auto-line__list {
+  margin: 12px 0 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--tint-bg);
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.auto-line__title {
+  margin-bottom: 4px;
+  color: var(--text-hint);
+  font-size: 11.5px;
+}
+
+.auto-line__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  border-top: 1px solid var(--line);
+}
+
+.auto-line__title + .auto-line__row {
+  border-top: 0;
+}
+
+.auto-line__dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.auto-line__k {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.auto-line__del {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-hint);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.auto-line__del:hover {
+  background: var(--card);
+  color: var(--up);
+}
+
+/* 「看交叉点」：小号文字按钮，放在列表下面 */
+.auto-line__focus {
+  display: block;
+  width: 100%;
+  margin: 2px 0 4px;
+  padding: 7px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  background: none;
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.auto-line__focus:hover {
+  background: var(--tint-bg);
+}
+
 .line-dlg__tfs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -3375,6 +3474,21 @@ body.is-fs .review-tab {
   color: var(--text-sec);
   margin-bottom: 16px;
   line-height: 1.7;
+}
+
+/* 一键清仓确认弹窗：说明块做成下沉的米色块，跟站点里的提示条一致 */
+#flattenModal .modal__box p {
+  margin-bottom: 10px;
+}
+
+#flattenModal .flatten-note {
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--tint-bg);
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--text-sec);
 }
 
 .modal .order {
@@ -3747,7 +3861,7 @@ body.is-fs .review-tab {
   }
 
   .toolbtn {
-    width: 30px;
+    width: 26px;
     height: 28px;
   }
 
@@ -3789,6 +3903,53 @@ body.is-fs .review-tab {
 @media (max-width: 380px) {
   .page-trade .chart__inds .chart__ind {
     font-size: 10px;
+  }
+}
+
+/* 右上角工具从 7 个变成 8 个（BTC 多一个「自动直线」）：420px 以下把左边的
+   文字按钮收窄，保证「添加均线 / 力度对比 / 重置」和画线工具不叠在一起 */
+@media (max-width: 420px) {
+  .page-trade .chart-ind-tools {
+    gap: 4px;
+  }
+
+  .page-trade .ma-toggle {
+    padding: 2px 4px;
+  }
+}
+
+@media (max-width: 385px) {
+  .page-trade .toolbtn {
+    width: 23px;
+  }
+
+  .page-trade .toolbtn svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* BTC 有 8 个工具，351–420px 先把「重置」收起，
+   避免和自动直线按钮挤在一起；其他币种只有 7 个，仍然保留「重置」 */
+@media (min-width: 351px) and (max-width: 420px) {
+  body.is-btc-chart #btnReset {
+    display: none;
+  }
+}
+
+/* 320px 这类更窄的屏幕：工具多，改成两行——第一行图标，第二行文字按钮，
+   图例再往下让一行，这样 8 个画线工具和「重置」都能留住 */
+@media (max-width: 350px) {
+  .page-trade .chart-ind-tools {
+    top: 29px;
+  }
+
+  .page-trade .chart__inds {
+    top: 58px;
+  }
+
+  .page-trade .ma-toggle {
+    padding: 2px 3px;
   }
 }
 

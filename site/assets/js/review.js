@@ -1080,6 +1080,29 @@
     else if (type === "review:save" && dirty) saveReview();
   });
 
+  // 顶部三个账户操作：本页在交易练习的复盘浮层里时，交给父页面执行；
+  // 单独打开 /review/ 时没有交易页可操作，直接藏掉。
+  var reviewActions = document.getElementById("reviewActions");
+  if (window.parent === window) {
+    if (reviewActions) reviewActions.style.display = "none";
+  } else {
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-review-act]"),
+      function (btn) {
+        btn.addEventListener("click", function () {
+          var act = btn.getAttribute("data-review-act");
+          if (!act) return;
+          try {
+            window.parent.postMessage(
+              { type: "review:action", action: act },
+              window.location.origin
+            );
+          } catch (e) {}
+        });
+      }
+    );
+  }
+
   // 启动
   reviews = readJSON(LS_REVIEWS) || {};
   if (typeof reviews !== "object" || Array.isArray(reviews)) reviews = {};

@@ -36,6 +36,11 @@
 
   --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", sans-serif;
+  /* 标题用宋体：经卷感来自衬线，正文仍走无衬线，长文更好读 */
+  --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC",
+    "SimSun", serif;
+  /* 朱印色：只给印章这类小面积用，不参与按钮和正文 */
+  --seal: #9B3B2B;
 }
 
 *,
@@ -331,125 +336,161 @@ a:hover {
 
 /* ============================ 首屏 ============================ */
 
+/* 大正藏经页（/app/）的首屏：只回答三件事——这是什么、有多大、去哪下载。
+   旧版首屏的版本徽章、三段介绍、数据四宫格全部删掉，第一眼只有一句 slogan。 */
 .hero {
-  padding: 56px 0 52px;
-  /* 顶部微微提亮，不再从纯白渐变下来，免得顶上白一块 */
+  position: relative;
+  padding: 56px 0 58px;
+  overflow: hidden;
   background:
-    radial-gradient(1100px 420px at 50% -140px, rgba(48, 92, 56, 0.09), transparent 70%),
+    radial-gradient(880px 440px at 6% -14%, rgba(48, 92, 56, 0.1), transparent 68%),
     linear-gradient(180deg, #FAF4E4 0%, var(--bg) 100%);
   border-bottom: 1px solid var(--border-soft);
 }
 
 .hero__inner {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 56px;
-  /* stretch 让左列与右侧手机图等高：上组贴顶、下组贴底，
-     消除左右两栏上下不对齐造成的空白。 */
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.78fr);
+  gap: 48px;
+  align-items: center;
 }
 
-/* 左列自身撑满行高，用 margin-top:auto 把「按钮+数据条」推到底部，
-   使其底边与手机图底边对齐。 */
 .hero__col {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
 }
 
-.hero__foot {
-  margin-top: auto;
-}
-
-.hero__badge {
-  display: inline-flex;
+/* 朱印 + 经名：替代原来的版本徽章，不承载版本信息 */
+.hero__brand {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--accent-deep);
-  background: rgba(48, 92, 56, 0.1);
-  border: 1px solid rgba(48, 92, 56, 0.2);
-  padding: 5px 13px;
-  border-radius: 100px;
-  margin-bottom: 16px;
+  gap: 13px;
+  margin-bottom: 30px;
 }
 
-.hero__badge::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+.hero__seal {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--seal);
+  color: #F7EFDC;
+  border-radius: 4px;
+  font-family: var(--serif);
+  font-size: 12px;
+  line-height: 1.06;
+  letter-spacing: 0.06em;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 7px rgba(126, 45, 32, 0.22);
+}
+
+.hero__canon {
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: var(--text-sec);
 }
 
 .hero__title {
-  font-size: 44px;
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin-bottom: 6px;
+  font-family: var(--serif);
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-bottom: 22px;
+  text-wrap: balance;
 }
 
+/* 「佛经」两字加一道很淡的底色，像旧书上的铅笔划线，不抢字 */
 .hero__title em {
   font-style: normal;
   color: var(--accent-deep);
+  background: linear-gradient(180deg, transparent 70%, rgba(48, 92, 56, 0.16) 70%);
 }
 
-.hero__slogan {
-  font-size: 17px;
+.hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 12px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
   color: var(--text-sec);
-  margin-bottom: 10px;
+  margin-bottom: 32px;
 }
 
-.hero__desc {
-  font-size: 14.5px;
-  line-height: 1.68;
-  color: var(--text-sec);
-  margin-bottom: 22px;
-}
-
-.hero__desc p {
-  margin-bottom: 11px;
-}
-
-.hero__desc p:last-child {
-  margin-bottom: 0;
+.hero__meta span + span::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--text-hint);
 }
 
 .hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 18px;
+  align-items: center;
+  gap: 16px;
 }
 
-.hero__meta {
+.hero__actions .btn {
+  padding: 16px 34px;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  border-radius: 10px;
+  box-shadow: 0 12px 26px -12px rgba(48, 92, 56, 0.5);
+}
+
+.hero__hint {
   font-size: 13px;
-  color: var(--text-hint);
+  color: var(--text-sec);
+  letter-spacing: 0.04em;
 }
 
 .hero__art {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
 .hero__phone {
-  width: 328px;
-  border-radius: 26px;
+  position: relative;
+  width: 330px;
+  max-width: 100%;
+  /* 只圆上面两个角：下面是裁切边，直角才像「从这里截断」 */
+  border-radius: 24px 24px 0 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(36, 31, 22, 0.12);
   background: var(--card);
-  box-shadow: 0 18px 50px rgba(26, 26, 26, 0.1);
+  box-shadow: 0 32px 64px -28px rgba(36, 31, 22, 0.42);
 }
 
-/* 首屏手机模型：按截图的 852x1846 比例呈现，换成真截图后不会变形。 */
+/* 首屏海报只截掉下面 1/3（852×1846 → 852×1231），保留标题、手机和手机里的
+   主要页面内容；图片宽度不动，不缩放，只在框内从顶部取景，多出的高度被裁掉。
+   点开灯箱仍是完整原图。 */
 .hero__phone img {
   width: 100%;
   height: auto;
-  aspect-ratio: 852 / 1846;
+  aspect-ratio: 852 / 1231;
   object-fit: cover;
   object-position: top center;
+}
+
+/* 右侧留白里的竖排经名：宽屏才出现，纯装饰（文案与左侧重复） */
+.hero__spine {
+  position: absolute;
+  top: 92px;
+  right: max(20px, calc((100% - var(--container)) / 2 - 46px));
+  writing-mode: vertical-rl;
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: 0.42em;
+  color: var(--text-hint);
+  opacity: 0.75;
+  pointer-events: none;
 }
 
 /* ============================ 按钮 ============================ */
@@ -538,38 +579,6 @@ a:hover {
 .stat__label {
   font-size: 13px;
   color: var(--text-sec);
-}
-
-/* 数据条移进首屏左列后可用宽度只有约 560px，4 个横排既挤又小气。
-   改成 2×2：每格宽度翻倍，数字与标签都能舒展，整块高度也更饱满，
-   左列因此更接近右侧手机图的高度，中间空隙随之减少。
-   底层 .stats 是「1px 灰线描边」的表格写法（灰底 + gap:1px + overflow:hidden），
-   这里整条推翻：四格各自铺一层 accent 淡染底，格间留 14px 分隔，
-   不再靠容器把它们箍成一块，也不加阴影——浅底本身就是轮廓。 */
-.hero .stats {
-  margin-top: 18px;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  overflow: visible;
-}
-
-.hero .stat {
-  min-width: 0;
-  padding: 20px 18px;
-  border-radius: var(--radius-lg);
-  background: rgba(48, 92, 56, 0.09);
-}
-
-.hero .stat__num {
-  font-size: 24px;
-}
-
-.hero .stat__label {
-  font-size: 13px;
-  line-height: 1.4;
 }
 
 /* ============================ 功能网格 ============================ */
@@ -1506,30 +1515,30 @@ html.chan-wb-open .page-pane--chan iframe {
 
 /* ============================ 响应式 ============================ */
 
-/* 双列布局下 44px 标题单行需 528px，901~1040px 区间列宽不足会折行，
-   折行后左列高出图片、破坏顶底对齐，故在此区间先降字号。 */
-@media (max-width: 1040px) {
-  .hero__title {
-    font-size: 37px;
+/* 双列布局下右栏还要放手机图，窄于 1280 时先收起右边缘的竖排经名 */
+@media (max-width: 1280px) {
+  .hero__spine {
+    display: none;
   }
 }
 
 @media (max-width: 900px) {
+  .hero {
+    padding: 52px 0 52px;
+  }
+
   .hero__inner {
     grid-template-columns: 1fr;
-    gap: 40px;
+    gap: 36px;
   }
 
+  /* 手机上 slogan 要先出现，手机图放后面，不占掉第一屏 */
   .hero__art {
-    order: -1;
+    justify-content: center;
   }
 
-    .hero__phone {
-      width: 260px;
-    }
-
-  .hero__title {
-    font-size: 34px;
+  .hero__phone {
+    width: 236px;
   }
 
   .features {
@@ -1596,15 +1605,26 @@ html.chan-wb-open .page-pane--chan iframe {
   }
 
   .hero {
-    padding: 48px 0 44px;
+    padding: 40px 0 44px;
+  }
+
+  .hero__brand {
+    margin-bottom: 22px;
   }
 
   .hero__title {
-    font-size: 29px;
+    font-size: clamp(24px, 7.2vw, 36px);
+    margin-bottom: 18px;
   }
 
-  .hero__desc {
-    font-size: 15px;
+  .hero__meta {
+    font-size: 13px;
+    margin-bottom: 26px;
+  }
+
+  .hero__actions .btn {
+    padding: 14px 26px;
+    font-size: 15.5px;
   }
 
   .stats {
@@ -1705,4 +1725,399 @@ html.chan-wb-open .page-pane--chan iframe {
   }
 }
 
+/* ==========================================================================
+   大正藏经页（/app/）——只在这一页生效
+   首屏收敛成一句 slogan 后，下面的区块跟着换一套更安静的版式：
+   宋体标题 + 左对齐的栏头 + 四列功能 + 深绿下载牌。
+   用 .page-app 前缀区分，下载页 / 协议页里的 .features、.download、
+   .steps 保持原样，不受影响。
+   ========================================================================== */
 
+.page-app .section {
+  padding: 78px 0;
+}
+
+.page-app .section--alt {
+  background: #F0E7D3;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+/* 栏头改成左对齐：整页读下来是一条竖线，不再每个区块居中一句 */
+.page-app .section__head {
+  text-align: left;
+  max-width: 700px;
+  margin-bottom: 34px;
+}
+
+.page-app .section__head--bar {
+  max-width: none;
+}
+
+/* 只有宽屏才把左右箭头挂在栏头右端；窄屏沿用基类的竖排、靠左 */
+@media (min-width: 901px) {
+  .page-app .section__head--bar {
+    align-items: flex-end;
+  }
+}
+
+.page-app .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.page-app .eyebrow::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  background: currentColor;
+}
+
+.page-app .section__title {
+  font-family: var(--serif);
+  font-size: 31px;
+  line-height: 1.42;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-bottom: 10px;
+}
+
+.page-app .section__sub {
+  margin: 0;
+  max-width: 620px;
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+
+/* ---- 功能：4 × 2 排开，卡片收矮，一屏能看到大部分 ---- */
+
+.page-app .features {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.page-app .feature {
+  padding: 22px 20px;
+  border-radius: 14px;
+  border-color: var(--border-soft);
+  background: var(--card);
+}
+
+.page-app .feature:hover {
+  border-color: rgba(48, 92, 56, 0.4);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px -22px rgba(36, 31, 22, 0.5);
+}
+
+.page-app .feature__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  margin-bottom: 14px;
+  background: rgba(48, 92, 56, 0.08);
+}
+
+.page-app .feature__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.page-app .feature__title {
+  font-size: 15.5px;
+  letter-spacing: 0.01em;
+}
+
+.page-app .feature__desc {
+  font-size: 13.5px;
+  line-height: 1.72;
+}
+
+/* ---- 截图：卡片宽一点，说明文字靠左 ---- */
+
+.page-app .shots {
+  gap: 18px;
+}
+
+.page-app .shot {
+  flex-basis: 320px;
+  border-color: var(--border-soft);
+}
+
+.page-app .shot__cap {
+  padding: 12px 16px;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.page-app .shots__hint {
+  text-align: left;
+  font-size: 12.5px;
+}
+
+/* ---- 下载：整页唯一一块深绿，把「下载」做成视觉落点 ---- */
+
+.page-app .app-cta {
+  padding: 82px 0;
+}
+
+.page-app .app-cta__card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 44px;
+  align-items: center;
+  padding: 44px 46px;
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(560px 280px at 4% -10%, rgba(255, 255, 255, 0.08), transparent 62%),
+    linear-gradient(135deg, #2B5133 0%, var(--accent-deep) 62%);
+  color: #F4EBD7;
+}
+
+/* 卡片右侧一枚很淡的「藏」字，压低对比只当纸纹 */
+.page-app .app-cta__mark {
+  position: absolute;
+  right: 170px;
+  bottom: -74px;
+  font-family: var(--serif);
+  font-size: 260px;
+  line-height: 1;
+  color: rgba(247, 239, 220, 0.05);
+  pointer-events: none;
+  user-select: none;
+}
+
+.page-app .app-cta__main {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.page-app .app-cta__head {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.page-app .app-cta__icon {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.page-app .app-cta__name {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #FBF4E4;
+}
+
+.page-app .app-cta__ver {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: rgba(244, 235, 215, 0.62);
+}
+
+.page-app .app-cta__line {
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.6;
+  color: #F4EBD7;
+  margin-bottom: 24px;
+}
+
+.page-app .app-cta__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.page-app .app-cta .btn--primary {
+  background: #F4EBD7;
+  color: #21402A;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.5);
+}
+
+.page-app .app-cta .btn--primary:hover {
+  background: #FFFDF6;
+  color: #1B3523;
+}
+
+.page-app .app-cta__more {
+  font-size: 13px;
+  color: rgba(244, 235, 215, 0.7);
+  border-bottom: 1px solid rgba(244, 235, 215, 0.28);
+  padding-bottom: 2px;
+}
+
+.page-app .app-cta__more:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+}
+
+.page-app .app-cta__qr {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  background: #F7EFDD;
+  border-radius: 16px;
+  padding: 14px 14px 12px;
+}
+
+.page-app .app-cta__qr img {
+  width: 148px;
+  height: 148px;
+  border-radius: 6px;
+  background: #fff;
+  margin: 0 auto;
+}
+
+.page-app .app-cta__qr p {
+  margin-top: 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text-sec);
+}
+
+/* ---- 安装：去掉四张卡片，改成一条横线 + 序号 ---- */
+
+.page-app .steps {
+  gap: 30px;
+}
+
+.page-app .step {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 20px 0 0;
+}
+
+.page-app .step::before {
+  content: "0" counter(step);
+  display: block;
+  width: auto;
+  height: auto;
+  margin-bottom: 10px;
+  border-radius: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--serif);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.page-app .step__title {
+  font-size: 16px;
+}
+
+.page-app .step__desc {
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.page-app .note {
+  background: transparent;
+  border: 1px dashed rgba(48, 92, 56, 0.28);
+}
+
+/* ---- 用得放心：三条横线，不再套一层卡 ---- */
+
+.page-app .features--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+}
+
+.page-app .features--3 .feature {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 22px 0 0;
+}
+
+.page-app .features--3 .feature:hover {
+  border-color: var(--border);
+  transform: none;
+  box-shadow: none;
+}
+
+.page-app .features--3 .feature__icon {
+  width: auto;
+  height: auto;
+  margin-bottom: 12px;
+  background: none;
+  border-radius: 0;
+}
+
+.page-app .features--3 .feature__icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---- 页脚：细一点的分隔线 ---- */
+
+.page-app .lite-foot {
+  border-top: 1px solid var(--border-soft);
+  padding-top: 22px;
+}
+
+@media (max-width: 960px) {
+  .page-app .features,
+  .page-app .features--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 深绿下载牌只留给电脑端：窄屏首屏已经有下载按钮，这块整段不显示 */
+  .page-app .app-cta {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .page-app .section {
+    padding: 54px 0;
+  }
+
+  .page-app .section__title {
+    font-size: 25px;
+  }
+
+  .page-app .section__head {
+    margin-bottom: 26px;
+  }
+
+  .page-app .features,
+  .page-app .features--3 {
+    grid-template-columns: 1fr;
+  }
+
+  .page-app .shot {
+    flex-basis: min(72vw, 300px);
+  }
+
+  .page-app .shots__hint {
+    text-align: center;
+  }
+
+  .page-app .steps {
+    gap: 22px;
+  }
+}
