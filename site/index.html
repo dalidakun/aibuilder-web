@@ -248,15 +248,23 @@
     <!-- 手机端：开仓 / 平仓面板放回这里，跟页面底部一起滚，不悬浮 -->
     <div class="side-order-slot" id="mobileOrderSlot"></div>
 
-    <!-- 账户数据：底部一组，仓位计算上面 -->
-    <section class="acct-dock" aria-label="账户概览">
-      <div class="acct">
-        <div class="acct__cell"><span>总资产</span><b id="acctEquity">--</b></div>
-        <div class="acct__cell"><span>可用余额</span><b id="acctCash">--</b></div>
-        <div class="acct__cell"><span>整体盈亏</span><b id="acctPnl">--</b></div>
-        <div class="acct__cell"><span>操作次数</span><b id="statOps">0/0</b></div>
-        <div class="acct__cell"><span>最近回撤</span><b id="statDD">--</b></div>
-        <div class="acct__cell"><span>胜率</span><b id="statWin">--</b></div>
+    <!-- 账户数据：底部一组，默认折叠（点「账户」展开），把位置让给仓位计算 -->
+    <section class="acct-dock" id="acctDock" aria-label="账户概览">
+      <div class="pos-calc__head acct-dock__head">
+        <button type="button" class="pos-calc__toggle" id="acctToggle" aria-expanded="false" aria-controls="acctBody">
+          <span>账户</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="acct-dock__body" id="acctBody" hidden>
+        <div class="acct">
+          <div class="acct__cell"><span>总资产</span><b id="acctEquity">--</b></div>
+          <div class="acct__cell"><span>可用余额</span><b id="acctCash">--</b></div>
+          <div class="acct__cell"><span>整体盈亏</span><b id="acctPnl">--</b></div>
+          <div class="acct__cell"><span>操作次数</span><b id="statOps">0/0</b></div>
+          <div class="acct__cell"><span>最近回撤</span><b id="statDD">--</b></div>
+          <div class="acct__cell"><span>胜率</span><b id="statWin">--</b></div>
+        </div>
       </div>
     </section>
 

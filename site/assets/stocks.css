@@ -2131,6 +2131,22 @@ html.stk-root body::-webkit-scrollbar {
   white-space: nowrap;
 }
 
+/* 自选里的板块：名字后面挂个「板块」小标签，代码用暖色，和个股区分 */
+.stk-watch__row--board .stk-watch__name::after {
+  content: '板块';
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(47, 107, 79, 0.12);
+  color: #2f6b4f;
+  font-size: 10px;
+  vertical-align: 1px;
+}
+
+.stk-watch__row--board .stk-watch__code {
+  color: #b5651d;
+}
+
 .stk-watch__del {
   flex: 0 0 auto;
   width: 20px;

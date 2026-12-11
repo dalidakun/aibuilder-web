@@ -2075,6 +2075,38 @@ body.is-fs {
   margin-top: 0;
   border-top: 1px solid var(--line);
   background: var(--tint-bg);
+  position: relative;
+  /* 仓位计算排在上面：它默认展开，浮层向上盖住自选区，不会挡住下面折叠的「账户」 */
+  order: 2;
+}
+
+/* 账户数据展开时也是悬浮层：向上弹出，不占布局、不把上面的仓位计算顶上去 */
+.acct-dock__body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  z-index: 20;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--card);
+  box-shadow: 0 -10px 24px rgba(60, 50, 30, 0.14);
+  overflow: hidden;
+}
+
+.acct-dock__body[hidden] {
+  display: none;
+}
+
+/* 仓位计算排在账户上面（它默认展开，浮层向上，不挡下面折叠的「账户」） */
+.pos-calc {
+  order: 1;
+}
+
+/* 账户区块收起来后只留一行「账户」，点开才显示总资产那组数字 */
+.acct-dock__head {
+  padding: 7px 14px;
 }
 
 .acct-dock .acct {
@@ -4577,6 +4609,37 @@ body.is-fs .review-tab {
 .watch-row__quote {
   color: var(--text-sec);
   font-weight: 500;
+}
+
+/* 名称 + 类型标签同一个弹性块：标签紧跟名字，价格 / 涨跌仍然靠右 */
+.watch-row__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.watch-row__sym .watch-row__title b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 自选行里的「板块」标签（只有板块标的才有） */
+.watch-row__tag {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(47, 107, 79, 0.14);
+  color: #2f6b4f;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateY(-1px);
 }
 
 /* 自选行里名称后面的最新价（原来是重复的 DOGEUSDT 全名） */

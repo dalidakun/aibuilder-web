@@ -7,7 +7,10 @@
  *   - 东方财富数据中心 datacenter-web.eastmoney.com（财务、分红）
  *   - 本地 A 股名称 / 拼音首字母索引 assets/data/stock-initials.json（左侧个股搜索）
  *
- * 左侧 320 个行业板块常驻；偏离度按板块按需计算，算过就缓存在本机。
+ * 左侧常驻同花顺「细分行业」板块：884xxx 三级行业 + 本身已经是最细一级的 881xxx 二级行业。
+ * 能下钻到三级的 881xxx 二级板块（如「饮料制造」→ 啤酒 / 软饮料 / 其他酒类）不再单列，
+ * 否则同一只股票会在二级、三级两个板块里各出现一次（如燕京啤酒同时属于「饮料制造」和「啤酒」）。
+ * 偏离度按板块按需计算，算过就缓存在本机。
  * 板块比价：板块指数 ÷ 沪深300，区间起点归一为 1.000，多条曲线同图对比。
  * MA 固定 250。
  */
@@ -39,6 +42,8 @@
     sideCollapsed: 'stk_side_collapsed_v1',
     sectorSel: 'stk_sector_sel_v2',
     watch: 'stk_watchlist_v1',
+    boardWatch: 'stk_board_watch_v1',
+    stockIndex: 'stk_stock_index_v1',
   };
 
   var MA = 250;
@@ -70,6 +75,10 @@
     keyValid: null,
     tab: 'pool',
     catalog: [],
+    /* 完整目录（含可下钻的 881xxx 二级板块）；列表和全量计算只用 catalog。 */
+    catalogAll: [],
+    /* 静态目录里带的父子关系：881xxx -> [884xxx...]，API 刷新目录后按代码补回。 */
+    subMap: {},
     catalogLoading: false,
     initialMap: {},
     boardPeriod: 'd',
@@ -90,6 +99,8 @@
     sideCollapsed: false,
     stockSel: { pool: '', compare: '' },
     watch: [],
+    boardWatch: [],
+    ctxBoard: { code: '', name: '' },
     stockSearch: {
       q: '',
       items: [],
@@ -101,7 +112,7 @@
       token: 0,
     },
     pendingStock: null,
-    detail: { code: '', name: '', period: '60', bars: [], token: 0, finToken: 0, loadToken: 0, hover: -1, geom: null, panEnd: 0, nav: 'list' },
+    detail: { kind: 'stock', code: '', name: '', period: '60', bars: [], token: 0, finToken: 0, loadToken: 0, hover: -1, geom: null, panEnd: 0, nav: 'list' },
     pool: { code: '', period: '', rows: [], ts: 0, token: 0, loading: false, sort: { col: 'dev', desc: true } },
     compare: { code: '', rows: [], ts: 0, token: 0, loading: false },
     sector: {
@@ -497,12 +508,32 @@
     return out;
   }
 
+  function boardSubs(b) {
+    return b && Array.isArray(b.sub) ? b.sub : [];
+  }
+
+  /* 细分板块 = 没有三级子行业的板块（884xxx 全部，以及本身就是最细一级的 881xxx）。 */
+  function isLeafBoard(b) {
+    return boardSubs(b).length === 0;
+  }
+
+  function boardVisible(code) {
+    for (var i = 0; i < state.catalog.length; i++) {
+      if (state.catalog[i].code === code) return true;
+    }
+    return false;
+  }
+
   function applyCatalog(boards) {
     if (!Array.isArray(boards) || !boards.length) return;
     boards.forEach(function (b) {
       b.initials = String(b.initials || state.initialMap[b.code] || '').toLowerCase();
+      if (!boardSubs(b).length && state.subMap[b.code]) b.sub = state.subMap[b.code];
     });
-    state.catalog = boards;
+    state.catalogAll = boards;
+    state.catalog = boards.filter(isLeafBoard);
+    // 目录里一个 sub 都没有（旧缓存 / 接口异常）时不要把所有板块都藏起来
+    if (!state.catalog.length) state.catalog = boards.slice();
     if (state.selected && !boards.some(function (b) { return b.code === state.selected.code; })) {
       state.selected = null;
     }
@@ -520,8 +551,11 @@
       if (!cached && !state.catalog.length) toast('板块目录加载失败：' + e.message, 'err');
     }
     state.initialMap = {};
+    state.subMap = {};
     staticBoards.forEach(function (b) {
-      if (b && b.code) state.initialMap[b.code] = String(b.initials || '').toLowerCase();
+      if (!b || !b.code) return;
+      state.initialMap[b.code] = String(b.initials || '').toLowerCase();
+      if (boardSubs(b).length) state.subMap[b.code] = b.sub.slice();
     });
     try {
       var boards = [];
@@ -578,6 +612,8 @@
 
   var STOCK_SEARCH_LIMIT = 12;
   var STOCK_SEARCH_DEBOUNCE = 220;
+  /* 本地索引拉成功后缓存 7 天；之后后台静默换新，失败也不影响搜索 */
+  var STOCK_INDEX_TTL = 7 * 86400 * 1000;
   var stockSearchTimer = null;
   // 本地 A 股索引：[[代码, 名称, 拼音首字母], ...]，首次搜索时加载
   var stockIndex = null;
@@ -619,22 +655,45 @@
       (ver ? '?v=' + encodeURIComponent(ver[1]) : ''), location.href).toString();
   }
 
-  function loadStockIndex() {
-    if (stockIndex) return Promise.resolve(stockIndex);
+  /* 首次搜索才拉；拉到后压进 localStorage，断网 / 接口抖一下也能继续搜。 */
+  function indexRowsToItems(rows) {
+    return (Array.isArray(rows) ? rows : []).map(function (r) {
+      if (!Array.isArray(r) || !/^\d{6}$/.test(String(r[0] || ''))) return null;
+      var name = String(r[1] || '').trim();
+      if (!name) return null;
+      return {
+        code: String(r[0]),
+        name: name,
+        initials: String(r[2] || '').toLowerCase(),
+      };
+    }).filter(Boolean);
+  }
+
+  function readStockIndexCache() {
+    var ent = readLS(LS.stockIndex, null);
+    if (!ent || !Array.isArray(ent.rows) || !ent.rows.length) return null;
+    return ent;
+  }
+
+  /* 索引约 180KB，单独写：存不下就算了，不能连带把板块 / 个股缓存挤掉。 */
+  function writeStockIndexCache(rows) {
+    try {
+      localStorage.setItem(LS.stockIndex, JSON.stringify({ ts: Date.now(), rows: rows }));
+    } catch (e) {
+      /* 存不下不影响本次搜索 */
+    }
+  }
+
+  function refreshStockIndex() {
     if (stockIndexPromise) return stockIndexPromise;
-    stockIndexPromise = fetchJson(stockIndexUrl(), { timeout: 20000 })
+    stockIndexPromise = fetchJson(stockIndexUrl(), { timeout: 20000, retries: 1 })
       .then(function (j) {
         var rows = j && Array.isArray(j.stocks) ? j.stocks : [];
-        stockIndex = rows.map(function (r) {
-          if (!Array.isArray(r) || !/^\d{6}$/.test(String(r[0] || ''))) return null;
-          var name = String(r[1] || '').trim();
-          if (!name) return null;
-          return {
-            code: String(r[0]),
-            name: name,
-            initials: String(r[2] || '').toLowerCase(),
-          };
-        }).filter(Boolean);
+        var items = indexRowsToItems(rows);
+        if (!items.length) throw new Error('索引内容为空');
+        stockIndex = items;
+        // 原始三元组比解析后的对象更省地方
+        writeStockIndexCache(rows);
         stockIndexPromise = null;
         return stockIndex;
       })
@@ -643,6 +702,30 @@
         throw e;
       });
     return stockIndexPromise;
+  }
+
+  function loadStockIndex() {
+    if (stockIndex) return Promise.resolve(stockIndex);
+    var cached = readStockIndexCache();
+    if (cached) {
+      stockIndex = indexRowsToItems(cached.rows);
+      if (stockIndex.length) {
+        // 缓存老了就后台悄悄换一份；换失败也不影响这次搜索
+        if (Date.now() - (cached.ts || 0) > STOCK_INDEX_TTL) {
+          refreshStockIndex().catch(function () {});
+        }
+        return Promise.resolve(stockIndex);
+      }
+    }
+    return refreshStockIndex();
+  }
+
+  function stockIndexErrText(e) {
+    var msg = String((e && e.message) || '未知错误');
+    if (/failed to fetch|load failed|networkerror|网络|请求超时/i.test(msg)) {
+      return '个股索引没加载出来：网络没连上（' + msg + '）';
+    }
+    return '个股索引没加载出来：' + msg;
   }
 
   /* 本地索引搜个股：代码 / 中文名 / 拼音首字母；首字母还容忍字母顺序打乱
@@ -729,7 +812,8 @@
     if (s.loading) {
       html = '<div class="stk-hits__note">正在搜索个股…</div>';
     } else if (s.err) {
-      html = '<div class="stk-hits__note stk-hits__note--err">' + esc(s.err) + '</div>';
+      html = '<div class="stk-hits__note stk-hits__note--err">' + esc(s.err) +
+        '<button type="button" class="stk-hits__link" data-act="retry">重试</button></div>';
     } else if (s.items.length) {
       html = '<div class="stk-hits__head"><span>个股</span><span>' + s.items.length + ' 个结果</span></div>' +
         s.items.map(function (it, i) {
@@ -789,7 +873,7 @@
       s.active = -1;
     }
     s.q = q;
-    if (boardExactMatch(q)) {
+    if (boardExactMatch(q) || hiddenBoardHint(q)) {
       s.loading = false;
       s.items = [];
       s.err = '';
@@ -832,7 +916,7 @@
       s.autoPick = false;
       s.loading = false;
       s.items = [];
-      s.err = e.message || '个股索引加载失败';
+      s.err = stockIndexErrText(e);
       renderStockHits();
       if (autoPick) toast(s.err, 'err');
     }
@@ -863,13 +947,16 @@
 
   function pickBoardForStock(list) {
     var byCode = {};
-    state.catalog.forEach(function (b) { byCode[b.code] = b; });
+    state.catalogAll.forEach(function (b) { byCode[b.code] = b; });
     var hits = (list || []).filter(function (b) { return byCode[b.code]; });
     if (!hits.length) return null;
-    hits.sort(function (a, b) {
+    // 优先落到细分板块；接口只回了能下钻的二级板块时再退回二级，至少还能定位
+    var leafHits = hits.filter(function (b) { return isLeafBoard(byCode[b.code]); });
+    var pool = leafHits.length ? leafHits : hits;
+    pool.sort(function (a, b) {
       return (boardRank(a.code) - boardRank(b.code)) || a.code.localeCompare(b.code);
     });
-    var best = hits[0];
+    var best = pool[0];
     return { code: best.code, name: (byCode[best.code] && byCode[best.code].name) || best.name };
   }
 
@@ -1042,18 +1129,31 @@
     writeLS(LS.pool, all);
   }
 
+  function sideRowOf(b) {
+    var d = state.devs[b.code];
+    return { code: b.code, name: b.name, initials: b.initials || '', dev: d ? d.dev : null, row: d || null };
+  }
+
   function sideRows() {
     var filter = state.filter.trim().toLowerCase();
     var compact = filter.replace(/\s+/g, '');
-    var rows = state.catalog.map(function (b) {
-      var d = state.devs[b.code];
-      return { code: b.code, name: b.name, initials: b.initials || '', dev: d ? d.dev : null, row: d || null };
-    }).filter(function (r) {
-      if (!filter) return true;
-      return String(r.name || '').toLowerCase().indexOf(filter) >= 0 ||
-        String(r.code || '').toLowerCase().indexOf(filter) >= 0 ||
-        (!!compact && String(r.initials || '').indexOf(compact) >= 0);
-    });
+    // 输入正好是某个可下钻的二级板块（银行 / 半导体 / 饮料制造…）时，
+    // 直接把它下面的全部细分板块列出来，而不是只挑名字里带这两个字的几个。
+    var group = hiddenBoardHint(state.filter);
+    var rows;
+    if (group) {
+      var kids = boardSubs(group).map(catalogBoard).filter(function (b) {
+        return b && boardVisible(b.code);
+      });
+      rows = (kids.length ? kids : state.catalog).map(sideRowOf);
+    } else {
+      rows = state.catalog.map(sideRowOf).filter(function (r) {
+        if (!filter) return true;
+        return String(r.name || '').toLowerCase().indexOf(filter) >= 0 ||
+          String(r.code || '').toLowerCase().indexOf(filter) >= 0 ||
+          (!!compact && String(r.initials || '').indexOf(compact) >= 0);
+      });
+    }
 
     var sort = state.sort;
     rows.sort(function (a, b) {
@@ -1071,10 +1171,21 @@
     return rows;
   }
 
+  /* 侧栏没有匹配时：如果输入的是被细分掉的二级板块，直接告诉用户拆成了哪几个细分板块。 */
+  function sideEmptyText() {
+    var hidden = hiddenBoardHint(state.filter);
+    return hidden ? hiddenBoardLabel(hidden) : '没有匹配的板块';
+  }
+
   function renderSide() {
     var tbody = $('stkBoardBody');
     if (!tbody) return;
     var rows = sideRows();
+    var nameTh = document.querySelector('#stkBoardWrap th[data-sort="name"]');
+    if (nameTh && state.catalog.length) {
+      nameTh.title = '同花顺细分行业共 ' + state.catalog.length +
+        ' 个（三级行业 + 本身已是最细一级的二级行业）；双击板块看指数走势';
+    }
     var selected = state.selected;
     var sectorMode = state.tab === 'sector';
     var sideTable = document.querySelector('#stkBoardWrap table');
@@ -1105,7 +1216,7 @@
         '<td class="is-num">' + devHtml + '</td>' +
         '</tr>';
     }).join('');
-    setEmpty('stkBoardEmpty', rows.length === 0, '没有匹配的板块');
+    setEmpty('stkBoardEmpty', rows.length === 0, sideEmptyText());
     markSort('#stkBoardWrap th.is-sortable', state.sort.col, state.sort.desc);
   }
 
@@ -1229,6 +1340,63 @@
       if (isAbort(e)) throw e;
       return [];
     }
+  }
+
+  /** 同花顺 data 串的完整 K 线（带开高低收 / 量 / 额），板块走势弹窗用。 */
+  function parseD10FullBars(text) {
+    var m = String(text || '').match(/\(([\s\S]*)\)\s*;?\s*$/);
+    if (!m) return [];
+    var j;
+    try { j = JSON.parse(m[1]); } catch (e) { return []; }
+    var out = [];
+    String(j && j.data ? j.data : '').split(';').forEach(function (x) {
+      if (!x) return;
+      var p = x.split(',');
+      if (p.length < 7) return;
+      var t = parseD10Time(p[0]);
+      var o = num(p[1]);
+      var h = num(p[2]);
+      var l = num(p[3]);
+      var c = num(p[4]);
+      if (!isNum(t) || !isNum(o) || !isNum(h) || !isNum(l) || !isNum(c)) return;
+      out.push({ t: t, o: o, h: h, l: l, c: c, v: num(p[5]) || 0, amt: num(p[6]) || 0 });
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out;
+  }
+
+  /** 板块指数 K 线：日线走同花顺 API（要 Key），周线走 10jqka 静态文件（免 Key）。 */
+  async function fetchBoardBars(code, period) {
+    if (period === 'w') {
+      var text = await fetchText(THS_LINE + 'bk_' + code + '/11/last.js', {
+        timeout: 20000,
+        retries: 2,
+        cache: 'default',
+        referrerPolicy: 'strict-origin-when-cross-origin',
+      });
+      var minT = dayStart(Date.now() - 6 * 365 * 86400000);
+      return parseD10FullBars(text).filter(function (b) { return b.t >= minT; });
+    }
+    var data = await thsGet('/api/a-share-index/prices/historical-batch', {
+      thscodes: code + '.TI',
+      interval: '1d',
+      start: dayStart(Date.now() - 2 * 365 * 86400000),
+      end: dayStart(Date.now()) + 86399999,
+    }, { timeout: 30000 });
+    var group = (data && data.item ? data.item : [])[0];
+    return ((group && group.item) || []).map(function (x) {
+      return {
+        t: num(x.date_ms),
+        o: num(x.open_price),
+        c: num(x.close_price),
+        h: num(x.high_price),
+        l: num(x.low_price),
+        v: num(x.volume) || 0,
+        amt: num(x.turnover) || 0,
+      };
+    }).filter(function (b) {
+      return isNum(b.t) && isNum(b.o) && isNum(b.c) && isNum(b.h) && isNum(b.l);
+    });
   }
 
   async function fetchDailyBars(code, signal, days) {
@@ -1465,6 +1633,13 @@
       renderSide();
     }
     var q = input.textContent.trim();
+    // 输入正好是某个可下钻的二级板块（银行 / 半导体 / 饮料制造…）时，左侧已经列出它的
+    // 全部细分板块；「计算」不再去猜其中一个，只提示拆成了哪些细分板块。
+    var parentHit = hiddenBoardHint(q);
+    if (parentHit) {
+      toast(hiddenBoardLabel(parentHit));
+      return;
+    }
     // 板块优先；板块完全找不到时把「计算」当成个股搜索的确定键：
     // 有结果就直接定位第一条，还没搜就立即搜一次，等结果回来自动定位。
     function useStockFallback() {
@@ -2198,11 +2373,22 @@
     el.hidden = !text;
   }
 
+  /* 走势弹窗的周期按钮：个股有 1 小时 / 日线 / 周线，板块只有日线 / 周线（没有 1 小时线）。 */
+  function syncDetailPeriodButtons() {
+    var d = state.detail;
+    var isBoard = d.kind === 'board';
+    $$('#stkDetailPeriods button').forEach(function (b) {
+      b.hidden = isBoard && b.dataset.period === '60';
+      b.classList.toggle('is-on', b.dataset.period === d.period);
+    });
+  }
+
   function openStockDetail(code, name, withFin, period, opts) {
     var d = state.detail;
     code = String(code || '');
     if (!code) return;
     var showFin = withFin !== false;
+    d.kind = 'stock';
     d.code = code;
     d.name = name || code;
     d.period = period || '60';
@@ -2218,9 +2404,7 @@
     d.finToken += 1;
 
     $('stkDetailTitle').textContent = d.name + '  ' + code;
-    $$('#stkDetailPeriods button').forEach(function (b) {
-      b.classList.toggle('is-on', b.dataset.period === d.period);
-    });
+    syncDetailPeriodButtons();
     var legend = $('stkDetailLegend');
     if (legend) legend.innerHTML = '';
     var quote = $('stkDetailQuote');
@@ -2256,7 +2440,68 @@
     });
   }
 
+  /* 板块指数走势弹窗：左侧板块列表双击打开，和个股弹窗共用一套画图 / 缩放 / 平移。 */
+  function openBoardDetail(code, name, period) {
+    var d = state.detail;
+    code = String(code || '');
+    if (!code) return;
+    d.kind = 'board';
+    d.code = code;
+    d.name = name || code;
+    d.period = period === 'w' ? 'w' : 'd';
+    d.nav = 'list';
+    d.bars = [];
+    d.hover = -1;
+    d.geom = null;
+    d.panEnd = 0;
+    d.showFin = false;
+    d.finLoaded = false;
+    d.finCode = '';
+    d.token += 1;
+    d.finToken += 1;
+
+    $('stkDetailTitle').textContent = d.name + '  ' + code + ' · 板块';
+    syncDetailPeriodButtons();
+    var legend = $('stkDetailLegend');
+    if (legend) legend.innerHTML = '';
+    var quote = $('stkDetailQuote');
+    if (quote) { quote.hidden = true; quote.innerHTML = ''; }
+    updateDetailNav();
+    $('stkDetailFinWrap').hidden = true;
+    var card = document.querySelector('.stk-detail__card');
+    if (card) {
+      card.classList.add('is-chart-only');
+      card.scrollTop = 0;
+    }
+    $('stkDetailFin').innerHTML = '';
+    var loading = $('stkDetailLoading');
+    if (loading) loading.hidden = false;
+    setDetailChartState('加载中…');
+
+    var cv = $('stkDetailChart');
+    if (cv) {
+      var ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+    }
+    $('stkDetailModal').hidden = false;
+    closeCompareMenu();
+    closePeriodMenus();
+    var myLoad = ++d.loadToken;
+    loadDetailChart(d.period).then(function () {
+      if (myLoad !== d.loadToken) return;
+      var box = $('stkDetailLoading');
+      if (box) box.hidden = true;
+    });
+  }
+
   function detailNavRows() {
+    if (state.detail.kind === 'board') {
+      var side = $('stkBoardBody');
+      if (!side) return [];
+      return $$('tr[data-code]', side).map(function (tr) {
+        return { code: String(tr.dataset.code || ''), name: tr.dataset.name || '' };
+      }).filter(function (r) { return r.code; });
+    }
     if (state.detail.nav === 'watch') {
       return state.watch.map(function (w) { return { code: w.code, name: w.name }; });
     }
@@ -2288,6 +2533,10 @@
     }
     var target = idx >= 0 ? rows[idx + delta] : null;
     if (!target) return;
+    if (d.kind === 'board') {
+      openBoardDetail(target.code, target.name, d.period);
+      return;
+    }
     openStockDetail(target.code, target.name, d.showFin, d.period, { nav: d.nav });
   }
 
@@ -2318,7 +2567,12 @@
     if (quote) { quote.hidden = true; quote.innerHTML = ''; }
     setDetailChartState('加载中…');
     try {
-      var bars = await fetchStockBars(d.code, period);
+      if (d.kind === 'board' && period === 'd' && !state.key) {
+        throw new Error('板块日线需要先设置同花顺 API Key；可点上方「周线」查看（周线不需要 Key）');
+      }
+      var bars = d.kind === 'board'
+        ? await fetchBoardBars(d.code, period)
+        : await fetchStockBars(d.code, period);
       if (my !== d.token || $('stkDetailModal').hidden) return;
       if (!bars.length) throw new Error('没有取到 K 线数据');
       d.bars = bars;
@@ -2384,10 +2638,9 @@
   function setDetailPeriod(period) {
     var d = state.detail;
     if (d.period === period || !d.code) return;
+    if (d.kind === 'board' && period === '60') return;
     d.period = period;
-    $$('#stkDetailPeriods button').forEach(function (b) {
-      b.classList.toggle('is-on', b.dataset.period === period);
-    });
+    syncDetailPeriodButtons();
     loadDetailChart(period);
   }
 
@@ -2721,6 +2974,36 @@
     state.ctxName = '';
   }
 
+  function closeBoardMenu() {
+    var menu = $('stkBoardMenu');
+    if (menu) menu.hidden = true;
+    state.ctxBoard = { code: '', name: '' };
+  }
+
+  /** 左侧板块右键菜单：加入自选 / 查看走势。 */
+  function openBoardMenu(code, name, x, y) {
+    var menu = $('stkBoardMenu');
+    if (!menu) return;
+    state.ctxBoard = { code: String(code || ''), name: String(name || '') };
+    var title = $('stkBoardMenuTitle');
+    if (title) title.textContent = name ? name + ' · ' + code : String(code || '');
+    var watchBtn = $('stkBoardWatchBtn');
+    if (watchBtn) {
+      var has = isBoardWatched(code);
+      watchBtn.textContent = has ? '已在自选' : '加入自选';
+      watchBtn.disabled = has;
+      watchBtn.title = has ? '已经在右下角「自选」里' : '加入自选，并在「交易练习」页看它的走势';
+    }
+    menu.hidden = false;
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    var rect = menu.getBoundingClientRect();
+    var left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+    var top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+
   function openCompareMenu(code, x, y, source) {
     var menu = $('stkCompareMenu');
     if (!menu) return;
@@ -2963,10 +3246,33 @@
   /* ------------------------------------------------------------------ */
 
   function catalogBoard(code) {
-    for (var i = 0; i < state.catalog.length; i++) {
-      if (state.catalog[i].code === code) return state.catalog[i];
+    for (var i = 0; i < state.catalogAll.length; i++) {
+      if (state.catalogAll[i].code === code) return state.catalogAll[i];
     }
     return null;
+  }
+
+  /* 用户输入的正好是被细分掉的老二级板块（如「饮料制造」）时，给出细分提示。 */
+  function hiddenBoardHint(q) {
+    var text = String(q || '').trim().toLowerCase();
+    if (!text) return null;
+    var compact = text.replace(/\s+/g, '');
+    for (var i = 0; i < state.catalogAll.length; i++) {
+      var b = state.catalogAll[i];
+      if (isLeafBoard(b)) continue;
+      if (String(b.code).toLowerCase() === text ||
+          String(b.name).toLowerCase() === text ||
+          (!!compact && String(b.initials || '').toLowerCase() === compact)) return b;
+    }
+    return null;
+  }
+
+  function hiddenBoardLabel(b) {
+    var kids = boardSubs(b).map(function (code) {
+      var k = catalogBoard(code);
+      return k ? k.name : code;
+    });
+    return '「' + b.name + '」已按细分板块拆成：' + kids.join(' / ');
   }
 
   function dayKey(ms) {
@@ -3214,7 +3520,7 @@
   /** 默认板块：当前板块周期的偏离度在 ±5% 以内（贴着 MA250），按 |偏离| 从小到大取 10 个。 */
   function pickDefaultCodes(rows) {
     var list = (rows || []).filter(function (r) {
-      return r && r.code && isNum(r.dev) && Math.abs(r.dev) <= RS_DEV_EDGE;
+      return r && r.code && boardVisible(r.code) && isNum(r.dev) && Math.abs(r.dev) <= RS_DEV_EDGE;
     });
     if (!list.length) return [];
     list.sort(function (a, b) {
@@ -3786,22 +4092,84 @@
     toast('已移出自选');
   }
 
+  /* ---- 板块自选：和个股自选分开存（stk_board_watch_v1），交易练习页会并进它的自选 ---- */
+
+  function loadBoardWatch() {
+    var raw = readLS(LS.boardWatch, []);
+    var seen = {};
+    state.boardWatch = (Array.isArray(raw) ? raw : []).map(function (w) {
+      return { code: String((w && w.code) || ''), name: String((w && w.name) || '') };
+    }).filter(function (w) {
+      if (!/^\d{6}$/.test(w.code) || seen[w.code]) return false;
+      seen[w.code] = 1;
+      return true;
+    }).slice(0, WATCH_MAX);
+  }
+
+  function saveBoardWatch() {
+    writeLS(LS.boardWatch, state.boardWatch);
+  }
+
+  function isBoardWatched(code) {
+    code = String(code || '');
+    for (var i = 0; i < state.boardWatch.length; i++) {
+      if (state.boardWatch[i].code === code) return true;
+    }
+    return false;
+  }
+
+  function addBoardWatch(code, name) {
+    code = String(code || '');
+    if (!/^\d{6}$/.test(code)) return false;
+    if (isBoardWatched(code)) {
+      toast('该板块已在自选');
+      return false;
+    }
+    if (state.watch.length + state.boardWatch.length >= WATCH_MAX) {
+      toast('自选最多 ' + WATCH_MAX + ' 个');
+      return false;
+    }
+    state.boardWatch.unshift({ code: code, name: String(name || code) });
+    saveBoardWatch();
+    renderWatch();
+    toast('已加入自选，可在「交易练习」页看它的走势');
+    return true;
+  }
+
+  function removeBoardWatch(code) {
+    code = String(code || '');
+    state.boardWatch = state.boardWatch.filter(function (w) { return w.code !== code; });
+    saveBoardWatch();
+    renderWatch();
+    toast('已移出自选');
+  }
+
+  function openWatchBoard(code, name) {
+    if (!code) return;
+    if (!name) {
+      for (var i = 0; i < state.boardWatch.length; i++) {
+        if (state.boardWatch[i].code === String(code)) { name = state.boardWatch[i].name; break; }
+      }
+    }
+    openBoardDetail(code, name, state.boardPeriod);
+  }
+
   function renderWatch() {
     var list = $('stkWatchList');
     var empty = $('stkWatchEmpty');
     var badge = $('stkWatchBadge');
     var count = $('stkWatchCount');
     var btn = $('stkWatchBtn');
-    var n = state.watch.length;
+    var n = state.watch.length + state.boardWatch.length;
     if (badge) {
       badge.hidden = !n;
       badge.textContent = n > 99 ? '99+' : String(n);
     }
     if (count) count.textContent = n ? String(n) : '';
-    if (btn) btn.setAttribute('aria-label', n ? '自选（' + n + ' 只）' : '自选');
+    if (btn) btn.setAttribute('aria-label', n ? '自选（' + n + ' 个）' : '自选');
     if (!list || !empty) return;
     empty.hidden = n > 0;
-    list.innerHTML = state.watch.map(function (w) {
+    var stockRows = state.watch.map(function (w) {
       return '<div class="stk-watch__row" data-code="' + esc(w.code) + '" data-name="' + esc(w.name) + '"' +
         ' role="button" tabindex="0" title="查看走势与最近 5 年数据">' +
         '<span class="stk-watch__name">' + esc(w.name || w.code) + '</span>' +
@@ -3809,6 +4177,15 @@
         '<button class="stk-watch__del" type="button" data-del="' + esc(w.code) + '" aria-label="移出自选" title="移出自选">×</button>' +
         '</div>';
     }).join('');
+    var boardRows = state.boardWatch.map(function (w) {
+      return '<div class="stk-watch__row stk-watch__row--board" data-board="1" data-code="' + esc(w.code) +
+        '" data-name="' + esc(w.name) + '" role="button" tabindex="0" title="查看板块走势（60 分钟 / 日 / 周 / 月）">' +
+        '<span class="stk-watch__name">' + esc(w.name || w.code) + '</span>' +
+        '<span class="stk-watch__code">' + esc(w.code) + '</span>' +
+        '<button class="stk-watch__del" type="button" data-del-board="' + esc(w.code) + '" aria-label="移出自选" title="移出自选">×</button>' +
+        '</div>';
+    }).join('');
+    list.innerHTML = stockRows + boardRows;
   }
 
   function setWatchOpen(on) {
@@ -4337,6 +4714,18 @@
           openKeyModal();
           return;
         }
+        var retryBtn = e.target.closest('[data-act="retry"]');
+        if (retryBtn) {
+          var s = state.stockSearch;
+          var q = s.q;
+          if (!q) return;
+          s.err = '';
+          s.items = [];
+          s.loading = true;
+          renderStockHits();
+          runStockSearch(q);
+          return;
+        }
         var row = e.target.closest('[data-idx]');
         if (!row) return;
         chooseStockHit(Number(row.dataset.idx));
@@ -4357,11 +4746,46 @@
       refreshSelectedStocks();
     });
 
+    /* 左侧板块：单击选中，450ms 内同一板块点第二下 = 双击，弹板块指数走势。
+       不用原生 dblclick：单击会 renderSide 重建 tbody 的行，第二下落在新的 <tr> 上，
+       dblclick 常常根本不触发（线上表现就是“双击没反应”），所以按「代码 + 时间」自己判定。 */
+    var sideClick = { code: '', ts: 0 };
     $('stkBoardBody').addEventListener('click', function (e) {
       var tr = e.target.closest('tr');
-      if (!tr) return;
-      selectBoard(tr.dataset.code, tr.dataset.name);
+      if (!tr || !tr.dataset.code) return;
+      var code = String(tr.dataset.code);
+      var name = tr.dataset.name || '';
+      var now = Date.now();
+      var isDouble = sideClick.code === code && (now - sideClick.ts) <= 450;
+      sideClick = { code: isDouble ? '' : code, ts: now };
+      if (isDouble) {
+        openBoardDetail(code, name, state.boardPeriod);
+        return;
+      }
+      selectBoard(code, name);
     });
+    /* 左侧板块右键：加入自选（同步到交易练习）/ 查看走势 */
+    $('stkBoardBody').addEventListener('contextmenu', function (e) {
+      var tr = e.target.closest('tr');
+      if (!tr || !tr.dataset.code) return;
+      e.preventDefault();
+      openBoardMenu(tr.dataset.code, tr.dataset.name, e.clientX, e.clientY);
+    });
+    $('stkBoardWatchBtn').addEventListener('click', function () {
+      var c = state.ctxBoard;
+      closeBoardMenu();
+      if (c && c.code) addBoardWatch(c.code, c.name);
+    });
+    $('stkBoardDetailBtn').addEventListener('click', function () {
+      var c = state.ctxBoard;
+      closeBoardMenu();
+      if (c && c.code) openBoardDetail(c.code, c.name, state.boardPeriod);
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest || !e.target.closest('#stkBoardMenu')) closeBoardMenu();
+    });
+    window.addEventListener('scroll', closeBoardMenu, true);
+    window.addEventListener('resize', closeBoardMenu);
     $$('#stkBoardWrap th.is-sortable').forEach(function (th) {
       th.addEventListener('click', function () {
         var key = th.dataset.sort;
@@ -4469,6 +4893,12 @@
     $('stkWatchBtn').addEventListener('click', toggleWatch);
     $('stkWatchClose').addEventListener('click', function () { setWatchOpen(false); });
     $('stkWatchList').addEventListener('click', function (e) {
+      var delBoard = e.target.closest('[data-del-board]');
+      if (delBoard) {
+        e.stopPropagation();
+        removeBoardWatch(delBoard.getAttribute('data-del-board'));
+        return;
+      }
       var del = e.target.closest('[data-del]');
       if (del) {
         e.stopPropagation();
@@ -4477,6 +4907,10 @@
       }
       var row = e.target.closest('.stk-watch__row');
       if (!row) return;
+      if (row.getAttribute('data-board')) {
+        openWatchBoard(row.getAttribute('data-code'), row.getAttribute('data-name'));
+        return;
+      }
       openWatchStock(row.getAttribute('data-code'), row.getAttribute('data-name'));
     });
     $('stkWatchList').addEventListener('keydown', function (e) {
@@ -4484,12 +4918,18 @@
       var row = e.target.closest('.stk-watch__row');
       if (!row) return;
       e.preventDefault();
+      if (row.getAttribute('data-board')) {
+        openWatchBoard(row.getAttribute('data-code'), row.getAttribute('data-name'));
+        return;
+      }
       openWatchStock(row.getAttribute('data-code'), row.getAttribute('data-name'));
     });
-    // 交易练习页删自选时会回写 stk_watchlist_v1，这边跟着收起来
+    // 交易练习页删自选时会回写 stk_watchlist_v1 / stk_board_watch_v1，这边跟着收起来
     window.addEventListener('storage', function (e) {
-      if (!e || e.key !== LS.watch) return;
+      if (!e) return;
+      if (e.key !== LS.watch && e.key !== LS.boardWatch) return;
       loadWatch();
+      loadBoardWatch();
       renderWatch();
     });
 
@@ -4618,6 +5058,7 @@
     loadPinned();
     loadSectorPrefs();
     loadWatch();
+    loadBoardWatch();
     state.sideCollapsed = !!readLS(LS.sideCollapsed, false);
     syncPeriodLabels();
     syncStockPeriodAvailability();
@@ -4635,7 +5076,7 @@
     renderWatch();
 
     var validCodes = {};
-    state.catalog.forEach(function (b) { validCodes[b.code] = 1; });
+    state.catalogAll.forEach(function (b) { validCodes[b.code] = 1; });
     var keptSel = state.sector.sel.filter(function (c) { return validCodes[c]; }).slice(0, RS_MAX);
     if (keptSel.length !== state.sector.sel.length) {
       state.sector.sel = keptSel;

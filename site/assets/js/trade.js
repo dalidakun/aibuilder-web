@@ -1290,6 +1290,77 @@
     return typeof n === 'string' ? n : '';
   }
 
+  /* 比价关系页「板块自选」：stk_board_watch_v1 里是 [{code,name}]，这里转成 BK 代码并入自选。 */
+  var LS_BOARD_WATCH = 'stk_board_watch_v1';
+  var LS_BOARD_SEEN = 'huideng.trade.boardSeen';
+
+  function readBoardWatch() {
+    var arr = readJSONLS(LS_BOARD_WATCH, []);
+    if (!Array.isArray(arr)) return [];
+    return arr.map(function (w) {
+      return { code: String((w && w.code) || ''), name: String((w && w.name) || '') };
+    }).filter(function (w) { return /^\d{6}$/.test(w.code); });
+  }
+
+  function loadBoardSeen() {
+    var arr = readJSONLS(LS_BOARD_SEEN, []);
+    return Array.isArray(arr) ? arr.filter(function (c) { return /^\d{6}$/.test(String(c)); }) : [];
+  }
+
+  /** 把比价关系页加的板块并入交易自选（只进不出，规则和股票自选一致）。 */
+  function importBoardWatch(opts) {
+    opts = opts || {};
+    var list = readBoardWatch();
+    if (!list.length) {
+      var emptySeen = loadBoardSeen();
+      if (emptySeen.length) writeLS(LS_BOARD_SEEN, '[]');
+      return 0;
+    }
+    ensureBoardNames();
+    var seen = loadBoardSeen();
+    var seenSet = {};
+    seen.forEach(function (c) { seenSet[c] = 1; });
+    var current = {};
+    list.forEach(function (w) { current[w.code] = 1; });
+    var nextSeen = seen.filter(function (c) { return current[c]; });
+    var added = 0;
+    list.forEach(function (w) {
+      var sym = boardSym(w.code);
+      if (!sym) return;
+      if (w.name) BOARD_NAMES[w.code] = w.name;
+      if (!seenSet[w.code]) {
+        if (state.watch.indexOf(sym) < 0) {
+          state.watch.push(sym);
+          added += 1;
+        }
+        nextSeen.push(w.code);
+      }
+    });
+    writeLS(LS_BOARD_SEEN, JSON.stringify(nextSeen));
+    if (added) {
+      saveWatch();
+      if (opts.render !== false) renderWatch();
+      if (opts.toast !== false) toast('已同步 ' + added + ' 个板块到模拟练习');
+    }
+    return added;
+  }
+
+  /** 交易自选里删掉板块时，同步从比价关系的板块自选里删掉。 */
+  function removeBoardWatchBySym(sym) {
+    if (!isBoardSym(sym)) return false;
+    var code = boardCode(sym);
+    var list = readBoardWatch();
+    if (!list.length) return false;
+    var next = list.filter(function (w) { return w.code !== code; });
+    if (next.length === list.length) return false;
+    writeLS(LS_BOARD_WATCH, JSON.stringify(next.map(function (w) {
+      return { code: w.code, name: w.name };
+    })));
+    var seen = loadBoardSeen().filter(function (c) { return c !== code; });
+    writeLS(LS_BOARD_SEEN, JSON.stringify(seen));
+    return true;
+  }
+
   /**
    * 把比价关系页的自选并入交易自选（只进不出）。
    * seen 记录已经处理过的代码：交易里手动删掉后，刷新不会又被加回来；
@@ -1495,9 +1566,11 @@
     if (i >= 0) {
       state.watch.splice(i, 1);
       var alsoStocks = removeStockWatchBySym(sym);
+      var alsoBoards = removeBoardWatchBySym(sym);
       saveWatch();
       renderWatch();
       if (alsoStocks) toast('已同步移出比价关系自选');
+      else if (alsoBoards) toast('已同步移出比价关系板块自选');
       if (symState.open) renderSymResults();
       return;
     }
@@ -1544,6 +1617,16 @@
     if (fab) fab.classList.toggle('is-on', mobile && state.watchOpen);
     if (empty) empty.hidden = state.watch.length > 0;
     if (!listEl) return;
+    // 自选里有板块但板块名还没加载（比如直接读的本地自选）：补一次名字再重画
+    if (!boardNamesRerender) {
+      var needNames = state.watch.some(function (s) {
+        return isBoardSym(s) && !BOARD_NAMES[boardCode(s)];
+      });
+      if (needNames) {
+        boardNamesRerender = true;
+        ensureBoardNames().then(function () { renderWatch(); });
+      }
+    }
     listEl.innerHTML = '';
     state.watch.forEach(function (sym, idx) {
       var sp = splitSymbol(sym);
@@ -1553,8 +1636,9 @@
       pick.type = 'button';
       pick.className = 'watch-row__sym' + (sym === state.symbol ? ' is-on' : '');
       pick.setAttribute('data-sym', sym);
-      // 只显示标的简称（不带计价货币后缀），价格和 24h 涨跌跟在后面
-      pick.innerHTML = '<b>' + sp.base + '</b>' +
+      // 只显示标的简称（不带计价货币后缀），板块标签紧跟名字，价格和 24h 涨跌靠右
+      var kindTag = isBoardSym(sym) ? '<em class="watch-row__tag">板块</em>' : '';
+      pick.innerHTML = '<span class="watch-row__title"><b>' + sp.base + '</b>' + kindTag + '</span>' +
         '<em class="watch-row__price" data-price="' + sym + '">' + priceText(sym) + '</em>' +
         '<em class="sym-chg ' + pctClass(sym) + '">' + pctText(sym) + '</em>';
       row.setAttribute('data-row-sym', sym);
@@ -1969,6 +2053,30 @@
     '1w': { p: 'day', kind: 'day', count: 640, g: 'week' },
     '1M': { p: 'day', kind: 'day', count: 640, g: 'month' }
   };
+  // 同花顺行业板块：免费接口只有 30 分钟 / 日 / 周 / 月四套原始数据，
+  // 其余周期（1h、2h、4h…、2d…10d）都在本地合并；1/3/5/15 分钟没有板块数据。
+  var BOARD_PERIOD = {
+    '30m': { path: '40', year: true },
+    '1h': { path: '40', year: true, g: 2 },
+    '2h': { path: '40', year: true, g: 4 },
+    '4h': { path: '40', year: true, g: 8 },
+    '6h': { path: '40', year: true, g: 12 },
+    '8h': { path: '40', year: true, g: 16 },
+    '10h': { path: '40', year: true, g: 20 },
+    '12h': { path: '40', year: true, g: 24 },
+    // 日线及以上：同花顺板块日线 last.js 只给 140 根，这里合并最近 12 个年份文件
+    // （约 1950 根、8 年），再在本地合成 2~10 日 / 周 / 月，根数才够看。
+    '1d': { daily: true },
+    '2d': { daily: true, g: 2 },
+    '3d': { daily: true, g: 3 },
+    '4d': { daily: true, g: 4 },
+    '5d': { daily: true, g: 5 },
+    '10d': { daily: true, g: 10 },
+    '1w': { daily: true, g: 'week' },
+    '1M': { daily: true, g: 'month' }
+  };
+  var BOARD_DAILY_YEARS = 12;
+  var boardDailyCache = {};
   var STOCK_HOT = ['SH600519', 'SZ000001', 'SZ300750', 'SH601318', 'SH600036',
     'SZ000858', 'SZ002594', 'SH601899', 'SH600900', 'SH688981'];
   var STOCK_HOT_HK = ['HK00700', 'HK09988', 'HK03690', 'HK01810', 'HK00005'];
@@ -1983,16 +2091,37 @@
     'US.TSLA.OQ': '特斯拉', 'US.BABA.N': '阿里巴巴'
   };
   var STOCK_NAMES = {};
+  /* 同花顺行业板块：BK+6 位代码 → 板块名，第一次用到时加载一次静态目录。 */
+  var BOARD_NAMES = {};
+  var boardNamesOnce = null;
+  var boardNamesRerender = false;
+  function ensureBoardNames() {
+    if (boardNamesOnce) return boardNamesOnce;
+    boardNamesOnce = fetch('assets/data/stock-boards.json', { cache: 'force-cache' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        (j && j.boards ? j.boards : []).forEach(function (b) {
+          if (b && b.code) BOARD_NAMES[b.code] = String(b.name || '');
+        });
+        return BOARD_NAMES;
+      })
+      .catch(function () { return BOARD_NAMES; });
+    return boardNamesOnce;
+  }
   var stockState = { results: [], token: 0, timer: 0, loading: false, poll: 0 };
 
-  /** A 股 / 港股 / 美股 三类；空串表示不是股票。 */
+  /** A 股 / 港股 / 美股 / 同花顺行业板块（BK+6 位代码）四类；空串表示不是股票/板块。 */
   function stockMarket(sym) {
     sym = String(sym || '');
     if (/^(SH|SZ|BJ)\d{6}$/.test(sym)) return 'A';
     if (/^HK\d{5}$/.test(sym)) return 'HK';
     if (/^US\.[A-Z0-9]+\.[A-Z0-9]+$/.test(sym)) return 'US';
+    if (/^BK\d{6}$/.test(sym)) return 'BK';
     return '';
   }
+  function isBoardSym(sym) { return stockMarket(sym) === 'BK'; }
+  function boardCode(sym) { return String(sym || '').slice(2); }
+  function boardSym(code) { return /^\d{6}$/.test(String(code || '')) ? 'BK' + code : ''; }
   function isStockSym(sym) { return !!stockMarket(sym); }
   function txCode(sym) { return String(sym || '').toLowerCase(); }
   /** 报价代码：A/港 lowercase；美股去掉交易所后缀（US.AAPL.OQ → usAAPL）。 */
@@ -2013,7 +2142,10 @@
   function stockCodeText(sym) {
     return stockMarket(sym) === 'US' ? String(sym).slice(3) : String(sym).slice(2);
   }
-  function stockName(sym) { return STOCK_NAMES[sym] || STOCK_HOT_NAMES[sym] || stockWatchName(sym) || ''; }
+  function stockName(sym) {
+    if (isBoardSym(sym)) return BOARD_NAMES[boardCode(sym)] || '';
+    return STOCK_NAMES[sym] || STOCK_HOT_NAMES[sym] || stockWatchName(sym) || '';
+  }
   function stockLabel(sym) {
     var n = stockName(sym);
     return n ? n + ' ' + stockCodeText(sym) : String(sym);
@@ -2022,17 +2154,26 @@
     return tab === 'stock' ? 'A' : tab === 'hk' ? 'HK' : tab === 'us' ? 'US' : '';
   }
   function stockMarketLabel(market) {
-    return market === 'HK' ? '港股' : market === 'US' ? '美股' : 'A股';
+    return market === 'HK' ? '港股' : market === 'US' ? '美股' : market === 'BK' ? '板块' : 'A股';
   }
   function stockHotList() {
     var m = symTabMarket(symState.tab);
     return m === 'HK' ? STOCK_HOT_HK.slice() : m === 'US' ? STOCK_HOT_US.slice() : STOCK_HOT.slice();
   }
-  /** 当前标的可用的周期表；A 股 20 档，港美 8 档。 */
+  /** 当前标的可用的周期表；A 股 20 档，港美 8 档，板块 16 档（1/3/5/15 分钟不显示）。 */
   function stockPeriodOf(iv, sym) {
     var m = stockMarket(sym || state.symbol);
+    if (m === 'BK') return BOARD_PERIOD[iv] || null;
     var table = m === 'A' ? STOCK_PERIOD : STOCK_PERIOD_OVERSEAS;
-    return table[iv] || null;
+    var p = table[iv] || null;
+    // A 股周线 / 月线改用腾讯原生 week / month：分别能拿 700 / 300+ 根，
+    // 比用日线合并（640 根日线只能合出 ~30 根月线）多得多；
+    // 港股 / 美股仍走日线合并，保留拆股对齐逻辑。
+    if (m === 'A' && p) {
+      if (iv === '1w') return { p: 'week', kind: 'day', count: 700, g: 1 };
+      if (iv === '1M') return { p: 'month', kind: 'day', count: 320, g: 1 };
+    }
+    return p;
   }
 
   /** smartbox 的返回是 v_hint="sh~600519~贵州茅台~gzmt~GP-A^hk~00700~腾讯控股~txkg~GP^..."。 */
@@ -2138,9 +2279,22 @@
 
   function fetchStockQuotes(symbols, done) {
     var syms = (symbols || []).filter(isStockSym);
-    if (!syms.length) { if (done) done([]); return; }
+    var boards = syms.filter(isBoardSym);
+    var stocks = syms.filter(function (s) { return !isBoardSym(s); });
+    var pending = (boards.length ? 1 : 0) + (stocks.length ? 1 : 0);
+    var rows = [];
+    function finish(list) {
+      rows = rows.concat(list || []);
+      pending -= 1;
+      if (pending <= 0 && done) done(rows);
+    }
+    if (boards.length) fetchBoardQuotes(boards, finish);
+    if (!stocks.length) {
+      if (!boards.length && done) done([]);
+      return;
+    }
     var map = {};
-    var codes = syms.map(function (s) {
+    var codes = stocks.map(function (s) {
       var q = quoteCode(s);
       map[q] = s;
       return q;
@@ -2151,23 +2305,55 @@
     }).then(function (buf) {
       var text = '';
       try { text = new TextDecoder('gbk').decode(buf); } catch (e) { text = ''; }
-      var rows = parseTxQuoteText(text, map);
-      rows.forEach(function (o) {
+      var list = parseTxQuoteText(text, map);
+      list.forEach(function (o) {
         state.pct[o.sym] = {
           pct: Number.isFinite(o.pct) ? o.pct : null,
           last: Number.isFinite(o.price) ? o.price : null,
           t: Date.now()
         };
       });
-      var cur = rows.filter(function (o) { return o.sym === state.symbol; })[0];
+      var cur = list.filter(function (o) { return o.sym === state.symbol; })[0];
       if (cur) {
         if (Number.isFinite(cur.price)) state.price = cur.price;
         if (Number.isFinite(cur.pct)) state.chartPct = cur.pct;
         updatePriceTag();
         refreshLegend();
       }
-      if (done) done(rows);
-    }).catch(function () { if (done) done([]); });
+      finish(list);
+    }).catch(function () { finish([]); });
+  }
+
+  /** 板块实时价 / 涨跌幅（10jqka realhead，免 Key）；拿不到就保持 --。 */
+  function fetchBoardQuotes(symbols, done) {
+    var list = (symbols || []).filter(isBoardSym);
+    if (!list.length) { if (done) done([]); return; }
+    Promise.all(list.map(function (sym) {
+      var url = 'https://d.10jqka.com.cn/v6/realhead/bk_' + boardCode(sym) + '/last.js';
+      return fetch(url, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (text) {
+        var m = String(text || '').match(/\(([\s\S]*)\)\s*;?\s*$/);
+        if (!m) return null;
+        var j;
+        try { j = JSON.parse(m[1]); } catch (e) { return null; }
+        var it = (j && j.items) || {};
+        var price = +it['10'];
+        var pct = +it['199112'];
+        if (!Number.isFinite(price) || price <= 0) return null;
+        var row = { sym: sym, price: price, pct: Number.isFinite(pct) ? pct : null };
+        state.pct[sym] = { pct: row.pct, last: price, t: Date.now() };
+        return row;
+      }).catch(function () { return null; });
+    })).then(function (rows) {
+      var hit = rows.filter(Boolean);
+      var cur = hit.filter(function (o) { return o.sym === state.symbol; })[0];
+      if (cur) {
+        state.price = cur.price;
+        if (Number.isFinite(cur.pct)) state.chartPct = cur.pct;
+        updatePriceTag();
+        refreshLegend();
+      }
+      if (done) done(hit);
+    });
   }
 
   function startStockPoll() {
@@ -2335,8 +2521,147 @@
     return out;
   }
 
+  /** 同花顺板块 K 线："时间,开,高,低,收,量,额" → 统一 bar（时间为秒）。 */
+  function parseBoardLine(text) {
+    var m = String(text || '').match(/\(([\s\S]*)\)\s*;?\s*$/);
+    if (!m) return [];
+    var j;
+    try { j = JSON.parse(m[1]); } catch (e) { return []; }
+    var out = [];
+    String(j && j.data ? j.data : '').split(';').forEach(function (x) {
+      if (!x) return;
+      var p = x.split(',');
+      if (p.length < 6) return;
+      var s = String(p[0] || '');
+      if (s.length < 8) return;
+      var y = +s.slice(0, 4);
+      var mo = +s.slice(4, 6) - 1;
+      var d = +s.slice(6, 8);
+      var hh = s.length >= 12 ? +s.slice(8, 10) : 0;
+      var mi = s.length >= 12 ? +s.slice(10, 12) : 0;
+      if (!(y > 1990 && mo >= 0 && mo <= 11 && d >= 1 && d <= 31)) return;
+      out.push({
+        time: new Date(y, mo, d, hh, mi).getTime() / 1000,
+        open: +p[1],
+        high: +p[2],
+        low: +p[3],
+        close: +p[4],
+        volume: +p[5] || 0
+      });
+    });
+    out.sort(function (a, b) { return a.time - b.time; });
+    return out;
+  }
+
+  /** 板块日线：合并最近 12 个年份文件（约 8 年 / 1900+ 根），按板块缓存 10 分钟。 */
+  function boardDailyHistory(sym) {
+    var hit = boardDailyCache[sym];
+    if (hit && Date.now() - hit.t < 10 * 60 * 1000) return Promise.resolve(hit.bars);
+    var code = boardCode(sym);
+    var nowYear = new Date().getFullYear();
+    var urls = [];
+    for (var i = 0; i < BOARD_DAILY_YEARS; i += 1) {
+      urls.push('https://d.10jqka.com.cn/v6/line/bk_' + code + '/01/' + (nowYear - i) + '.js');
+    }
+    return Promise.all(urls.map(function (u) {
+      return fetch(u, { cache: 'force-cache' })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (txt) { return txt ? parseBoardLine(txt) : []; })
+        .catch(function () { return []; });
+    })).then(function (lists) {
+      var map = {};
+      lists.forEach(function (list) {
+        list.forEach(function (b) { map[b.time] = b; });
+      });
+      var bars = Object.keys(map).map(function (k) { return map[k]; })
+        .sort(function (a, b) { return a.time - b.time; });
+      if (bars.length) boardDailyCache[sym] = { t: Date.now(), bars: bars };
+      return bars;
+    });
+  }
+
+  function fetchBoardBars(sym, iv) {
+    var p = BOARD_PERIOD[iv];
+    if (!p) return Promise.reject(new Error('unsupported period'));
+    if (p.daily) return boardDailyHistory(sym);
+    var base = 'https://d.10jqka.com.cn/v6/line/bk_' + boardCode(sym) + '/' + p.path + '/';
+    // 30 分钟系列用「当年文件」拿全年的，拿不到再退回最近 140 根
+    var urls = p.year
+      ? [base + new Date().getFullYear() + '.js', base + 'last.js']
+      : [base + 'last.js'];
+    return new Promise(function (resolve) {
+      var i = 0;
+      function next() {
+        if (i >= urls.length) { resolve([]); return; }
+        var url = urls[i++];
+        fetch(url, { cache: 'no-store' })
+          .then(function (r) { return r.text(); })
+          .then(function (text) {
+            var bars = parseBoardLine(text);
+            if (bars.length) resolve(bars);
+            else next();
+          })
+          .catch(next);
+      }
+      next();
+    });
+  }
+
+  function loadBoardBars(iv, seq, sym) {
+    var p = BOARD_PERIOD[iv] || {};
+    return fetchBoardBars(sym, iv).then(function (bars) {
+      if (iv !== state.iv || seq !== state.seq || state.symbol !== sym) return;
+      if (p.g) bars = groupStockBars(bars, p.g);
+      if (!bars.length) throw new Error('empty');
+      state.bars = bars.slice(-limitOf(iv));
+      if (state.bars.length < PAGE / 2) {
+        state.view = null;
+        state.firstLoad = true;
+      }
+      chartSet(state.bars);
+      hideMsg();
+      refreshLegend();
+      settleView();
+    });
+  }
+
+  /** 合并周期（2d/3d/4d/5d/10d）要多拿几页日线，否则根数只有日线的 1/N。 */
+  var stockDailyCache = {};
+  var STOCK_DAY_BAR = 640;
+  function fetchStockDailyPages(sym, pages) {
+    var key = sym + ':' + pages;
+    var hit = stockDailyCache[key];
+    if (hit && Date.now() - hit.t < 10 * 60 * 1000) return Promise.resolve(hit.bars);
+    var code = klineCode(sym);
+    var want = Math.max(1, Math.min(12, pages));
+    var today = Date.now();
+    var jobs = [];
+    for (var k = 0; k < want; k += 1) {
+      // 一页 640 根日线≈2.3 年；按 840 天往后推，页与页之间留一点重叠，避免接缝处丢几天
+      var d = new Date(today - k * 840 * 86400000);
+      var endDate = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      var url = 'https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=' +
+        code + ',day,,' + endDate + ',' + STOCK_DAY_BAR;
+      jobs.push(fetch(url, { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return parseStockBars(j, sym, { p: 'day', kind: 'day' }); })
+        .catch(function () { return []; }));
+    }
+    return Promise.all(jobs).then(function (lists) {
+      var map = {};
+      lists.forEach(function (list) {
+        (list || []).forEach(function (b) { map[b.time] = b; });
+      });
+      var bars = Object.keys(map).map(function (t) { return map[t]; })
+        .sort(function (a, b) { return a.time - b.time; });
+      if (bars.length) stockDailyCache[key] = { t: Date.now(), bars: bars };
+      return bars;
+    });
+  }
+
   function loadStockBars(iv, seq) {
     var sym = state.symbol;
+    if (isBoardSym(sym)) return loadBoardBars(iv, seq, sym);
     var p = stockPeriodOf(iv, sym);
     if (!p) return Promise.reject(new Error('unsupported period'));
     // 上证指数月线直接用腾讯的 month 字段，能拿到 1990 年以来的全历史；
@@ -2345,12 +2670,20 @@
       p = { p: 'month', kind: 'day', count: 500, g: 1 };
     }
     var code = klineCode(sym);
-    var url = p.kind === 'min'
-      ? 'https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=' + code + ',' + p.p + ',,' + p.count
-      : 'https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=' + code + ',' + p.p + ',,,' + p.count;
-    return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    // 合并周期：按 g 多拉几页日线，让 2d~10d 的根数和日线差不多
+    var multiPage = p.p === 'day' && typeof p.g === 'number' && p.g > 1;
+    var barsPromise = multiPage
+      ? fetchStockDailyPages(sym, Math.min(10, Math.round(p.g)))
+      : fetch(
+        p.kind === 'min'
+          ? 'https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=' + code + ',' + p.p + ',,' + p.count
+          : 'https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=' + code + ',' + p.p + ',,,' + p.count,
+        { cache: 'no-store' }
+      ).then(function (r) { return r.json(); }).then(function (j) { return parseStockBars(j, sym, p); });
+
+    return barsPromise.then(function (raw) {
       if (iv !== state.iv || seq !== state.seq || state.symbol !== sym) return;
-      var bars = parseStockBars(j, sym, p);
+      var bars = raw;
       // 港美日线不复权，先对齐拆股，再合并周/月/2d/3d/4d/5d/10d
       if (stockMarket(sym) !== 'A') bars = adjustStockSplits(bars);
       bars = groupStockBars(bars, p.g);
@@ -2400,6 +2733,12 @@
     fetchStockQuotes([sym], function () { renderWatch(); refreshLegend(); });
     startStockPoll();
     var market = stockMarket(sym);
+    if (market === 'BK') {
+      // 板块名要等静态目录回来，到了再刷一次标题 / 自选
+      ensureBoardNames().then(function () { setSymbolUI(); renderWatch(); });
+      toast('板块走势只读（60 分钟 / 日 / 周 / 月），模拟下单仍只做 BTCUSDT');
+      return;
+    }
     toast(market === 'A'
       ? '股票走势只读，模拟下单仍只做 BTCUSDT'
       : (market === 'HK' ? '港股' : '美股') + '走势只读，暂只支持日/周线；模拟下单仍只做 BTCUSDT');
@@ -2410,12 +2749,20 @@
     var box = $('tf');
     if (!box) return;
     var stock = isStockSym(state.symbol);
+    var board = isBoardSym(state.symbol);
     Array.prototype.forEach.call(box.querySelectorAll('button[data-iv]'), function (b) {
       var iv = b.getAttribute('data-iv');
       var ok = !stock || !!stockPeriodOf(iv, state.symbol);
       b.disabled = !ok;
       b.classList.toggle('is-on', iv === state.iv);
       b.classList.toggle('is-off', !ok);
+      // 板块没有 1/3/5/15 分钟数据：这几档直接不显示（而不是置灰）；
+      // 6 小时以上的分钟数据只有今年，根数会明显少，加个悬停说明
+      var hide = board && !ok;
+      b.hidden = hide;
+      if (board && ok && (iv === '6h' || iv === '8h' || iv === '10h' || iv === '12h')) {
+        b.title = '板块的分钟数据只有今年这 10 个月左右，这几档 K 线根数会偏少';
+      } else b.removeAttribute('title');
     });
   }
 
@@ -4093,10 +4440,65 @@
     return autoLinePixelLogical(autoLogicalAtMonth(month), p);
   }
 
+  /** 自动直线只属于 BTC / 上证指数：其它标的（股票、板块、山寨币）一律不画、不响应。 */
+  function autoLineAllowed() {
+    return !!autoCfg();
+  }
+
+  /** 自动直线是按「月」定位的长期线：只在日线及以上周期显示，分钟/小时图上不画也不参与价格轴。 */
+  function autoLinePeriodOk() {
+    return (TF_MS[state.iv] || 0) >= 86400000;
+  }
+
+  /**
+   * 把自动直线在当前可视区间里的价格并进价格轴，否则放大走势后
+   * 价格轴只按可见 K 线缩放，直线跑到画面外就看不见了。
+   */
+  function autoScaleInfo() {
+    var c = autoCfg();
+    if (!c || !Draw.autoKs.length || !Chart.chart || !state.bars.length) return null;
+    if (!autoLinePeriodOk()) return null;
+    var lr = null;
+    try { lr = Chart.chart.timeScale().getVisibleLogicalRange(); } catch (e) {}
+    if (!lr || !isFinite(lr.from) || !isFinite(lr.to)) return null;
+    var i0 = Math.max(0, Math.ceil(lr.from));
+    var i1 = Math.min(state.bars.length - 1, Math.floor(lr.to));
+    if (i1 < i0) return null;
+    function monthsAt(t) {
+      var d = new Date(t * 1000);
+      return (d.getFullYear() - c.epochY) * 12 + (d.getMonth() - c.epochM) + (d.getDate() - 1) / 30;
+    }
+    var xs = [monthsAt(state.bars[i0].time), monthsAt(state.bars[i1].time)];
+    var min = Infinity;
+    var max = -Infinity;
+    Draw.autoKs.forEach(function (entry) {
+      var k = autoSlopeOf(entry);
+      if (!isFinite(k)) return;
+      xs.forEach(function (x) {
+        var v = c.y0 + c.scale * k * x;
+        if (!isFinite(v)) return;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      });
+    });
+    if (!isFinite(min) || !isFinite(max)) return null;
+    return { minValue: min, maxValue: max };
+  }
+
+  /** 让价格轴重新算一次（加了 / 删了自动直线之后调用）。 */
+  function refreshAutoScale() {
+    try {
+      var ts = Chart.chart && Chart.chart.timeScale();
+      if (!ts) return;
+      var r = ts.getVisibleLogicalRange();
+      if (r && ts.setVisibleLogicalRange) ts.setVisibleLogicalRange(r);
+    } catch (e) {}
+  }
+
   /** 右键命中自动直线：只在射线上、离鼠标 9px 内算命中。 */
   function autoLineAtPoint(clientX, clientY) {
     var c = autoCfg();
-    if (!c || Draw.hidden || !Draw.autoKs.length || !Draw.canvas) return null;
+    if (!c || !autoLinePeriodOk() || Draw.hidden || !Draw.autoKs.length || !Draw.canvas) return null;
     var origin = autoLinePixelLogical(autoOriginLogical(), c.y0);
     if (!origin) return null;
     var r = Draw.canvas.getBoundingClientRect();
@@ -4128,7 +4530,7 @@
   /** 所有自动直线都从各自标的的交叉点向右发射。 */
   function drawAutoLines(w, h) {
     var c = autoCfg();
-    if (!c || !Draw.autoKs.length) return;
+    if (!c || !autoLineAllowed() || !autoLinePeriodOk() || !Draw.autoKs.length) return;
     var l0 = autoOriginLogical();
     var origin = autoLinePixelLogical(l0, c.y0);
     Draw.autoKs.forEach(function (entry, i) {
@@ -4355,6 +4757,7 @@
     Draw.autoKs.push({ k: k, raw: raw });
     saveAutoKs(Draw.autoKs);
     closeAutoLineDlg();
+    refreshAutoScale();
     if (Chart.ready) drawRedraw();
     toast('已添加自动直线：k=' + raw);
   }
@@ -4403,6 +4806,7 @@
       if (pos >= 0) Draw.autoKs.splice(pos, 1);
       saveAutoKs(Draw.autoKs);
       closeMenus();
+      refreshAutoScale();
       drawRedraw();
       toast('已删除自动直线 k=' + raw);
     };
@@ -5699,7 +6103,26 @@
         priceLineWidth: 1,
         priceLineStyle: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2,
         priceLineColor: '#8A7F68',
-        lastValueVisible: false
+        lastValueVisible: false,
+        // 自动直线（BTC / 上证指数，且只在日线及以上）也算进价格轴，放大后不会跑出画面；
+        // 但绝不允许它把价格轴撑得离谱地把 K 线压扁
+        autoscaleInfoProvider: function (baseFn) {
+          var base = null;
+          try { base = typeof baseFn === 'function' ? baseFn() : null; } catch (e) { base = null; }
+          if (!base || !base.priceRange) return base;
+          var bLo = base.priceRange.minValue;
+          var bHi = base.priceRange.maxValue;
+          var span = Math.max(1e-9, bHi - bLo);
+          var extra = null;
+          try { extra = autoScaleInfo(); } catch (e) { extra = null; }
+          if (!extra) return base;
+          // 线离可见 K 线超过 3 倍波动区间，或并入后区间被撑大 2.2 倍以上，都不并入
+          if (extra.maxValue < bLo - span * 3 || extra.minValue > bHi + span * 3) return base;
+          var lo = Math.min(bLo, extra.minValue);
+          var hi = Math.max(bHi, extra.maxValue);
+          if (hi - lo > span * 2.2) return base;
+          return { priceRange: { minValue: lo, maxValue: hi }, margins: base.margins };
+        }
       });
 
       Chart.vol = Chart.chart.addHistogramSeries({
@@ -6917,7 +7340,13 @@
     if (!state.view) return false;
     // 历史是整页拉回来的（PAGE 根）。不足半页多半是换周期后 WS 先推来的一两根，
     // 拿它换算时间没有意义，先留着视口，等整页数据到了再还原。
-    if (!Chart.chart || state.bars.length < PAGE / 2) return false;
+    if (!Chart.chart) return false;
+    if (state.bars.length < PAGE / 2) {
+      // 这个周期本来就没几根（月线/多日线）：旧视口比数据还宽，
+      // 留着只会得到「左边一大片空地」，直接丢掉让 settleView 铺满
+      state.view = null;
+      return false;
+    }
     var v = state.view;
     state.view = null; // 只还原一次；之后 WS 推送、补历史仍按原来的逻辑保持视口
 
@@ -6926,6 +7355,9 @@
 
     // 视口宽度（根数）按原样保留：它就是蜡烛宽度，不能因为数据不够就先改它
     var count = v.count;
+    // 上一个周期的视口比这个周期全部数据还宽（比如 1 分钟切月线），
+    // 还原出来左边是一大片空地、K 线挤在右边，不如直接铺满
+    if (!(count > 0) || count > state.bars.length) return false;
     var to;
     if (v.atEnd) {
       // 右边界原来在最新一根右侧：把这段留白按同样的根数搬过来，
@@ -8465,7 +8897,7 @@
   var LS_RISK_R = 'huideng.trade.riskr';
   var CALC_STOP_DEFAULT = '2'; // 止损距离的初始值（不记忆）
   var calcManualCapital = '';  // 手填的初始资金（空 = 跟随总资产）
-  var posCalcOpen = false;     // 仓位计算默认折叠
+  var posCalcOpen = false;    // 仓位计算默认折叠（和账户概览一样，点标题栏才展开）
 
   function setPosCalcOpen(open) {
     posCalcOpen = !!open;
@@ -8473,6 +8905,8 @@
     var toggle = $('posCalcToggle');
     if (body) body.hidden = !posCalcOpen;
     if (toggle) toggle.setAttribute('aria-expanded', posCalcOpen ? 'true' : 'false');
+    // 和账户概览互斥：两个都是向上弹的浮层，同时开会叠在一起
+    if (posCalcOpen && acctOpen) setAcctOpen(false);
     // 手机上两个浮层互斥：展开仓位计算时收起自选
     if (posCalcOpen && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
       state.watchOpen = false;
@@ -8538,13 +8972,33 @@
     }
   }
 
+  /* 账户概览：默认折叠成一行「账户」，点开是向上弹出的悬浮层，不挤占布局 */
+  var acctOpen = false;
+  function setAcctOpen(open) {
+    acctOpen = !!open;
+    var body = $('acctBody');
+    var toggle = $('acctToggle');
+    if (body) body.hidden = !acctOpen;
+    if (toggle) toggle.setAttribute('aria-expanded', acctOpen ? 'true' : 'false');
+    // 和仓位计算互斥：两个都是向上弹的浮层，同时开会叠在一起
+    if (acctOpen && posCalcOpen) setPosCalcOpen(false);
+  }
+
+  function initAcctDock() {
+    var toggle = $('acctToggle');
+    if (toggle) {
+      toggle.addEventListener('click', function () { setAcctOpen(!acctOpen); });
+    }
+    setAcctOpen(false);
+  }
+
   function initPosCalc() {
     var cap = $('calcCapital');
     var risk = $('calcRisk');
     var stop = $('calcStop');
     if (!risk || !stop) return;
 
-    // 和自选一样默认折叠在底部，点标题栏才展开
+    // 默认折叠（和账户概览一样），点标题栏展开
     var posCalcToggle = $('posCalcToggle');
     if (posCalcToggle) {
       posCalcToggle.addEventListener('click', function () {
@@ -9434,8 +9888,9 @@
     window.addEventListener('focus', cloudWatchPull);
     // 比价关系页（首页内嵌 iframe 或另一个标签页）加/删自选时，实时并进来
     window.addEventListener('storage', function (e) {
-      if (!e || e.key !== LS_STOCK_WATCH) return;
-      importStockWatch();
+      if (!e) return;
+      if (e.key === LS_STOCK_WATCH) importStockWatch();
+      else if (e.key === LS_BOARD_WATCH) importBoardWatch();
     });
     if (document.addEventListener) {
       document.addEventListener('visibilitychange', function () {
@@ -9449,6 +9904,7 @@
 
     // 持仓概览下面的仓位计算
     initPosCalc();
+    initAcctDock();
 
     // 走势图上的浮动持仓小卡片
     initChartPosCard();
@@ -10133,8 +10589,8 @@
   function switchInterval(iv) {
     // 兜底：周期不在该市场的表里就退回日线
     if (isStockSym(state.symbol) && !stockPeriodOf(iv)) iv = '1d';
-    // 先记住当前视口（时间区间），新周期的数据到了原地还原。
-    // 加载失败重试时 state.bars 已经清空，不会把刚记下的视口覆盖掉。
+    // 先记住当前视口（时间区间），新周期的数据到了原地还原；
+    // 板块也和 BTC / 股票一样，切周期保持当前位置、只是把走势放大缩小。
     if (state.bars.length > 2) {
       var keep = captureView();
       if (keep) state.view = keep;
@@ -10172,6 +10628,7 @@
     state.watch = loadWatch();
     // 比价关系页加的自选，首次打开交易页时并进来（静默，等 renderAll 统一画）
     importStockWatch({ render: false, toast: false });
+    importBoardWatch({ render: false, toast: false });
     state.watchOpen = false; // 自选默认折叠，点标题栏展开
 
     // 指标偏好要在建图之前读，均线列表 / 成交量 / MACD 的初始状态才对

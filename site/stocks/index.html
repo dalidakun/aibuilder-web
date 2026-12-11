@@ -41,7 +41,7 @@
 
 <main class="stk-main" id="stkMain">
   <div class="stk-layout">
-    <aside class="stk-side" aria-label="行业板块与周期">
+    <aside class="stk-side" aria-label="细分行业板块与周期">
       <button id="stkSideExpand" class="stk-side-rail" type="button" aria-label="展开板块" title="展开板块">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         <span class="stk-rail-label">板块</span>
@@ -291,6 +291,12 @@
   <button id="stkCompareUnpin" type="button" role="menuitem" data-act="unpin">取消置顶</button>
   <button id="stkCompareBottom" type="button" role="menuitem" data-act="bottom">移到底部</button>
   <button id="stkCompareRestore" type="button" role="menuitem" data-act="restore">移回上方</button>
+</div>
+
+<div id="stkBoardMenu" class="stk-ctxmenu" role="menu" hidden>
+  <div id="stkBoardMenuTitle" class="stk-ctxmenu__title"></div>
+  <button id="stkBoardWatchBtn" type="button" role="menuitem">加入自选</button>
+  <button id="stkBoardDetailBtn" type="button" role="menuitem">查看走势</button>
 </div>
 
 <div id="stkWatchPane" class="stk-watch" role="region" aria-label="自选" hidden>
