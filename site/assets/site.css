@@ -1656,11 +1656,10 @@ a:hover {
     display: flex;
     height: var(--bnav-h);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: rgba(255, 253, 246, 0.97);
+    /* 和顶部导航同一层米黄纸色，不用近白，避免在纸底上发亮 */
+    background: var(--nav-bg);
     border-top: 1px solid var(--border-soft);
-    box-shadow: 0 -8px 24px rgba(36, 31, 22, 0.08);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    box-shadow: 0 -6px 18px rgba(36, 31, 22, 0.10);
   }
 
   .bottomnav__item {

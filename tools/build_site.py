@@ -793,7 +793,10 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     }});
   }})();
   </script>
-  <script>
+</header>
+{bottom_nav}
+{stocks_sheet}
+<script>
   (function () {{
     var sheet = document.getElementById('stocksSheet');
     var trigger = document.querySelector('.bottomnav [data-stock-sheet]');
@@ -820,10 +823,7 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
       if (!sheet.hidden && window.innerWidth > 760) setSheet(false);
     }});
   }})();
-  </script>
-</header>
-{bottom_nav}
-{stocks_sheet}"""
+  </script>"""
 
 
 # --------------------------------------------------------------------------

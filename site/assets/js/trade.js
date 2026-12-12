@@ -10722,7 +10722,7 @@
   var PANES = [
     { key: 'trade', pane: 'tradePane', hash: '' },
     { key: 'chan', pane: 'chanPane', frame: 'chanFrame', url: 'chan/index.html?embed=1', hash: '#chan' },
-    { key: 'stocks', pane: 'stocksPane', frame: 'stocksFrame', url: 'stocks/index.html?embed=1', hash: '#stocks' },
+    { key: 'stocks', pane: 'stocksPane', frame: 'stocksFrame', url: 'stocks/compare/index.html?embed=1#mid', hash: '#stocks' },
     { key: 'app', pane: 'appPane', frame: 'appFrame', url: 'app/index.html', hash: '#app' }
   ];
   var PaneView = { index: 0, loaded: {} };
@@ -10868,11 +10868,18 @@
     // 就会被浏览器和 CDN 缓存住（html 的 max-age 是 5 分钟、边缘 10 分钟），
     // 改完页面用户还看到旧版。app 页再额外吃 build 生成的 APP_VER：
     // 只改文案时 css/js 指纹不变，靠它换 URL 才能立刻生效。
+    // 注意哈希（如 #mid）要留在最后，版本参数只能插在 ? / & 部分。
+    var hash = '';
+    var hashAt = url.indexOf('#');
+    if (hashAt >= 0) {
+      hash = url.slice(hashAt);
+      url = url.slice(0, hashAt);
+    }
     if (item.key === 'stocks' || item.key === 'chan' || item.key === 'app') {
       var ver = item.key === 'app' ? (cfg.appVer || assetVer()) : assetVer();
       if (ver) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(ver);
     }
-    frame.src = (cfg.rel || '') + url;
+    frame.src = (cfg.rel || '') + url + hash;
   }
 
   function setPane(index, push) {

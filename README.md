@@ -16,7 +16,7 @@
 | `site/index.html` | 首页（BTC 行情 / 模拟盘），`#app` 是燃灯 App 视图（iframe 到 `site/app/`） |
 | `site/download.html`、`site/app/` | 下载页与 App 介绍页 |
 | `site/post.html`、`site/note.html`、`site/notes/`、`site/review/`、`site/trade/`、`site/changelog.html` | 分享落地页、交易笔记、复盘、行情子页、更新日志 |
-| `site/stocks/`、`site/stocks/{short,compare}/`、`site/assets/js/stocks.js`、`site/assets/stocks.css` | 选股工具菜单：入口页 `/stocks/` 三张工具卡；短线机会 `/stocks/short/`；个股性价比 / 板块潜力共用 `/stocks/compare/`（`#stock` / `#sector` 切换右侧，左侧同一板块列表），纯前端。短线机会 = |日线偏离| × |周线偏离| = 走势强度（双正为正、其余为负，数值不带 %；正数越大越强、负数绝对值越大越弱），左侧板块显示日线 / 周线 / 强度，点板块在右侧列出成分股；个股性价比 / 板块潜力共用左侧 257 个细分行业板块（884xxx 三级 + 最细一级 881xxx 二级，一只股票只落一个板块），左侧固定显示日线 / 周线偏离（和短线机会一样，去掉强度列），支持名称 / 代码 / 拼音首字母搜索，固定 MA250；比价表右键置顶/取消置顶/移到底部/移回上方；个股双击看不复权走势（带 5 年指标，默认折叠）；左侧栏可折叠；数据源与缓存见 `docs/A股比价网页版.md` |
+| `site/stocks/`、`site/stocks/{short,compare}/`、`site/assets/js/stocks.js`、`site/assets/stocks.css` | 选股工具菜单：不再有 `/stocks/` 总览页（该地址直接跳到中线临界点）；短线机会 `/stocks/short/`；个股性价比 / 板块潜力共用 `/stocks/compare/`（`#stock` / `#sector` 切换右侧，左侧同一板块列表），纯前端。短线机会 = |日线偏离| × |周线偏离| = 走势强度（双正为正、其余为负，数值不带 %；正数越大越强、负数绝对值越大越弱），左侧板块显示日线 / 周线 / 强度，点板块在右侧列出成分股；个股性价比 / 板块潜力共用左侧 257 个细分行业板块（884xxx 三级 + 最细一级 881xxx 二级，一只股票只落一个板块），左侧固定显示日线 / 周线偏离（和短线机会一样，去掉强度列），支持名称 / 代码 / 拼音首字母搜索，固定 MA250；比价表右键置顶/取消置顶/移到底部/移回上方；个股双击看不复权走势（带 5 年指标，默认折叠）；左侧栏可折叠；数据源与缓存见 `docs/A股比价网页版.md` |
 | `site/assets/data/stock-boards.json` | 行业板块静态目录（320 个原始板块，带 `sub` 的 881xxx 表示可下钻到列出的三级行业；无 Key 时兜底） |
 | `site/community.template.html` + `site/data/communities.json` | 20 个栏目邀请页（构建时生成 20 页） |
 | `site/chan.template.html` + `site/data/chan-lessons.json` | 缠论读书会（108 课），含右上角整屏教学白板 |
@@ -71,10 +71,10 @@ tcb fn code update api --dir cloudfunctions/api -e randeng-d8gs968w22a3d98e8
   入口和面板写在 `site/chan.template.html`，内容存浏览器 `localStorage["chan:wb:v1"]`，
   详见 `docs/缠论读书会-页面说明.md`
 - 行情 / 交易 / 复盘页：`site/trade/`、`site/index.html`、`site/assets/js/trade.js`
-- A股比价页（菜单名「选股工具」）：入口 `site/stocks/index.html`；短线走势类型 `site/stocks/short/index.html`；中线临界点 / 个股性价比 / 板块潜力共用 `site/stocks/compare/index.html`（`#mid` / `#stock` / `#sector`）；`site/stocks/sector/index.html` 只做旧地址跳转 + `site/assets/{stocks.css,js/stocks.js,data/stock-boards.json,data/stock-initials.json}`，
+- A股比价页（菜单名「选股工具」）：不再有总览页，`site/stocks/index.html` 只做 `/stocks/` → `/stocks/compare/#mid` 跳转；短线走势类型 `site/stocks/short/index.html`；中线临界点 / 个股性价比 / 板块潜力共用 `site/stocks/compare/index.html`（`#mid` / `#stock` / `#sector`）；`site/stocks/sector/index.html` 只做旧地址跳转 + `site/assets/{stocks.css,js/stocks.js,data/stock-boards.json,data/stock-initials.json}`，
   短线走势类型左侧板块显示日线 / 周线偏离与 |日线偏离| × |周线偏离| 强度，右侧列成分股；中线临界点左侧改成按「主板 / 创业板 / 科创板 + 日线 / 周线」分区的股票偏离度（先选分区再选周期，一次只算一份，当天缓存、可暂停 / 断点续算）、右侧是选中个股同周期的 K 线（和双击弹窗同一套），板块潜力仍是板块 ÷ 沪深300 曲线；个股性价比左侧只显示板块名，右侧是财务指标表；板块工具共用 257 个细分板块、固定 MA250；比价表右键置顶/取消置顶/移到底部/移回上方；个股双击看不复权走势（短线走势类型 / 个股性价比都带 5 年指标，默认折叠）；左侧栏可折叠；板块 / 个股都支持名称、代码、拼音首字母搜索，个股首字母索引由 `tools/build_stock_initials.py` 生成；数据源与缓存见 `docs/A股比价网页版.md`
 - 首页左右轨道：`site/index.html` 的 `stocksPane` + `site/assets/js/trade.js` 的 `PANES`（选股工具作为第四页）
-- 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `SIDE_SUBMENUS` / `NAV_CURRENT`（新增页面或子菜单时一起改）；**手机端（≤760px）四个主入口自动变成底部 App 式导航**（`render_side` 生成的 `.bottomnav`，样式在 `site/assets/site.css`），顶部只留 logo 和账户；「选股工具」下带四个大区块子菜单：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力，桌面悬停、触屏点菜单本身展开；左侧 logo 是 `site/assets/site-logo.png`（手机只露左边圆形标），账户头像在右侧边缘
+- 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `SIDE_SUBMENUS` / `NAV_CURRENT`（新增页面或子菜单时一起改）；**手机端（≤760px）四个主入口自动变成底部 App 式导航**（`render_side` 生成的 `.bottomnav`，样式在 `site/assets/site.css`），顶部只留 logo 和账户；「选股工具」下带四个大区块子菜单：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力，桌面悬停、触屏点菜单本身展开；**手机端点底部「选股工具」会从底部往上弹出四个工具名（不带说明，`.stocksheet`），点名字直接进对应工具，不再进 `/stocks/` 总览页**；左侧 logo 是 `site/assets/site-logo.png`（手机只露左边圆形标），账户头像在右侧边缘
 - 安装到桌面（PWA）：`tools/build_site.py` 的 `pwa_manifest()` / `pwa_sw_js()` 生成 `manifest.json` 与 `sw.js`，
   构建末尾由 `inject_pwa()` 给所有页面注入 manifest、安装脚本和 iOS 主屏幕 meta；
   交互在 `site/assets/js/pwa.js`，头像菜单里的入口在 `TRADE_ACCOUNT_SIDE`（`data-act="install"`）。
