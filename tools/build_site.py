@@ -31,11 +31,14 @@ import sys
 import zipfile
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
     _HAS_PIL = True
 except ImportError:  # 缺 Pillow 就照原样复制，页面里仍是 .png
     Image = None
+    ImageChops = None
+    ImageDraw = None
+    ImageFilter = None
     _HAS_PIL = False
 
 # Windows 控制台默认 GBK，中文输出会直接抛 UnicodeEncodeError（报错信息走 stderr）。
@@ -540,7 +543,8 @@ SIDE_ICONS = {
         ' 1.5-1.3 3.6-1.9 6.4-1.9V4.7c-2.8 0-4.9.6-6.4 1.9Z"/><path d="M12 6.6V20"/>'
     ),
     "stocks": (
-        '<path d="m12 4.2 2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.7 5.2-.8z"/>'
+        '<circle cx="10.4" cy="10.4" r="6.2"/><path d="m15.1 15.1 4.7 4.7"/>'
+        '<path d="m7.4 12.6 1.9-2.4 1.7 1.4 2.1-3"/>'
     ),
     "app": (
         '<path d="M12 3.6 20 7.3l-8 3.7-8-3.7z"/><path d="M4 12l8 3.7 8-3.7"/>'
@@ -551,9 +555,19 @@ SIDE_ICONS = {
 SIDE_LINKS = (
     ("trade", "index.html", "模拟练习", ""),
     ("chan", "chan/index.html", "缠中说禅", ""),
-    ("stocks", "stocks/index.html", "比价关系", ""),
+    ("stocks", "stocks/index.html", "选股工具", ""),
     ("app", "index.html#app", "大正藏经", ""),
 )
+
+# 四个工具各自一个独立页面：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力。
+SIDE_SUBMENUS = {
+    "stocks": (
+        ("short", "短线走势类型", "筛选分钟级别的短线机会", "stocks/short/index.html"),
+        ("mid", "中线临界点", "寻找中长线即将启动的股票", "stocks/compare/#mid"),
+        ("stock", "个股性价比", "同一板块个股性价比比较", "stocks/compare/#stock"),
+        ("sector", "板块潜力", "找到有潜力的活跃板块", "stocks/compare/#sector"),
+    ),
+}
 
 # 哪个页面高亮哪一项
 # 交易复盘（review/index.html）不再进菜单：它现在挂在交易练习页右下角按钮上，
@@ -563,6 +577,9 @@ NAV_CURRENT = {
     "review/index.html": "trade",
     "chan/index.html": "chan",
     "stocks/index.html": "stocks",
+    "stocks/short/index.html": "stocks",
+    "stocks/compare/index.html": "stocks",
+    "stocks/sector/index.html": "stocks",
     "app/index.html": "app",
 }
 
@@ -584,6 +601,23 @@ TRADE_ACCOUNT_SIDE = """<div class="topnav__account">
         </div>
         <button type="button" role="menuitem" data-act="login" id="menuLogin">登录 / 注册</button>
         <button type="button" role="menuitem" data-act="logout" id="menuLogout" hidden>退出登录</button>
+        <button type="button" role="menuitem" data-act="install" id="menuInstall" class="acct-menu__install">安装到桌面</button>
+      </div>
+    </div>"""
+
+# 选股工具等静态页的右上角账户菜单：点头像只展开菜单，不再直接跳回首页。
+# 首页仍用 TRADE_ACCOUNT_SIDE，由 trade.js 绑定完整账户逻辑。
+STATIC_ACCOUNT_MENU = """<div class="topnav__account topnav__account--static" data-static-account>
+      <button type="button" class="avatar-btn" id="btnMenu" aria-label="账户菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu">
+        <img src="{rel}assets/icon.png" alt="">
+      </button>
+      <div class="acct-menu" id="acctMenu" role="menu" aria-label="账户" hidden>
+        <div class="acct-menu__who" id="menuWho">未登录 · 本机账户</div>
+        <a href="{rel}index.html?messages=1" role="menuitem" id="menuMessages" hidden>查看消息</a>
+        <a href="{rel}index.html?account=1" role="menuitem" id="menuAccount">我的账户</a>
+        <a href="{rel}index.html?login=1" role="menuitem" id="menuLogin">登录 / 注册</a>
+        <button type="button" role="menuitem" id="menuLogout" hidden>退出登录</button>
+        <button type="button" role="menuitem" id="menuInstall" class="acct-menu__install">安装到桌面</button>
       </div>
     </div>"""
 
@@ -591,8 +625,11 @@ TRADE_ACCOUNT_SIDE = """<div class="topnav__account">
 def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False) -> str:
     """渲染全站统一的顶部横向菜单。
 
-    current 决定哪一项高亮；extra 放左上角那块（交易练习页是账户头像）；
+    current 决定哪一项高亮；左侧固定是站点 logo，extra 是右侧那块
+    （交易练习页放账户头像，选股工具页放可展开账户菜单，其它页面为空）；
     views=True 是交易练习页（单页四条轨道），站内轨道页都带 data-view。
+    「选股工具」带四个子菜单（短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力）：
+    桌面悬停展开；点「选股工具」本身只展开子菜单，不再跳到选股工具总览页。
     """
     items = []
     for key, href, label, extra_attrs in SIDE_LINKS:
@@ -604,22 +641,121 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
         if on:
             attrs += ' aria-current="page"'
         cls = "topnav__item is-on" if on else "topnav__item"
-        items.append(
-            f'<a class="{cls}" href="{rel}{href}"{attrs}>'
+        icon = (
             f'<svg class="topnav__ico" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
             f' stroke="currentColor" stroke-width="1.7" stroke-linecap="round"'
             f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
-            f'<span>{label}</span></a>'
+        )
+        subs = SIDE_SUBMENUS.get(key)
+        if not subs:
+            items.append(
+                f'<a class="{cls}" href="{rel}{href}"{attrs} aria-label="{label}">'
+                f'{icon}<span>{label}</span></a>'
+            )
+            continue
+
+        sub_items = "".join(
+            f'<a class="topnav__subitem" role="menuitem" href="{rel}{sub_href}"'
+            f' data-nav-sub="{slug}"><strong>{name}</strong>'
+            f'<small>{desc}</small></a>'
+            for slug, name, desc, sub_href in subs
+        )
+        caret = (
+            '<svg class="topnav__caret" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+            ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<path d="m7 10 5 5 5-5"/></svg>'
+        )
+        items.append(
+            f'<div class="topnav__group" data-nav-group="{key}">'
+            f'<a class="{cls} topnav__item--group" href="{rel}{href}"{attrs} data-nav-toggle'
+            f' aria-haspopup="menu" aria-expanded="false" aria-label="{label}">'
+            f'{icon}<span>{label}</span>{caret}</a>'
+            f'<div class="topnav__sub" role="menu" aria-label="{label}子菜单">{sub_items}</div>'
+            f'</div>'
         )
     menu = "\n      ".join(items)
+    brand = (
+        f'<a class="topnav__brand topnav__brand--site" href="{rel}index.html" '
+        f'aria-label="返回首页" title="缠学社">'
+        f'<img class="topnav__logo" src="{rel}assets/site-logo.png?v={common.get("SITE_LOGO_VER", "")}" '
+        f'alt="缠学社"></a>'
+    )
+    # 非首页：选股工具页用可展开的账户菜单；其它静态页仍保留「点头像回首页」。
+    if not extra:
+        if current == "stocks":
+            extra = STATIC_ACCOUNT_MENU.format(rel=rel)
+        else:
+            extra = (
+                f'<a class="topnav__account topnav__account--link" href="{rel}index.html" '
+                f'aria-label="账户" title="账户（去首页登录 / 换头像）">'
+                f'<img src="{rel}assets/icon.png" alt=""></a>'
+            )
+
+    # 选股工具页的账户菜单要取首页同款头像：把 CloudBase 函数地址和 key
+    # 作为一个只读配置交给静态页，不引入整个 trade.js。
+    api_script = ""
+    if current == "stocks":
+        api_script = (
+            "<script>window.__SITE_TRADE_API="
+            + json.dumps({
+                "url": common.get("API_URL", ""),
+                "key": common.get("API_KEY", ""),
+            })
+            + ";</script>"
+        )
 
     return f"""<header class="topnav">
   <div class="topnav__inner">
-    {extra}
+    {brand}
     <nav class="topnav__menu" aria-label="主导航">
       {menu}
     </nav>
+    {extra}
   </div>
+  {api_script}
+  <script>
+  (function () {{
+    var g = document.querySelector('[data-nav-group="stocks"]');
+    if (!g) return;
+    var trigger = g.querySelector('[data-nav-toggle]');
+    function set(open) {{
+      g.classList.toggle('is-open', open);
+      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }}
+    if (trigger) {{
+      // 点「选股工具」只展开下拉，不进选股工具总览页；触屏 / 鼠标 / 键盘都一样。
+      trigger.addEventListener('click', function (e) {{
+        e.preventDefault();
+        e.stopPropagation();
+        set(true);
+      }});
+      trigger.addEventListener('focus', function () {{
+        trigger.setAttribute('aria-expanded', 'true');
+      }});
+      trigger.addEventListener('blur', function () {{
+        if (!g.contains(document.activeElement)) set(false);
+      }});
+      g.addEventListener('mouseenter', function () {{
+        trigger.setAttribute('aria-expanded', 'true');
+      }});
+      g.addEventListener('mouseleave', function () {{
+        if (!g.classList.contains('is-open') && !g.contains(document.activeElement)) {{
+          trigger.setAttribute('aria-expanded', 'false');
+        }}
+      }});
+    }}
+    document.addEventListener('click', function (e) {{
+      if (g.contains(e.target)) return;
+      if (g.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
+      set(false);
+    }});
+    document.addEventListener('keydown', function (e) {{
+      if (e.key !== 'Escape') return;
+      if (g.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
+      set(false);
+    }});
+  }})();
+  </script>
 </header>"""
 
 
@@ -764,6 +900,242 @@ def build_chan(common: dict) -> int:
 
 
 # --------------------------------------------------------------------------
+# 安装到桌面（PWA）：manifest + service worker + 全站注入安装入口
+# --------------------------------------------------------------------------
+
+PWA_MANIFEST = "manifest.json"
+PWA_SW = "sw.js"
+# 安装图标的源图：奶油色圆角方图（山 + 月），黑色外底在构建时抠成透明。
+PWA_ICON_SRC = "app-icon.png"
+# 桌面图标四周留白：只留一小圈，图标尽量撑满任务栏槽位；圆角靠边缘的
+# 浅色描边来交代，不靠大面积透明边，否则任务栏里会显得很小。
+PWA_ICON_PADDING = 0.04
+
+# 头像菜单 →「安装到桌面」的界面在 site/assets/js/pwa.js，这里只负责让浏览器
+# 认为整站可安装。路径一律写相对形式：dist 会同时部署到域名根目录和 /huideng
+# 子目录，相对路径在两处都指向自己那一份，不用为两个地址各生成一套。
+PWA_SHORTCUTS = (
+    ("模拟练习", "./index.html"),
+    ("缠中说禅", "./chan/index.html"),
+    ("选股工具", "./stocks/index.html"),
+    ("大正藏经", "./app/index.html"),
+)
+
+
+def write_pwa_icons() -> None:
+    """由 site/assets/app-icon.png 生成安装图标。
+
+    源图是「奶油色圆角方图 + 黑色外底」：
+    - 先把与四角相连的黑色外底整片抠成透明（画面里的黑色山形是闭合的，
+      不会被抠掉），得到圆角图标；
+    - icon-192 / icon-512：透明圆角 + 四周 4% 留白，Windows 任务栏 /
+      桌面快捷方式缩到 24px 也不会糊成一块方砖；
+    - icon-maskable-512 / icon-180：透明处补同色奶油铺满整块方图，
+      Android 自适应图标和 iOS 主屏幕会自己再裁形状 / 加圆角。
+    """
+    if not _HAS_PIL:
+        return
+    src_path = SITE / "assets" / PWA_ICON_SRC
+    if not src_path.is_file():
+        return
+
+    src = Image.open(src_path).convert("RGBA")
+    # thresh 取 200：黑色外底连抗锯齿的深色边一起抠掉，留下干净的奶油边
+    ImageDraw.floodfill(src, (0, 0), (0, 0, 0, 0), thresh=200)
+
+    alpha = src.getchannel("A")
+    cream = src.getpixel((src.width // 2, max(1, src.height // 16)))
+    # 透明处的 RGB 也填成奶油色：缩小时边缘不会渗出一圈黑边
+    pre = Image.composite(src, Image.new("RGBA", src.size, cream), alpha)
+    pre.putalpha(alpha)
+
+    for size in (192, 512):
+        inner = max(1, round(size * (1 - 2 * PWA_ICON_PADDING)))
+        icon = pre.resize((inner, inner), Image.LANCZOS)
+        canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        canvas.alpha_composite(icon, ((size - inner) // 2, (size - inner) // 2))
+
+        # 沿图标边缘描一圈很淡的暖色线：Windows 标题栏 / 任务栏也是米黄底色，
+        # 不描边的话透明圆角会和背景糊在一起，看起来还是一块方形。
+        ring_px = max(3, round(size * 0.064))
+        if ring_px % 2 == 0:
+            ring_px += 1
+        a = canvas.getchannel("A")
+        ring = ImageChops.subtract(a, a.filter(ImageFilter.MinFilter(ring_px)))
+        stroke = Image.new("RGBA", canvas.size, (150, 126, 88, 0))
+        stroke.putalpha(ring.point(lambda v: int(v * 0.95)))
+        canvas.alpha_composite(stroke)
+
+        canvas.save(SITE / "assets" / f"icon-{size}.png", optimize=True)
+
+    for size, name in ((512, "icon-maskable-512.png"), (180, "icon-180.png")):
+        flat = Image.new("RGBA", (size, size), cream)
+        flat.alpha_composite(pre.resize((size, size), Image.LANCZOS))
+        flat.convert("RGB").save(SITE / "assets" / name, optimize=True)
+
+
+def pwa_manifest(config: dict, icon_ver: str) -> dict:
+    name = config.get("pwaName") or config["siteName"]
+    short = config.get("pwaShortName") or name
+    # 图标 URL 带内容指纹：Chrome 144+ 只在 manifest 的 icons 字段变化时才重新下载
+    # 图标，URL 不变的话换了图也不会更新桌面 / 任务栏图标。
+    icon192 = f"./assets/icon-192.png?v={icon_ver}"
+    icon512 = f"./assets/icon-512.png?v={icon_ver}"
+    icon_maskable = f"./assets/icon-maskable-512.png?v={icon_ver}"
+    icon = [{"src": icon192, "sizes": "192x192", "type": "image/png"}]
+    return {
+        "id": "./index.html",
+        "name": name,
+        "short_name": short,
+        "description": config.get("pwaDescription") or config["description"],
+        "lang": "zh-CN",
+        "start_url": "./index.html",
+        "scope": "./",
+        "display": "standalone",
+        # 用 Edge 默认的标准标题栏（应用名 + 最小化 / 最大化 / 关闭）。
+        # 标准标题栏里的「卸载 / 拼图 / ⋮」是 Edge 的浏览器 UI，网页侧无法单独隐藏；
+        # 若改用 WCO 虽能去掉它们，但会在密码管理旁多出「显示标题栏」切换按钮，
+        # 权衡后仍保留标准标题栏。
+        # 手机装到桌面后锁竖屏：orientation 留空 / any 时，启动瞬间会跟随传感器
+        # 先横屏一下再转回竖屏（闪一下）。图表全屏仍可在页面里用
+        # Screen Orientation API 临时锁横屏，退出全屏后回到这里的竖屏默认值。
+        "orientation": "portrait",
+        "background_color": "#F4ECD9",
+        "theme_color": "#E9DFC7",
+        "icons": [
+            {"src": icon192, "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": icon512, "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            # maskable：不切角的整块方图，logo 在中间约 67% 的圆内，在 80% 安全区里
+            {"src": icon_maskable, "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+        "shortcuts": [
+            {"name": label, "short_name": label, "url": url, "icons": icon}
+            for label, url in PWA_SHORTCUTS
+        ],
+        "prefer_related_applications": False,
+    }
+
+
+# service worker 只做两件事：满足 Android Chrome 的安装条件（要求有 fetch 处理），
+# 以及断网时给一句中文提示。不缓存任何页面 / 接口，联网时永远走网络，
+# 避免部署新内容后用户还停在旧缓存里。标题里的 App 名由构建时替换。
+PWA_SW_JS_TEMPLATE = r"""/* 官网的 service worker：只为「安装到桌面」与断网兜底，不缓存页面。 */
+const OFFLINE_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络断了 · {{APP_NAME}}</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; padding: 24px;
+    background: #F4ECD9; color: #241F16; text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  h1 { margin: 0 0 10px; font-size: 20px; }
+  p { margin: 0; color: #6B6250; font-size: 14px; line-height: 1.8; }
+  .state { margin: 14px 0 0; font-size: 13px; color: #A69A82; }
+  button {
+    margin: 16px 0 0; height: 34px; padding: 0 18px; border: 0; border-radius: 8px;
+    background: #305C38; color: #F7F2E6; font: inherit; font-size: 13.5px;
+    font-weight: 600; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+  <div>
+    <h1>网络断了</h1>
+    <p>连上网络后会自动重新打开，不用手动刷新。</p>
+    <p class="state" id="state">正在等待网络…</p>
+    <button type="button" id="retry">立即重试</button>
+  </div>
+  <script>
+    (function () {
+      var retry = document.getElementById('retry');
+      function reload() { location.reload(); }
+      if (retry) retry.addEventListener('click', reload);
+      // 每 3 秒探测一次当前地址：拿到 200 就说明网络回来了，立刻刷新。
+      // service worker 只接管页面导航，这里的 HEAD 请求不会被它拦住。
+      function probe() {
+        fetch(location.href, { method: 'HEAD', cache: 'no-store' })
+          .then(function (res) { if (res.ok) reload(); })
+          .catch(function () {});
+      }
+      function loop() { probe(); setTimeout(loop, 3000); }
+      setTimeout(loop, 1500);
+      window.addEventListener('online', function () { setTimeout(probe, 300); });
+    })();
+  </script>
+</body>
+</html>`;
+
+self.addEventListener('install', function () {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', function (event) {
+  // 只兜底页面导航；静态资源、接口一律交给浏览器按原样处理
+  if (event.request.mode !== 'navigate') return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;
+  event.respondWith(
+    fetch(event.request).catch(function () {
+      return new Response(OFFLINE_HTML, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    })
+  );
+});
+"""
+
+
+def pwa_sw_js(app_name: str) -> str:
+    return PWA_SW_JS_TEMPLATE.replace("{{APP_NAME}}", app_name)
+
+
+def inject_pwa(dist: pathlib.Path, asset_ver: str, app_name: str) -> int:
+    """给每个页面补上 manifest、安装脚本和 iOS 主屏幕相关 meta。
+
+    统一在构建末尾做，而不是改每个模板：协议页、20 个社区邀请页、缠论页都是
+    单独渲染的，模板一处一处加容易漏；以后新增页面也会自动带上。
+    """
+    count = 0
+    for page in sorted(dist.rglob("*.html")):
+        rel = "../" * (len(page.relative_to(dist).parts) - 1)
+        out = page.read_text(encoding="utf-8")
+        tags = []
+        if 'rel="manifest"' not in out:
+            tags.append(f'<link rel="manifest" href="{rel}manifest.json">')
+        if 'name="application-name"' not in out:
+            tags.append(f'<meta name="application-name" content="{app_name}">')
+        if "mobile-web-app-capable" not in out:
+            tags.append('<meta name="mobile-web-app-capable" content="yes">')
+        if "apple-mobile-web-app-capable" not in out:
+            tags.append('<meta name="apple-mobile-web-app-capable" content="yes">')
+        if 'name="apple-mobile-web-app-title"' not in out:
+            tags.append(f'<meta name="apple-mobile-web-app-title" content="{app_name}">')
+        if 'rel="apple-touch-icon"' not in out:
+            tags.append(f'<link rel="apple-touch-icon" href="{rel}assets/icon-180.png">')
+
+        changed = False
+        if tags and "</head>" in out:
+            out = out.replace("</head>", "\n".join(tags) + "\n</head>", 1)
+            changed = True
+        if "assets/js/pwa.js" not in out and "</body>" in out:
+            script = f'<script src="{rel}assets/js/pwa.js?v={asset_ver}" defer></script>\n'
+            out = out.replace("</body>", script + "</body>", 1)
+            changed = True
+        if changed:
+            page.write_text(out, encoding="utf-8")
+            count += 1
+    return count
+
+
+# --------------------------------------------------------------------------
 # 构建
 # --------------------------------------------------------------------------
 
@@ -867,16 +1239,35 @@ def build(args: argparse.Namespace) -> pathlib.Path:
     except OSError:
         logo_ver = "0"
 
+    # 顶部左侧品牌横幅单独用 site-logo.png：它和 note 页 24px 方形小 logo 不是同一张图，
+    # 这里单独算内容指纹，换图后不用动品牌图配置。
+    site_logo_file = SITE / "assets" / "site-logo.png"
+    try:
+        site_logo_ver = hashlib.md5(site_logo_file.read_bytes()).hexdigest()[:8]
+    except OSError:
+        site_logo_ver = "0"
+
+    # 大正藏经页首屏海报同理：文件名固定，换图后只有拼上内容指纹才会刷掉
+    # 浏览器 / CDN 缓存（站点已经因为固定文件名显示过旧图）。
+    poster_file = SITE / "assets" / "app-poster.webp"
+    try:
+        poster_ver = hashlib.md5(poster_file.read_bytes()).hexdigest()[:8]
+    except OSError:
+        poster_ver = "0"
+
     common = {
         "SITE_NAME": config["siteName"],
         # 站点品牌（头部 logo + 名字）与 App 名分开：App 叫「燃灯」，
-        # 站点对外叫「缠习社」。没配 brandName 时退回 siteName，
+        # 站点对外叫「缠学社」。没配 brandName 时退回 siteName，
         # 老的「燃灯」模板不用改也能照常渲染。
         "BRAND_NAME": config.get("brandName") or config["siteName"],
         "BRAND_LOGO": brand_logo,
         "BRAND_LOGO_VER": logo_ver,
+        "SITE_LOGO_VER": site_logo_ver,
         "ASSET_VER": css_ver,
         "APP_VER": app_ver,
+        # 大正藏经页首屏海报的内容指纹（见上面的 poster_ver）。
+        "POSTER_VER": poster_ver,
         "TAGLINE": config["tagline"],
         "DESCRIPTION": config["description"],
         "BASE_URL": base,
@@ -907,6 +1298,17 @@ def build(args: argparse.Namespace) -> pathlib.Path:
     }
 
     DIST.mkdir(parents=True, exist_ok=True)
+
+    # 安装图标由 app-icon.png 现场生成（圆角 / maskable / iOS 三套），必须在
+    # copy_assets() 之前写回 site/assets，否则 dist 里还是上一次的图。
+    write_pwa_icons()
+
+    # 图标内容指纹：拼进 manifest 的图标 URL。Chrome 144+ 只在图标 URL 变化时
+    # 才重新下载图标，URL 固定的话换了图不会更新桌面 / 任务栏图标。
+    icon_hash = hashlib.md5()
+    for _name in ("icon-192.png", "icon-512.png", "icon-maskable-512.png"):
+        icon_hash.update((SITE / "assets" / _name).read_bytes())
+    icon_ver = icon_hash.hexdigest()[:8]
 
     copy_assets()
 
@@ -991,6 +1393,19 @@ def build(args: argparse.Namespace) -> pathlib.Path:
 
     # 缠论读书会：108 课正文一张静态页。
     pages += build_chan(common)
+
+    # 安装到桌面：manifest + service worker + 给所有页面注入安装入口。
+    # 放在最后统一注入，协议页 / 社区邀请页 / 缠论页这些单独渲染的页面也覆盖到。
+    # App 名单独取 pwaName：站点文案仍叫「燃灯」，装到桌面后叫「缠学社」。
+    pwa_name = config.get("pwaName") or config["siteName"]
+    pwa_short = config.get("pwaShortName") or pwa_name
+    (DIST / PWA_MANIFEST).write_text(
+        json.dumps(pwa_manifest(config, icon_ver), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (DIST / PWA_SW).write_text(pwa_sw_js(pwa_short), encoding="utf-8")
+    pwa_pages = inject_pwa(DIST, css_ver, pwa_short)
+    print(f"PWA       {PWA_MANIFEST} / {PWA_SW} / 安装入口 {pwa_pages} 页 / {pwa_name}")
 
     # App 内更新检查用的版本信息。
     (DIST / "version.json").write_text(

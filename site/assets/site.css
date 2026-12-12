@@ -456,27 +456,25 @@ a:hover {
   align-items: center;
 }
 
-.hero__phone {
-  position: relative;
-  width: 330px;
+/* 首屏右图是一张设计好的竖版海报（3:4）：整张完整显示，不裁切、不加边框。
+   海报自己带圆角、底色与页面同为米黄，所以只让投影贴着它的圆角轮廓走
+   （drop-shadow 跟 alpha 走），别用 box-shadow，否则直角阴影会露在圆角外。
+
+   尺寸按「和左栏那团文字差不多高、但更像一张海报」定：左栏（燃灯印 +
+   52px 标题两行 + 一行数字 + 下载按钮）约 353px 高，海报取 320 宽 = 427 高，
+   比文字略高一档，画面站得住；280（373）试过偏小，360（480）又比文字重。
+   清晰度靠原图（864 原始分辨率）+ 点击灯箱 1:1 看，不靠把海报撑大。 */
+.hero__poster {
+  margin: 0;
+  width: 320px;
   max-width: 100%;
-  /* 只圆上面两个角：下面是裁切边，直角才像「从这里截断」 */
-  border-radius: 24px 24px 0 0;
-  overflow: hidden;
-  border: 1px solid rgba(36, 31, 22, 0.12);
-  background: var(--card);
-  box-shadow: 0 32px 64px -28px rgba(36, 31, 22, 0.42);
+  filter: drop-shadow(0 28px 42px rgba(36, 31, 22, 0.22));
 }
 
-/* 首屏海报只截掉下面 1/3（852×1846 → 852×1231），保留标题、手机和手机里的
-   主要页面内容；图片宽度不动，不缩放，只在框内从顶部取景，多出的高度被裁掉。
-   点开灯箱仍是完整原图。 */
-.hero__phone img {
+.hero__poster img {
+  display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 852 / 1231;
-  object-fit: cover;
-  object-position: top center;
 }
 
 /* 右侧留白里的竖排经名：宽屏才出现，纯装饰（文案与左侧重复） */
@@ -1341,7 +1339,7 @@ a:hover {
   gap: 12px;
 }
 
-/* 左上角账户头像 + 弹出菜单 */
+/* 右上角账户头像 + 向右展开的弹出菜单 */
 .topnav__account {
   position: relative;
   flex: 0 0 auto;
@@ -1354,19 +1352,42 @@ a:hover {
   height: 30px;
 }
 
+/* 非首页：右上角只显示头像，点一下回首页账户菜单 */
+.topnav__account--link img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.topnav__account--link:hover {
+  opacity: 0.85;
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .topnav__account--link img {
+    width: 26px;
+    height: 26px;
+  }
+}
+
 .topnav__account .acct-menu {
   position: absolute;
-  left: 0;
-  right: auto;
+  left: auto;
+  right: 0;
   top: calc(100% + 8px);
   min-width: 196px;
 }
 
+/* 左上角站点 logo（账户头像已经挪到右侧边缘） */
 .topnav__brand {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+  height: 32px;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -1378,9 +1399,15 @@ a:hover {
 }
 
 .topnav__logo {
-  width: 22px;
-  height: 22px;
+  display: block;
+  width: auto;
+  height: 32px;
   object-fit: contain;
+}
+
+.topnav__brand--site {
+  width: auto;
+  overflow: visible;
 }
 
 .topnav__menu {
@@ -1428,6 +1455,193 @@ a:hover {
   flex: 0 0 16px;
 }
 
+/* ---------------------- 选股工具：三个大区块子菜单 ---------------------- */
+
+.topnav__group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.topnav__item--group {
+  padding-right: 7px;
+}
+
+/* 箭头和菜单项在同一个胶囊里，不再单独占一块 */
+.topnav__caret {
+  width: 10px;
+  height: 10px;
+  margin-left: 4px;
+  color: var(--text-hint);
+  transition: transform 0.15s ease;
+}
+
+.topnav__group.is-open .topnav__caret,
+.topnav__group:hover .topnav__caret,
+.topnav__group:focus-within .topnav__caret {
+  transform: rotate(180deg);
+}
+
+/* 鼠标移进子菜单时，上级菜单项保持高亮，和弹出块连成一体 */
+.topnav__group:hover > .topnav__item,
+.topnav__group:focus-within > .topnav__item,
+.topnav__group.is-open > .topnav__item {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+.topnav__sub {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 80;
+  display: none;
+  width: 300px;
+  padding: 7px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 14px 38px rgba(36, 31, 22, 0.22);
+  transform: translateX(-50%);
+}
+
+/* 菜单项和弹出块之间的 8px 空隙也算可悬停区域，避免鼠标移过去时闪断 */
+.topnav__sub::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+
+.topnav__group:hover .topnav__sub,
+.topnav__group:focus-within .topnav__sub,
+.topnav__group.is-open .topnav__sub {
+  display: block;
+}
+
+.topnav__subitem {
+  display: block;
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: var(--text-sec);
+  white-space: nowrap;
+}
+
+.topnav__subitem + .topnav__subitem {
+  margin-top: 2px;
+}
+
+.topnav__subitem strong {
+  display: block;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.topnav__subitem small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-hint);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.topnav__subitem:hover {
+  background: var(--tint-bg);
+  text-decoration: none;
+}
+
+.topnav__subitem:hover strong {
+  color: var(--accent-deep);
+}
+
+.topnav__subitem.is-on,
+.topnav__subitem[aria-current="page"] {
+  background: var(--tint-bg);
+}
+
+.topnav__subitem.is-on strong,
+.topnav__subitem[aria-current="page"] strong {
+  color: var(--accent-deep);
+}
+
+/* 选股工具下拉：四个工具排成 2×2（上排短线机会 / 板块潜力，下排中线标的 / 个股性价比） */
+.topnav__group[data-nav-group="stocks"] .topnav__sub {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px));
+  min-width: 0;
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+}
+
+.topnav__group[data-nav-group="stocks"]:hover .topnav__sub,
+.topnav__group[data-nav-group="stocks"]:focus-within .topnav__sub,
+.topnav__group[data-nav-group="stocks"].is-open .topnav__sub {
+  display: grid;
+}
+
+.topnav__group[data-nav-group="stocks"] .topnav__subitem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: 54px;
+  padding: 8px 10px;
+  white-space: normal;
+}
+
+.topnav__group[data-nav-group="stocks"] .topnav__subitem + .topnav__subitem {
+  margin-top: 0;
+}
+
+.topnav__group[data-nav-group="stocks"] .topnav__subitem strong {
+  font-size: 13px;
+}
+
+.topnav__group[data-nav-group="stocks"] .topnav__subitem small {
+  margin-top: 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="short"] { order: 1; }
+.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="stock"] { order: 2; }
+.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="mid"] { order: 3; }
+.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="sector"] { order: 4; }
+
+/* 桌面端菜单本身就是居中的一行，放开 overflow，子菜单才不会被裁掉 */
+@media (min-width: 721px) {
+  .topnav__menu {
+    overflow: visible;
+  }
+}
+
+/* 手机端菜单横向可滚动，子菜单改用 fixed 铺在菜单下面，避免被滚动容器裁掉 */
+@media (max-width: 720px) {
+  .topnav__sub {
+    position: fixed;
+    top: 39px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+  }
+
+  .topnav__group[data-nav-group="stocks"] .topnav__sub {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+  }
+}
+
 @media (max-width: 720px) {
   .topnav {
     height: 37px;
@@ -1437,6 +1651,20 @@ a:hover {
     height: 36px;
     padding: 0 8px;
     gap: 6px;
+  }
+
+  /* 手机上和电脑用同一张完整 logo，只缩小高度，不裁切 */
+  .topnav__brand--site {
+    width: auto;
+    height: 24px;
+    gap: 0;
+  }
+
+  .topnav__logo {
+    width: auto;
+    max-width: none;
+    height: 24px;
+    object-fit: contain;
   }
 
   .topnav__brand span {
@@ -1462,25 +1690,120 @@ a:hover {
     gap: 4px;
   }
 
+  .topnav__brand--site {
+    width: auto;
+    height: 22px;
+  }
+
+  .topnav__logo {
+    height: 22px;
+  }
+
   .topnav__account .avatar-btn {
     width: 26px;
     height: 26px;
   }
 
   .topnav__menu {
+    gap: 1px;
+  }
+
+  .topnav__item {
+    padding: 0 2px;
     gap: 2px;
+    font-size: 11px;
+  }
+
+  .topnav__ico {
+    width: 12px;
+    height: 12px;
+    flex-basis: 12px;
+  }
+}
+
+/* 更窄的手机（360 左右）：完整 logo 再小一号，菜单仍然保留文字 */
+@media (max-width: 380px) {
+  .topnav__brand--site,
+  .topnav__logo {
+    height: 18px;
+  }
+
+  .topnav__item {
+    padding: 0;
+  }
+}
+
+/* 320px 这类极窄屏：菜单只留图标，链接靠 aria-label 保留可读名称 */
+@media (max-width: 350px) {
+  .topnav__item span {
+    display: none;
   }
 
   .topnav__item {
     padding: 0 5px;
-    gap: 3px;
-    font-size: 12px;
+  }
+}
+
+/* 桌面浏览器：顶部菜单整条 44px（比原来的 52px 略矮）、底色 #f4edda、
+   logo 贴左、四个菜单项在窗口里居中、头像贴右。
+   装到桌面（PWA standalone / Window Controls Overlay）时高度保持原来的 52px，
+   见下面的 display-mode 覆盖。手机端（≤720px）仍用紧凑布局。 */
+@media (min-width: 721px) {
+  .topnav {
+    height: 44px;
+    background: #f4edda;
   }
 
-  .topnav__ico {
-    width: 13px;
-    height: 13px;
-    flex-basis: 13px;
+  .topnav__inner {
+    position: relative;
+    max-width: none;
+    height: 100%;
+    padding: 0 12px;
+  }
+
+  .topnav__account {
+    position: absolute;
+    left: auto;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .topnav__menu {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    padding: 0;
+    max-width: calc(100vw - 340px);
+  }
+}
+
+/* 装到桌面后的独立程序：菜单条维持 52px，不跟着浏览器里的 39px 缩 */
+@media (min-width: 721px) and (display-mode: standalone),
+  (min-width: 721px) and (display-mode: window-controls-overlay) {
+  .topnav {
+    height: 52px;
+  }
+}
+
+/* 装到桌面后（PWA 的 Window Controls Overlay 模式）：这条导航同时当标题栏，
+   空白处可拖动窗口；右侧 Chrome / 系统的按钮浮在上面，菜单仍保持居中。
+   普通浏览器里打开时只有上面那段居中样式，没有拖拽区域。 */
+@media (display-mode: window-controls-overlay) {
+  .topnav {
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+
+  .topnav__account,
+  .topnav__account button,
+  .topnav__brand,
+  .topnav__menu,
+  .topnav__item {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
   }
 }
 
@@ -1515,7 +1838,7 @@ html.chan-wb-open .page-pane--chan iframe {
 
 /* ============================ 响应式 ============================ */
 
-/* 双列布局下右栏还要放手机图，窄于 1280 时先收起右边缘的竖排经名 */
+/* 双列布局下右栏还要放首屏海报，窄于 1280 时先收起右边缘的竖排经名 */
 @media (max-width: 1280px) {
   .hero__spine {
     display: none;
@@ -1532,13 +1855,10 @@ html.chan-wb-open .page-pane--chan iframe {
     gap: 36px;
   }
 
-  /* 手机上 slogan 要先出现，手机图放后面，不占掉第一屏 */
+  /* 手机上 slogan 先出现、海报在后：单列布局不跟文字比肩，
+     沿用上面的 320 宽（约 74% 屏宽）就够，别再放大把首屏顶下去。 */
   .hero__art {
     justify-content: center;
-  }
-
-  .hero__phone {
-    width: 236px;
   }
 
   .features {

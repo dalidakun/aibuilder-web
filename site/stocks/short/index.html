@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>选股工具 · 短线走势类型 · 走势强度 · {{SITE_NAME}}</title>
+<meta name="theme-color" content="#E9DFC7">
+<script>
+(function () {
+  document.documentElement.classList.add('stk-root');
+  if (window.self !== window.top) document.documentElement.classList.add('is-embedded');
+  window.__stkFilterTyped = false;
+  function markFilterTyped(e) {
+    if (!e.target || e.target.id !== 'stkBoardFilter') return;
+    if (e.type === 'keydown') {
+      var k = e.key;
+      if (!((k && k.length === 1) || k === 'Backspace' || k === 'Delete')) return;
+    } else if (e.type === 'beforeinput') {
+      var it = e.inputType || '';
+      if (it !== 'insertText' && it !== 'insertCompositionText' &&
+          it !== 'deleteContentBackward' && it !== 'deleteContentForward') {
+        return;
+      }
+    }
+    window.__stkFilterTyped = true;
+  }
+  ['beforeinput', 'keydown', 'paste', 'compositionstart'].forEach(function (type) {
+    document.addEventListener(type, markFilterTyped, true);
+  });
+})();
+</script>
+<link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/stocks.css?v={{ASSET_VER}}">
+</head>
+<body class="stk-page stk-short-page" data-stk-page="short">
+<a class="skip-link" href="#stkMain">跳到正文</a>
+
+{{SITE_NAV}}
+
+<main class="stk-main" id="stkMain">
+  <div class="stk-layout is-short">
+    <aside class="stk-side" aria-label="细分行业板块与走势强度">
+      <button id="stkSideExpand" class="stk-side-rail" type="button" aria-label="展开板块" title="展开板块">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <span class="stk-rail-label">板块</span>
+      </button>
+
+      <div id="stkCalcProgress" class="stk-progress stk-progress--line" role="progressbar" aria-label="计算进度" aria-valuemin="0" aria-valuemax="100" hidden>
+        <span class="stk-progress__fill"></span>
+      </div>
+
+      <div class="stk-side-top">
+        <button id="stkApiBtn" class="stk-api-btn" type="button" hidden>设置 API</button>
+      </div>
+
+      <div class="stk-filterrow">
+        <div class="stk-search">
+          <svg class="stk-searchico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <div id="stkBoardFilter" class="stk-filterinput" contenteditable="plaintext-only" role="textbox" inputmode="search" aria-label="筛选板块或搜索个股" aria-placeholder="输入板块 / 个股名称或首字母" data-placeholder="输入板块 / 个股名称或首字母" aria-controls="stkStockHits" aria-expanded="false" title="板块 / 个股：名称 / 代码 / 拼音首字母" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="search" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other"></div>
+        </div>
+        <button id="stkCalcBoard" class="stk-calcbtn" type="button" aria-label="计算板块日线 + 周线偏离度">
+          <svg class="stk-ico-calc" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <svg class="stk-ico-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+          <span class="stk-calc-txt">计算</span>
+        </button>
+      </div>
+
+      <div class="stk-side-list" id="stkBoardWrap">
+        <table class="stk-table stk-table--side stk-table--shortside">
+          <thead class="stk-thead stk-thead--short">
+            <tr>
+              <th class="is-sortable" data-sort="name" scope="col">
+                <div class="stk-board-name">
+                  <span class="stk-headlabel">板块</span>
+                </div>
+              </th>
+              <th class="is-sortable is-num" data-sort="devd" scope="col" title="板块指数相对日线 MA250 的偏离度">日线偏离</th>
+              <th class="is-sortable is-num" data-sort="devw" scope="col" title="板块指数相对周线 MA250 的偏离度">周线偏离</th>
+              <th class="is-sortable is-num" data-sort="strength" scope="col" title="走势强度 = |日线偏离| × |周线偏离|">强度</th>
+            </tr>
+          </thead>
+          <tbody id="stkBoardBody"></tbody>
+        </table>
+        <div class="stk-empty" id="stkBoardEmpty" hidden>没有匹配的板块</div>
+      </div>
+
+      <div id="stkStockHits" class="stk-hits" role="listbox" aria-label="个股搜索结果" hidden></div>
+
+      <div class="stk-side-foot">
+        <button id="stkSideCollapse" class="stk-side-collapse" type="button" aria-label="折叠板块" aria-expanded="true" title="折叠板块">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+          <span>收起</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="stk-right">
+      <section class="stk-view stk-view--short" id="stkPoolView" role="tabpanel" aria-label="短线走势类型">
+        <div class="stk-shortbar">
+          <div class="stk-stats" aria-live="polite">
+            <span class="stk-stat stk-stat--strong"><b id="stkStatStrong">0</b><em>强势</em></span>
+            <span class="stk-stat stk-stat--mid"><b id="stkStatMid">0</b><em>中性</em></span>
+            <span class="stk-stat stk-stat--weak"><b id="stkStatWeak">0</b><em>弱势</em></span>
+            <span class="stk-stat stk-stat--done" id="stkStatDone">已算 0 / 0</span>
+          </div>
+          <p class="stk-shortbar__note">走势强度 = |日线偏离| × |周线偏离|（双正为正、双负 / 一正一负为负，数值不带 %）；正数越大越强，负数绝对值越大越弱。</p>
+          <button id="stkShortRefresh" class="stk-refresh" type="button" title="重算当前板块的日线 / 周线偏离和个股数据" aria-label="重算当前板块的日线 / 周线偏离和个股数据">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+          </button>
+        </div>
+
+        <div class="stk-shortstocks">
+          <div class="stk-table-wrap stk-table-wrap--tall" id="stkStockWrap">
+            <table class="stk-table stk-table--short">
+              <thead>
+                <tr>
+                  <th class="is-sortable" data-sort="code" scope="col">代码</th>
+                  <th class="is-sortable" data-sort="name" scope="col">股票名称</th>
+                  <th class="is-sortable is-num" data-sort="price" scope="col">现价</th>
+                  <th class="is-sortable is-num" data-sort="chg" scope="col">涨跌幅</th>
+                  <th class="is-sortable is-num" data-sort="devd" scope="col" title="相对日线 MA250 的偏离度">日线偏离</th>
+                  <th class="is-sortable is-num" data-sort="devw" scope="col" title="相对周线 MA250 的偏离度">周线偏离</th>
+                  <th class="is-sortable is-num" data-sort="strength" scope="col" title="走势强度 = |日线偏离| × |周线偏离|（双正为正，双负 / 一正一负为负，不带 %）">走势强度</th>
+                  <th class="is-sortable" data-sort="level" scope="col" title="强 = 日线、周线都为正；弱 = 都为负；其余为中">强弱</th>
+                  <th class="is-sortable is-num" data-sort="float_cap" scope="col">流通市值</th>
+                </tr>
+              </thead>
+              <tbody id="stkStockBody"></tbody>
+            </table>
+            <div class="stk-empty" id="stkStockEmpty">暂无个股数据</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ======================== API Key 设置 ======================== -->
+<div id="stkKeyModal" class="stk-modal" role="dialog" aria-modal="true" aria-labelledby="stkKeyTitle" hidden>
+  <div class="stk-modal__card">
+    <div class="stk-modal__head">
+      <h2 id="stkKeyTitle">同花顺 API Key</h2>
+      <button id="stkKeyClose" class="stk-iconbtn" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="stk-modal__body">
+      <p class="stk-note">
+        Key 只保存在<strong>你自己的浏览器</strong>，每次请求由浏览器直接发给同花顺数据服务
+        <code>fuyao.aicubes.cn</code>，不经过 aibuilder.top 的服务器，也不会与其他访问者共用。
+      </p>
+      <label class="stk-field__label" for="stkKeyInput">API Key</label>
+      <div class="stk-keyrow">
+        <input id="stkKeyInput" class="stk-input" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+        <button id="stkKeyToggle" class="stk-btn stk-btn--ghost stk-btn--sm" type="button">显示</button>
+      </div>
+      <div class="stk-keyhelp">
+        <p class="stk-keyhelp__title">还没有 API Key？按下面三步来：</p>
+        <ol class="stk-keyhelp__steps">
+          <li>点下面的按钮，用<strong>同花顺账号</strong>登录，进入「API Key 管理」；</li>
+          <li>点「创建 API Key」，填个别名（随便起，比如 <code>my-key</code>）并提交；</li>
+          <li>复制生成的 Key，粘贴到<strong>上面的输入框</strong>，再点「保存并使用」。</li>
+        </ol>
+        <a class="stk-keyapply" href="https://fuyao.aicubes.cn/admin/" target="_blank" rel="noopener noreferrer">
+          去登录同花顺，免费申请 API Key<span class="stk-keyapply__arrow" aria-hidden="true">↗</span>
+        </a>
+      </div>
+      <div id="stkKeyResult" class="stk-testresult" role="status"></div>
+    </div>
+    <div class="stk-modal__actions">
+      <button id="stkKeyClear" class="stk-btn stk-btn--ghost stk-btn--danger-text" type="button">清除</button>
+      <button id="stkKeyTest" class="stk-btn stk-btn--ghost" type="button">测试连接</button>
+      <button id="stkKeySave" class="stk-btn stk-btn--primary" type="button">保存并使用</button>
+    </div>
+  </div>
+</div>
+
+<div id="stkToast" class="stk-toast" role="status" aria-live="polite" hidden></div>
+
+<div id="stkDetailModal" class="stk-detail" role="dialog" aria-modal="true" aria-labelledby="stkDetailTitle" hidden>
+  <div class="stk-detail__card">
+    <div class="stk-detail__head">
+      <div class="stk-detail__titles">
+        <h2 id="stkDetailTitle">个股走势</h2>
+      </div>
+      <div class="stk-detail__periods" id="stkDetailPeriods" role="group" aria-label="走势图周期">
+        <button type="button" data-period="1">1 分钟</button>
+        <button type="button" data-period="3">3 分钟</button>
+        <button type="button" data-period="5">5 分钟</button>
+        <button type="button" data-period="15">15 分钟</button>
+        <button type="button" data-period="30" class="is-on">30 分钟</button>
+        <button type="button" data-period="60">1 小时</button>
+        <button type="button" data-period="d">日线</button>
+        <button type="button" data-period="w">周线</button>
+        <span id="stkDetailLegend" class="stk-detail__legend"></span>
+        <span id="stkDetailQuote" class="stk-detail__quote" hidden></span>
+        <span class="stk-detail__hint">不复权</span>
+      </div>
+      <button id="stkDetailClose" class="stk-iconbtn" type="button" aria-label="关闭">✕</button>
+    </div>
+
+    <div id="stkDetailLoading" class="stk-detail__loading" hidden>加载中…</div>
+
+    <div class="stk-detail__chartwrap">
+      <canvas id="stkDetailChart"></canvas>
+      <div id="stkDetailChartState" class="stk-detail__state">加载中…</div>
+      <button id="stkDetailPrev" class="stk-detail__nav stk-detail__nav--prev" type="button" aria-label="上一只个股" title="上一只">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <button id="stkDetailNext" class="stk-detail__nav stk-detail__nav--next" type="button" aria-label="下一只个股" title="下一只">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <section id="stkDetailFinWrap" class="stk-detail__fin" aria-label="最近5年年报数据">
+      <div class="stk-detail__finhead">
+        <button id="stkDetailFinToggle" class="stk-detail__fintoggle" type="button" aria-expanded="false" aria-controls="stkDetailFinBody">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          <h3>最近 5 年年报</h3>
+        </button>
+        <div class="stk-detail__fintools">
+          <span>东方财富 · 单位见表格</span>
+          <button id="stkDetailFinRefresh" class="stk-detail__finrefresh" type="button" title="刷新五年数据" aria-label="刷新五年数据" hidden>↻</button>
+        </div>
+      </div>
+      <div id="stkDetailFinBody" class="stk-detail__finbodywrap" hidden>
+        <div id="stkDetailFin" class="stk-detail__finbody">加载中…</div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="stkCompareMenu" class="stk-ctxmenu" role="menu" hidden>
+  <div id="stkCompareMenuTitle" class="stk-ctxmenu__title"></div>
+  <button id="stkWatchPick" type="button" role="menuitem" data-act="watch">加入自选</button>
+  <button id="stkComparePin" type="button" role="menuitem" data-act="pin">置顶</button>
+  <button id="stkCompareUnpin" type="button" role="menuitem" data-act="unpin">取消置顶</button>
+  <button id="stkCompareBottom" type="button" role="menuitem" data-act="bottom">移到底部</button>
+  <button id="stkCompareRestore" type="button" role="menuitem" data-act="restore">移回上方</button>
+</div>
+
+<div id="stkBoardMenu" class="stk-ctxmenu" role="menu" hidden>
+  <div id="stkBoardMenuTitle" class="stk-ctxmenu__title"></div>
+  <button id="stkBoardWatchBtn" type="button" role="menuitem">加入自选</button>
+  <button id="stkBoardDetailBtn" type="button" role="menuitem">查看走势</button>
+</div>
+
+<div id="stkWatchPane" class="stk-watch" role="region" aria-label="自选" hidden>
+  <div class="stk-watch__head">
+    <span class="stk-watch__title">自选</span>
+    <span id="stkWatchCount" class="stk-watch__count"></span>
+    <button id="stkWatchClose" class="stk-watch__close" type="button" aria-label="收起自选" title="收起">✕</button>
+  </div>
+  <div id="stkWatchList" class="stk-watch__list"></div>
+  <div id="stkWatchEmpty" class="stk-watch__empty">右键个股 →「加入自选」</div>
+</div>
+
+<button id="stkWatchBtn" class="stk-watch-btn" type="button" aria-expanded="false" aria-controls="stkWatchPane" title="自选">
+  <svg class="stk-watch-btn__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.2 2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.4-4.6 2.4.9-5.2-3.8-3.7 5.2-.8z"/></svg>
+  <span>自选</span>
+  <span id="stkWatchBadge" class="stk-watch-btn__badge" hidden></span>
+</button>
+
+<script src="{{REL}}assets/js/stocks.js?v={{ASSET_VER}}" defer></script>
+</body>
+</html>

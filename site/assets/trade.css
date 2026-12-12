@@ -428,6 +428,14 @@ body.page-trade {
   color: var(--accent-deep);
 }
 
+/* 头像菜单最后一项：把整站装到桌面（PWA），上面加一条分隔线 */
+.acct-menu button.acct-menu__install {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 6px 6px;
+}
+
 /* ---------------------------- 主区 ---------------------------- */
 
 .page-trade .trade-main {
@@ -446,10 +454,9 @@ body.page-trade {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  /* 整宽看盘：去掉左右边框和圆角 */
-  border-left: 0;
-  border-right: 0;
-  border-bottom: 0;
+  /* 整宽看盘：四边都不画边框，顶部只留导航栏自己的 1px 下边线，
+     否则和面板的 1px 上边线叠在一起会变成一条更粗的灰线 */
+  border: 0;
   border-radius: 0;
 }
 
@@ -460,6 +467,9 @@ body.page-trade {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* 图内读数区的实际高度，由 trade.js 按行数（两行 / 三行）写进来；
+     浮动的「交易」面板和持仓小卡片默认落在它下面，不压住均线读数 */
+  --chart-head-h: 64px;
 }
 
 /* 图表铺满到右侧面板边界，不再给 TRADE 竖条留空色条 */
@@ -531,57 +541,54 @@ body.page-trade {
   display: none;
 }
 
-/* 右侧面板收起 / 展开：贴在持仓概览面板的右下角；收起后仍留在页面右下角可再点开 */
-/* 周期栏最右侧的 TRADE：竖排（整词旋转 90°），收起 / 展开右侧面板 */
+/* 右侧面板收起 / 展开：固定在「交易复盘」按钮正上方 10px，
+   和它一样贴右侧边缘；侧栏开 / 合都不移动位置。 */
 .trade-tab {
-  position: static;
-  flex: 0 0 auto;
-  align-self: center;
+  position: fixed;
+  right: 0;
+  top: auto;
+  bottom: calc(92px + 72px + 10px);
+  transform: none;
+  z-index: 161;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0;
-  width: 22px;
-  height: 32px;
-  margin-left: auto;
-  margin-right: -12px;
+  width: 24px;
+  height: 72px;
   padding: 0;
   border: 1px solid var(--border-soft);
   border-right: 0;
-  border-radius: 5px 0 0 5px;
-  background: var(--bg);
+  border-radius: 8px 0 0 8px;
+  background: rgba(255, 251, 242, 0.94);
+  box-shadow: -2px 2px 10px rgba(36, 31, 22, 0.1);
   color: var(--text-hint);
   font: inherit;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 1.4px;
   line-height: 1;
   white-space: nowrap;
-  writing-mode: horizontal-tb;
-  text-orientation: mixed;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 .trade-tab span {
   display: inline-block;
   transform: rotate(-90deg);
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 1px;
   white-space: nowrap;
 }
 
-.trade-tab__chev {
-  font-style: normal;
-  font-size: 10px;
-  letter-spacing: 0;
-  line-height: 1;
+.trade-tab:hover {
+  background: var(--card);
+  color: var(--text-sec);
+  box-shadow: -2px 2px 14px rgba(36, 31, 22, 0.16);
 }
 
-.trade-tab:hover {
-  background: var(--tint-bg);
-  color: var(--text-sec);
+/* 侧栏展开时同样这颗竖条留在走势图右边缘，颜色深一点表示「再点收起」 */
+.trade-tab[aria-expanded="true"] {
+  color: var(--accent-deep);
+  border-color: var(--accent);
 }
 
 .desk-side.is-hidden {
@@ -1026,31 +1033,56 @@ body.page-trade {
   font-weight: 600;
 }
 
-/* ---------------------------- 图表工具条 ----------------------------
-   周期、均线、副图开关都在同一行；均线按钮点开是改周期，不再当开关用。 */
+/* ---------------------------- 图表顶部：周期 + 读数 + 工具 ----------------------------
+   原来独立的一条周期栏已经并进走势图左上角，和均线读数 / 涨跌 / 量共用
+   两行网格：第一行周期，第二行左边读数、右边工具。下面 .chart__inds 定义网格。 */
 
-.chart-head {
-  flex: none;
+.chart-tf-row {
+  grid-area: tf;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: #F4EDDA;
-  border-bottom: 1px solid var(--border-soft);
-  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  pointer-events: auto;
 }
 
 .tf {
   display: flex;
   gap: 2px;
-  background: #F4EDDA;
-  border-radius: var(--radius);
   padding: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  border-radius: 8px;
+  /* 不铺自己的底色：直接露出走势图背景，和 K 线区完全一致 */
+  background: transparent;
+  /* 放不下的周期由 trade.js 收进「⋯」菜单，这里不横向滚、也不换行 */
+  overflow: hidden;
   flex: 0 1 auto;
   min-width: 0;
-  -webkit-overflow-scrolling: touch;
+}
+
+.tf button.is-ovf {
+  display: none;
+}
+
+/* 周期折叠 / 常用周期设置按钮，放在周期条末尾、工具左边 */
+.tf-more-btn {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-hint);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tf-more-btn:hover,
+.tf-more-btn[aria-expanded="true"] {
+  background: var(--tint-bg);
+  color: var(--text-sec);
 }
 
 .tf::-webkit-scrollbar {
@@ -1141,7 +1173,7 @@ body.page-trade {
 .chart-poscard {
   position: absolute;
   left: 12px;
-  top: 48px;
+  top: calc(var(--chart-head-h, 64px) + 12px);
   z-index: 6;
   width: 122px;
   max-width: calc(100% - 20px);
@@ -1260,23 +1292,21 @@ body.page-trade {
   cursor: default;
 }
 
-/* 图表右上角工具条（画线 / 擦除 / 历史开平仓）：
-   贴着主图右上角浮着，和左侧图例同一水平线；不要底色块，少挡 K 线 */
+/* 图表工具条：画线 / 擦除 / 历史开平仓，跟在读数同一行的最右边。
+   不要底色块，少挡 K 线；工具按钮自己吃鼠标，条本身让鼠标穿透。 */
 .pane-tools {
-  position: absolute;
-  right: 2px;
-  top: 0;
-  z-index: 4;
   display: flex;
   align-items: center;
   gap: 1px;
+  flex: none;
+  pointer-events: none;
 }
 
 /* 交易悬浮面板：从右侧栏独立出来，浮在走势图上，按住标题栏拖动 */
 .trade-float {
   position: absolute;
   left: 14px;
-  top: 64px;
+  top: calc(var(--chart-head-h, 64px) + 12px);
   z-index: 7;
   width: 248px;
   max-width: calc(100% - 24px);
@@ -1566,10 +1596,11 @@ body.page-trade {
   pointer-events: none;
 }
 
-/* 右侧价格轴隐藏后，当前价 / 十字线价格用图表内的小浮标显示，不占绘图宽度 */
+/* 右侧价格轴隐藏后，当前价 / 十字线价格用图表内的小浮标显示，不占绘图宽度；
+   右边特意留出 TRADE 竖条的走道，浮标别贴到竖条下面 */
 .chart-price-tag {
   position: absolute;
-  right: 6px;
+  right: 30px;
   top: 0;
   z-index: 3;
   transform: translateY(-50%);
@@ -1650,6 +1681,7 @@ body.page-trade {
   background: none;
   color: var(--text-sec);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .toolbtn svg {
@@ -1795,16 +1827,16 @@ body.page-trade {
 }
 
 /* 全屏里没有右侧面板，TRADE 竖条没用 */
-.desk-chart.is-fs .trade-tab {
+body.is-fs .trade-tab {
   display: none;
 }
 
-/* 周期栏始终占一行，横屏放不下就横向滑 */
-.desk-chart.is-fs .chart-head {
-  flex-wrap: nowrap;
-  padding: 4px 10px;
+/* 全屏时右上角没有「交易复盘」竖条，读数区不用再留那 22px */
+.desk-chart.is-fs .chart__inds {
+  right: 10px;
 }
 
+/* 周期始终占一行，横屏放不下就横向滑 */
 .desk-chart.is-fs .tf {
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -1820,36 +1852,57 @@ body.is-fs {
   display: none;
 }
 
-/* 图内数值：币种 + 均线 + 涨跌 / 量，贴在左上角 */
+/* 手机没有右侧面板可收，横屏宽度超过 980px 也不显示 TRADE 竖条 */
+.mob .trade-tab {
+  display: none;
+}
+
+/* 手机没有右侧价格轴，读数 / 工具只用给右上角「交易复盘」竖条让 24px */
+.mob .chart__inds {
+  right: 24px;
+}
+
+.mob .chart-price-tag {
+  right: 6px;
+}
+
+/* 图内两行：第一行 = 周期 + 右侧工具，第二行 = 标的 / 均线 / 涨跌 / 量。
+   周期放不下时由 trade.js 只留常用几个 + 「⋯」菜单，绝不换行。 */
 .chart__inds {
   position: absolute;
   left: 10px;
-  /* 右边给画线工具条让出位置，图例和均线下拉不会压到按钮 */
-  right: 258px;
+  /* 工具贴到走势图最右边（TRADE 已经固定在右下角，不再占图内走道） */
+  right: 8px;
   top: 6px;
   z-index: 3;
-  display: flex;
-  flex-direction: column;
-  /* 撑满可用宽度：均线读数多了要在自己的宽度里换行，不能超出右边界被裁掉 */
-  align-items: stretch;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "tf tools"
+    "legend legend";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
   pointer-events: none;
 }
 
-/* BTC 多一个「自动直线」按钮，图例右边界再让出 36px */
-@media (min-width: 761px) {
-  body.is-btc-chart .chart__inds {
-    right: 294px;
-  }
+.chart-legend {
+  grid-area: legend;
+  min-width: 0;
 }
 
-.chart__ind--ohlc {
+/* 成交量和涨跌挨着，不再推到行尾 */
+.chart-legend .lg-vol {
+  margin-left: 0;
+  padding-left: 0;
+}
+
+.chart-legend-tools {
+  grid-area: tools;
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 6px;
-  width: 100%;
+  gap: 4px;
+  flex: none;
   pointer-events: none;
 }
 
@@ -1862,19 +1915,13 @@ body.is-fs {
   min-width: 0;
 }
 
-/* 「＋ 添加均线 / 力度对比」：电脑端压在右侧划线工具下面，两个按钮同一行、整体右对齐；
-   手机端整块被绝对定位到工具条那一行的左侧（见窄屏媒体查询） */
+/* 「+均线 / 力度 / 重置」紧挨着右边的画线工具，整组在同一行右侧 */
 .chart-ind-tools {
-  position: absolute;
-  top: 34px;
-  /* 贴走势图右侧边缘；三个按钮并排，不占图例行 */
-  right: 6px;
-  z-index: 4;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 4px;
   pointer-events: none;
 }
 
@@ -2713,6 +2760,11 @@ body:not([data-pane="trade"]) .review-tab {
   display: none;
 }
 
+/* TRADE 折叠按钮也只属于模拟练习；其他轨道（缠论 / 比价 / 大正藏经）不显示 */
+body:not([data-pane="trade"]) .trade-tab {
+  display: none;
+}
+
 /* 手机「全屏看盘」时先让位：整块走势铺满，右上角是价格轴，别压在上面 */
 body.is-fs .review-tab {
   display: none;
@@ -3241,6 +3293,114 @@ body.is-fs .review-tab {
   font-weight: 600;
 }
 
+/* 周期折叠菜单：上面是 20 档周期网格，点周期切换，点 ☆ 固定到窄屏周期栏 */
+.tf-more {
+  /* 手机全屏看盘时 .desk-chart 是 z-index 900，这个菜单要压在上面 */
+  z-index: 950;
+  width: 258px;
+  max-width: calc(100vw - 16px);
+  max-height: min(70vh, 480px);
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.tf-more__head {
+  padding: 2px 4px 6px;
+  color: var(--text-hint);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.tf-more__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tf-more__cell {
+  position: relative;
+  min-width: 0;
+}
+
+.tf-more .tf-more__pick {
+  width: 100%;
+  padding: 6px 12px 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tf-more .tf-more__pick.is-on {
+  background: var(--tint-bg);
+  border-color: var(--border-soft);
+  font-weight: 600;
+}
+
+.tf-more .tf-more__pick.is-off {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.tf-more .tf-more__fav {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-hint);
+  font-size: 10px;
+  line-height: 22px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tf-more .tf-more__fav:hover {
+  color: var(--accent-deep);
+  background: none;
+}
+
+.tf-more .tf-more__fav.is-fav {
+  color: var(--accent-deep);
+}
+
+.tf-more__tip {
+  margin: 6px 4px 2px;
+  color: var(--text-hint);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.tf-more__tools {
+  display: none;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.tf-more__tools button {
+  flex: 1 1 auto;
+  width: auto;
+  padding: 5px 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: rgba(244, 237, 218, 0.82);
+  text-align: center;
+  font-size: 11px;
+}
+
+/* 手机上顶部工具文字按钮让位给周期，收进这个菜单里 */
+@media (max-width: 700px) {
+  .tf-more__tools {
+    display: flex;
+  }
+}
+
 .line-ctx__colors {
   display: flex;
   gap: 7px;
@@ -3449,6 +3609,218 @@ body.is-fs .review-tab {
 
 /* ---------------------------- 登录弹窗 ---------------------------- */
 
+/* 消息汇总：交易练习页内的小弹层，不切走页面；只有「查看原文」才跳转定位 */
+.msg-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.msg-panel[hidden] {
+  display: none;
+}
+
+.msg-panel__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 20, 20, 0.42);
+}
+
+.msg-panel__box {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: min(76vh, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 24px 60px rgba(20, 20, 20, 0.24);
+}
+
+.msg-panel__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--tint-bg);
+}
+
+.msg-panel__head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.msg-panel__close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.msg-panel__close:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+.msg-panel__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 14px;
+}
+
+.msg-item {
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #FBF7EE;
+}
+
+.msg-item__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.msg-item__avatar {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-deep);
+  color: #F7F2E6;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.msg-item__meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.msg-item__meta b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-item__meta span {
+  color: var(--text-hint);
+  font-size: 10.5px;
+}
+
+.msg-item__replyto {
+  margin: 6px 0 0;
+  color: var(--text-hint);
+  font-size: 11px;
+}
+
+.msg-item__body {
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.msg-item__note {
+  margin: 5px 0 0;
+  color: var(--text-hint);
+  font-size: 10.5px;
+}
+
+.msg-item__acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.msg-item__acts button {
+  padding: 4px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.msg-item__acts button:hover {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+.msg-item__acts button.is-primary {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+  color: #F7F2E6;
+}
+
+.msg-item__acts button.is-primary:hover {
+  background: var(--accent);
+  color: #FFFDF6;
+}
+
+.msg-item__acts button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.msg-empty {
+  padding: 24px 0;
+  color: var(--text-hint);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .msg-panel {
+    padding: 12px;
+  }
+
+  .msg-panel__box {
+    max-height: 84vh;
+  }
+}
+
+/* ---------------------------- Modal ---------------------------- */
+
 .modal {
   position: fixed;
   inset: 0;
@@ -3595,8 +3967,8 @@ body.is-fs .review-tab {
     flex-basis: 132px;
   }
 
-  .chart-head {
-    padding: 4px 10px;
+  .chart__inds {
+    top: 4px;
   }
 
   .panel__head--tight {
@@ -3779,9 +4151,16 @@ body.is-fs .review-tab {
     height: auto;
   }
 
-  /* 右侧边缘上部竖着「交易复盘」，周期栏别钻到它下面（22px 刚好还是两行） */
-  .chart-head {
-    padding-right: 22px;
+  /* 窄屏也保持「周期 + 工具」同一行；放不下的周期由 trade.js 收进「⋯」。
+     右侧留 24px 给顶部的「交易复盘」竖条（它在窄屏会跑到右上角）。 */
+  .chart__inds {
+    left: 8px;
+    right: 24px;
+  }
+
+  /* 窄屏没有 TRADE 竖条，当前价 / 十字线浮标回到贴右边缘 */
+  .chart-price-tag {
+    right: 6px;
   }
 
   .page-trade .trade-foot__line {
@@ -3814,11 +4193,6 @@ body.is-fs .review-tab {
     font-size: 11px;
   }
 
-  .chart-head {
-    gap: 4px 8px;
-    padding: 6px 22px 6px 10px;
-  }
-
   /* 右上角那根「交易复盘」竖条：顶栏 40px，条再瘦一点 */
   .review-tab {
     top: 40px;
@@ -3829,30 +4203,30 @@ body.is-fs .review-tab {
     letter-spacing: 1.5px;
   }
 
-  /* 窄屏周期多，直接换行，别让人猜右边还能滑 */
+  /* 周期始终一行：放不下就由 JS 收进「⋯」，不横向滚、不换行 */
   .tf {
-    flex-wrap: wrap;
-    overflow: visible;
+    flex-wrap: nowrap;
+    overflow: hidden;
   }
 
   .tf button {
-    padding: 4px 7px;
-    font-size: 12px;
+    padding: 3px 5px;
+    font-size: 11.5px;
   }
 
-  .ma-btn {
-    font-size: 12px;
-    padding: 4px 5px;
+  .tf-more-btn {
+    width: 22px;
+    height: 24px;
+    font-size: 13px;
   }
 
-  /* 手机：图例挪到工具条下面一行，左右几乎占满整行。
-     以前右边给工具条让了 192px，只剩 162px，一条均线就占满一行；
-     现在第一行直接放均线读数 + 涨跌，能并排就并排，真放不下才换行。 */
+  /* 手机保持两行：周期 + 工具一行，标的 / 均线 / 涨跌 / 量一行 */
   .chart__inds {
-    right: 6px;
+    right: 24px;
     left: 6px;
-    top: 30px;
+    top: 4px;
     font-size: 11px;
+    row-gap: 3px;
   }
 
   /* 图例文字本身是 .chart__ind 上的 12px，手机上收到 10.5px：
@@ -3863,22 +4237,12 @@ body.is-fs .review-tab {
 
   /* 窄屏：读数在自己宽度里换行 */
   .chart__ind-row {
-    flex: 1 1 100%;
+    width: 100%;
     gap: 2px 3px;
   }
 
-  /* 「＋ 添加均线 / 力度对比」挪到工具栏那一行的左侧（和右上角图标同一水平线），
-     不再占图例下面的一行，K 线能多露一截 */
   .chart-ind-tools {
-    display: flex;
-    flex-direction: row;
-    position: absolute;
-    left: 0;
-    right: auto;
-    top: 0;
-    height: 28px;
-    align-items: center;
-    gap: 6px;
+    gap: 3px;
   }
 
   /* 手机上没有右键，「右键 K 线上的均线也可以删除」这句提示没意义 */
@@ -3886,9 +4250,8 @@ body.is-fs .review-tab {
     display: none;
   }
 
-  /* 手机上工具条收窄一点，少占 K 线宽度 */
+  /* 手机上工具条收窄一点，少占横向空间 */
   .pane-tools {
-    right: 1px;
     gap: 0;
   }
 
@@ -3938,26 +4301,29 @@ body.is-fs .review-tab {
   }
 }
 
-/* 右上角工具从 7 个变成 8 个（BTC 多一个「自动直线」）：420px 以下把左边的
-   文字按钮收窄，保证「添加均线 / 力度对比 / 重置」和画线工具不叠在一起 */
+/* 手机上工具和周期挤在一行：图标再收窄一点，给周期留位置 */
 @media (max-width: 420px) {
   .page-trade .chart-ind-tools {
-    gap: 4px;
+    gap: 3px;
   }
 
   .page-trade .ma-toggle {
     padding: 2px 4px;
   }
+
+  .page-trade .toolbtn {
+    width: 22px;
+  }
 }
 
 @media (max-width: 385px) {
   .page-trade .toolbtn {
-    width: 23px;
+    width: 19px;
   }
 
   .page-trade .toolbtn svg {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
   }
 }
 
@@ -3969,15 +4335,36 @@ body.is-fs .review-tab {
   }
 }
 
-/* 320px 这类更窄的屏幕：工具多，改成两行——第一行图标，第二行文字按钮，
-   图例再往下让一行，这样 8 个画线工具和「重置」都能留住 */
-@media (max-width: 350px) {
+/* 手机上文字工具收进「⋯」菜单：工具图标够窄，周期栏还能多留几个常用周期 */
+@media (max-width: 700px) {
   .page-trade .chart-ind-tools {
-    top: 29px;
+    display: none;
+  }
+}
+
+/* 平板宽度：文字工具已经收走，图标也收窄一点，给常用周期腾地方 */
+@media (min-width: 761px) and (max-width: 900px) {
+  .page-trade .toolbtn {
+    width: 26px;
+    height: 30px;
   }
 
-  .page-trade .chart__inds {
-    top: 58px;
+  .page-trade .toolbtn svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* 320px 这类极窄屏：周期按钮再小一号 */
+@media (max-width: 350px) {
+  .page-trade .tf button {
+    padding: 2px 4px;
+    font-size: 10.5px;
+  }
+
+  .page-trade .tf-more-btn {
+    width: 20px;
+    font-size: 12px;
   }
 
   .page-trade .ma-toggle {
@@ -3985,14 +4372,9 @@ body.is-fs .review-tab {
   }
 }
 
-/* 手机竖屏：右轴在 JS 里收窄到 74px，图内数值同步让位；
-   图例已经挪到工具条下面、占满整行，这里不要再收窄它 */
+/* 手机竖屏：右轴在 JS 里收窄，MACD 图例跟着让位；
+   上面一行的工具 / 周期已经按 22px 给「交易复盘」竖条让过位置，这里不再改右边界 */
 @media (max-width: 520px) {
-  .page-trade .chart__inds {
-    right: 6px;
-    left: 6px;
-  }
-
   .page-trade .chart__ind--macd {
     right: 84px;
   }
@@ -4904,7 +5286,7 @@ body.is-fs .review-tab {
 }
 
 /* 手机：右下角自选星标和它的面板只属于交易练习这一轨，
-   切到缠论读书会 / 比价关系 / 大正藏经时一起藏起来（跟右侧复盘竖条同一套做法） */
+   切到缠论读书会 / 选股工具 / 大正藏经时一起藏起来（跟右侧复盘竖条同一套做法） */
 @media (max-width: 900px) {
   body:not([data-pane="trade"]) .watch-fab,
   body:not([data-pane="trade"]) .watch-dock {

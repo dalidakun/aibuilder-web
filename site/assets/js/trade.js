@@ -29,6 +29,11 @@
   var LIMIT = 5000;
   var PAGE = 1000;
   var TF = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '10h', '12h', '1d', '2d', '3d', '4d', '5d', '10d', '1w', '1M'];
+  // 一行放不下 20 档时，窄屏优先显示这几个常用周期；用户可以在「⋯」里改
+  var TF_FAV_DEFAULT = ['1m', '5m', '15m', '1h', '4h', '1d'];
+  var TF_FAV_MAX = 8;
+  var LS_TF_FAV = 'huideng.trade.tffav';
+  var TfFav = TF_FAV_DEFAULT.slice();
   var TF_LABEL = {
     '1m': '1 分钟', '3m': '3 分钟', '5m': '5 分钟', '15m': '15 分钟', '30m': '30 分钟',
     '1h': '1 小时', '2h': '2 小时', '4h': '4 小时', '6h': '6 小时', '8h': '8 小时',
@@ -1215,7 +1220,7 @@
     return ['BTCUSDT'];
   }
 
-  /* 比价关系页（临界点 / 个股比价）的自选是单向同步进来的：
+  /* 选股工具页（短线工具 / 个股比价）的自选是单向同步进来的：
    * 那边写入 stk_watchlist_v1，这边把它并入交易自选；反过来不导。 */
   var LS_STOCK_WATCH = 'stk_watchlist_v1';
   var LS_WATCH_SEEN = 'huideng.trade.watchSeen';
@@ -1247,7 +1252,7 @@
     return m ? m[1] : '';
   }
 
-  /** 交易练习里删掉某只自选时，同步从比价关系的自选里删掉（删除单向回流）。 */
+  /** 交易练习里删掉某只自选时，同步从选股工具的自选里删掉（删除单向回流）。 */
   function removeStockWatchBySym(sym) {
     var code = stockCodeFromSym(sym);
     if (!code) return false;
@@ -1258,7 +1263,7 @@
     writeLS(LS_STOCK_WATCH, JSON.stringify(next.map(function (w) {
       return { code: w.code, name: w.name };
     })));
-    // 也从「已处理」里去掉：以后在比价关系里重新加，仍然能再同步一次
+    // 也从「已处理」里去掉：以后在选股工具里重新加，仍然能再同步一次
     var seen = loadWatchSeen().filter(function (c) { return c !== code; });
     writeLS(LS_WATCH_SEEN, JSON.stringify(seen));
     return true;
@@ -1290,7 +1295,7 @@
     return typeof n === 'string' ? n : '';
   }
 
-  /* 比价关系页「板块自选」：stk_board_watch_v1 里是 [{code,name}]，这里转成 BK 代码并入自选。 */
+  /* 选股工具页「板块自选」：stk_board_watch_v1 里是 [{code,name}]，这里转成 BK 代码并入自选。 */
   var LS_BOARD_WATCH = 'stk_board_watch_v1';
   var LS_BOARD_SEEN = 'huideng.trade.boardSeen';
 
@@ -1307,7 +1312,7 @@
     return Array.isArray(arr) ? arr.filter(function (c) { return /^\d{6}$/.test(String(c)); }) : [];
   }
 
-  /** 把比价关系页加的板块并入交易自选（只进不出，规则和股票自选一致）。 */
+  /** 把选股工具页加的板块并入交易自选（只进不出，规则和股票自选一致）。 */
   function importBoardWatch(opts) {
     opts = opts || {};
     var list = readBoardWatch();
@@ -1345,7 +1350,7 @@
     return added;
   }
 
-  /** 交易自选里删掉板块时，同步从比价关系的板块自选里删掉。 */
+  /** 交易自选里删掉板块时，同步从选股工具的板块自选里删掉。 */
   function removeBoardWatchBySym(sym) {
     if (!isBoardSym(sym)) return false;
     var code = boardCode(sym);
@@ -1362,9 +1367,9 @@
   }
 
   /**
-   * 把比价关系页的自选并入交易自选（只进不出）。
+   * 把选股工具页的自选并入交易自选（只进不出）。
    * seen 记录已经处理过的代码：交易里手动删掉后，刷新不会又被加回来；
-   * 比价关系里删掉某只时，seen 也把它去掉，之后再加还能重新导入。
+   * 选股工具里删掉某只时，seen 也把它去掉，之后再加还能重新导入。
    */
   function importStockWatch(opts) {
     opts = opts || {};
@@ -1569,8 +1574,8 @@
       var alsoBoards = removeBoardWatchBySym(sym);
       saveWatch();
       renderWatch();
-      if (alsoStocks) toast('已同步移出比价关系自选');
-      else if (alsoBoards) toast('已同步移出比价关系板块自选');
+      if (alsoStocks) toast('已同步移出选股工具自选');
+      else if (alsoBoards) toast('已同步移出选股工具板块自选');
       if (symState.open) renderSymResults();
       return;
     }
@@ -2563,8 +2568,10 @@
     for (var i = 0; i < BOARD_DAILY_YEARS; i += 1) {
       urls.push('https://d.10jqka.com.cn/v6/line/bk_' + code + '/01/' + (nowYear - i) + '.js');
     }
-    return Promise.all(urls.map(function (u) {
-      return fetch(u, { cache: 'force-cache' })
+    return Promise.all(urls.map(function (u, idx) {
+      // 当年文件盘中会更新：加时间戳绕开 CDN 缓存；往年文件保持缓存
+      var url = idx === 0 ? u + '?t=' + Date.now() : u;
+      return fetch(url, { cache: idx === 0 ? 'no-store' : 'force-cache' })
         .then(function (r) { return r.ok ? r.text() : ''; })
         .then(function (txt) { return txt ? parseBoardLine(txt) : []; })
         .catch(function () { return []; });
@@ -2744,6 +2751,96 @@
       : (market === 'HK' ? '港股' : '美股') + '走势只读，暂只支持日/周线；模拟下单仍只做 BTCUSDT');
   }
 
+  function tfBtnOf(iv) {
+    var box = $('tf');
+    return box ? box.querySelector('button[data-iv="' + iv + '"]') : null;
+  }
+
+  function loadTfFav() {
+    var raw = readLS(LS_TF_FAV);
+    var list = [];
+    if (raw) {
+      try {
+        var p = JSON.parse(raw);
+        if (Array.isArray(p)) list = p;
+      } catch (e) {}
+    }
+    var out = [];
+    list.forEach(function (iv) {
+      if (TF.indexOf(iv) < 0 || out.indexOf(iv) >= 0) return;
+      out.push(iv);
+    });
+    if (!out.length) out = TF_FAV_DEFAULT.slice();
+    TfFav = out.slice(0, TF_FAV_MAX);
+  }
+
+  function saveTfFav() {
+    writeLS(LS_TF_FAV, JSON.stringify(TfFav));
+  }
+
+  /**
+   * 周期一行放不下时，只显示「常用周期 + 当前周期」，其余收进「⋯」。
+   * 先全部显示量一遍宽度，再按可用宽度挑能放下的，绝不换行、不横向滚。
+   */
+  function layoutTf() {
+    var tf = $('tf');
+    if (!tf) return;
+    var btns = Array.prototype.slice.call(tf.querySelectorAll('button[data-iv]'));
+    if (!btns.length) return;
+
+    // 量宽度时临时全部显示；tf 本身 overflow:hidden，不会闪到工具上
+    btns.forEach(function (b) { b.classList.remove('is-ovf'); });
+    var widths = {};
+    var usable = [];
+    btns.forEach(function (b) {
+      var iv = b.getAttribute('data-iv');
+      if (b.hidden || b.disabled) return;
+      widths[iv] = b.offsetWidth || 0;
+      if (widths[iv] > 0) usable.push(iv);
+    });
+    if (!usable.length) return;
+
+    var gap = 2;
+    // 可用宽度看整行（周期 + ⋯ 的格子），不能看已经收缩后的 tf，
+    // 否则收起几档后 tf 变窄、下一轮又少显示几档，会来回抖。
+    var row = document.querySelector('.chart-tf-row');
+    var more = $('tfMoreBtn');
+    var avail = (row ? row.clientWidth : tf.clientWidth) -
+      (more ? (more.offsetWidth || 0) : 0) - 4 - 4; // 行内 gap + tf padding
+    if (!(avail > 0)) return;
+    var total = 0;
+    usable.forEach(function (iv) { total += widths[iv]; });
+    total += gap * Math.max(0, usable.length - 1);
+    if (total <= avail) return; // 全放得下：保持 20 档全显示
+
+    // 只显示常用周期；当前周期不在常用里时也塞进来，别让用户看不到自己选的那档
+    var fitOrder = TfFav.slice();
+    if (fitOrder.indexOf(state.iv) < 0) fitOrder.unshift(state.iv);
+    var visible = [];
+    var used = 0;
+    fitOrder.forEach(function (iv) {
+      var w = widths[iv];
+      if (!w || visible.indexOf(iv) >= 0) return;
+      var need = w + (visible.length ? gap : 0);
+      if (used + need <= avail) {
+        visible.push(iv);
+        used += need;
+      }
+    });
+
+    var keep = {};
+    visible.forEach(function (iv) { keep[iv] = 1; });
+    btns.forEach(function (b) {
+      b.classList.toggle('is-ovf', !keep[b.getAttribute('data-iv')]);
+    });
+  }
+
+  function selectPeriod(iv) {
+    if (!iv) return;
+    if (iv === state.iv) { closeMenus(); return; }
+    switchInterval(iv);
+  }
+
   /** 周期按钮：A 股 20 档全开；港股/美股只留 1d/2d/3d/4d/5d/10d/1w/1M，其余置灰。 */
   function syncTfButtons() {
     var box = $('tf');
@@ -2764,13 +2861,119 @@
         b.title = '板块的分钟数据只有今年这 10 个月左右，这几档 K 线根数会偏少';
       } else b.removeAttribute('title');
     });
+    layoutTf();
+  }
+
+  /** 「⋯」菜单：20 档周期 + 常用周期星标；极窄屏时文字工具也收在这里。 */
+  function buildTfMore() {
+    var pop = $('tfMore');
+    if (!pop) return;
+    pop.innerHTML = '';
+    var head = document.createElement('div');
+    head.className = 'tf-more__head';
+    head.textContent = '周期';
+    pop.appendChild(head);
+
+    var grid = document.createElement('div');
+    grid.className = 'tf-more__grid';
+    TF.forEach(function (iv) {
+      var b = tfBtnOf(iv);
+      var off = !b || b.hidden || b.disabled;
+      var cell = document.createElement('div');
+      cell.className = 'tf-more__cell';
+
+      var pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'tf-more__pick' + (iv === state.iv ? ' is-on' : '') + (off ? ' is-off' : '');
+      pick.textContent = b ? b.textContent : iv;
+      pick.disabled = off;
+      pick.setAttribute('data-iv', iv);
+      pick.onclick = function () {
+        closeMenus();
+        selectPeriod(iv);
+      };
+      cell.appendChild(pick);
+
+      var fav = document.createElement('button');
+      fav.type = 'button';
+      fav.className = 'tf-more__fav' + (TfFav.indexOf(iv) >= 0 ? ' is-fav' : '');
+      fav.setAttribute('data-fav', iv);
+      fav.textContent = TfFav.indexOf(iv) >= 0 ? '★' : '☆';
+      fav.title = TfFav.indexOf(iv) >= 0 ? '取消常用（窄屏周期栏不再优先显示）' : '固定到常用（窄屏优先显示）';
+      fav.setAttribute('aria-label', fav.title);
+      fav.disabled = off;
+      fav.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleTfFav(iv);
+      };
+      cell.appendChild(fav);
+      grid.appendChild(cell);
+    });
+    pop.appendChild(grid);
+
+    var tip = document.createElement('p');
+    tip.className = 'tf-more__tip';
+    tip.textContent = '点 ☆ 固定常用周期；一行放不下时优先显示这些。';
+    pop.appendChild(tip);
+
+    // 320px 这类极窄屏，+均线 / 力度 / 重置 会从顶部收进这里
+    var tools = document.createElement('div');
+    tools.className = 'tf-more__tools';
+    [['+均线', 'maToggle'], ['力度', 'btnForce'], ['重置', 'btnReset']].forEach(function (item) {
+      var tb = document.createElement('button');
+      tb.type = 'button';
+      tb.textContent = item[0];
+      tb.onclick = function () {
+        closeMenus();
+        var target = $(item[1]);
+        if (target) target.click();
+      };
+      tools.appendChild(tb);
+    });
+    pop.appendChild(tools);
+  }
+
+  function toggleTfFav(iv) {
+    var at = TfFav.indexOf(iv);
+    if (at >= 0) {
+      if (TfFav.length <= 1) { toast('至少保留一个常用周期'); return; }
+      TfFav.splice(at, 1);
+    } else {
+      if (TfFav.length >= TF_FAV_MAX) { toast('最多固定 ' + TF_FAV_MAX + ' 个常用周期'); return; }
+      TfFav.push(iv);
+    }
+    saveTfFav();
+    layoutTf();
+    var pop = $('tfMore');
+    var star = pop && pop.querySelector ? pop.querySelector('.tf-more__fav[data-fav="' + iv + '"]') : null;
+    if (star) {
+      var on = TfFav.indexOf(iv) >= 0;
+      star.textContent = on ? '★' : '☆';
+      star.classList.toggle('is-fav', on);
+      star.title = on ? '取消常用（窄屏周期栏不再优先显示）' : '固定到常用（窄屏优先显示）';
+      star.setAttribute('aria-label', star.title);
+    }
+  }
+
+  function openTfMore() {
+    var pop = $('tfMore');
+    var btn = $('tfMoreBtn');
+    if (!pop || !btn) return;
+    if (!pop.hidden) { closeMenus(); return; }
+    closeMenus();
+    buildTfMore();
+    placePop(pop, btn);
+    btn.setAttribute('aria-expanded', 'true');
   }
 
   // ---------------------------------------------------------------- 技术指标
   // 均线可改周期、可增删（右键 K 线上的均线也能删），MACD / 成交量副图可开关。
   // 指标全部在本地算，不额外请求行情接口。
   var MA_PRESETS = [5, 10, 20, 30, 60, 120];
-  var MA_PALETTE = ['#B5651D', '#2F6F8F', '#8E5A9E', '#6B7A4F', '#B08A2E', '#8C5A6B'];
+  // MA5 原来的橙黄色在米色底上不明显，改成高对比度的玫红
+  var MA5_COLOR = '#D6336C';
+  var MA_PALETTE = [MA5_COLOR, '#2F6F8F', '#8E5A9E', '#6B7A4F', '#B08A2E', '#8C5A6B'];
   var MA_MAX = 6;
   var MA_MIN_P = 2;
   var MA_MAX_P = 250;
@@ -2782,6 +2985,7 @@
   // 全画一遍在小配置电脑上会卡死；10 段够看当前这一波趋势，开销仍然固定。
   var FORCE_KEEP = 10;
   var LS_IND = 'huideng.trade.ind';
+  var LS_MA5_COLOR = 'huideng.trade.ma5c';
   var DIF_COLOR = '#B5651D';
   var DEA_COLOR = '#2F6F8F';
 
@@ -2826,7 +3030,7 @@
 
   // 选颜色时给的色板：白/黄/红/蓝放在最前面，后面是原来那组耐看的深色
   var MA_SWATCHES = [
-    '#FFFFFF', '#F2C53D', '#D64545', '#3B82D6',
+    '#FFFFFF', '#F2C53D', '#D64545', MA5_COLOR, '#3B82D6',
     '#B5651D', '#2F6F8F', '#8E5A9E', '#6B7A4F',
     '#B08A2E', '#8C5A6B', '#2C7A7B', '#5B6B8C'
   ];
@@ -3095,6 +3299,10 @@
   }
 
   function loadIndPrefs() {
+    // 一次性把老的 MA5 橙黄色迁到新的高对比度玫红；只迁一次，
+    // 之后用户自己再选橙色就按用户的选择保留。
+    var ma5Migrated = readLS(LS_MA5_COLOR) === 'v2';
+    if (!ma5Migrated) writeLS(LS_MA5_COLOR, 'v2');
     var raw = readLS(LS_IND);
     if (!raw) return;
     try {
@@ -3105,9 +3313,11 @@
           var period = normPeriod(typeof x === 'number' ? x : x && x.p);
           if (!period) return;
           for (var k = 0; k < list.length; k += 1) if (list[k].p === period) return;
+          var color = normColor(x && x.c) || MA_PALETTE[list.length % MA_PALETTE.length];
+          if (!ma5Migrated && period === 5 && color === '#b5651d') color = MA5_COLOR;
           list.push({
             p: period,
-            c: normColor(x && x.c) || MA_PALETTE[list.length % MA_PALETTE.length],
+            c: color,
             hidden: !!(x && x.hidden)
           });
         });
@@ -3289,10 +3499,26 @@
 
   // ---------------------------- 浮层 / 右键菜单 ----------------------------
 
+  /** 窄屏时「+均线 / 力度」按钮在「⋯」菜单里、本体是 display:none，
+      浮层改用可见的「⋯」按钮定位，别飞到页面左上角。 */
+  function visiblePopAnchor(anchor, fallback) {
+    if (anchor && anchor.getBoundingClientRect) {
+      var r = anchor.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return anchor;
+    }
+    var more = $('tfMoreBtn');
+    if (more && more.getBoundingClientRect) {
+      var mr = more.getBoundingClientRect();
+      if (mr.width > 0 && mr.height > 0) return more;
+    }
+    return fallback || $('chart') || anchor;
+  }
+
   function placePop(pop, anchor) {
     if (!pop || !anchor || !anchor.getBoundingClientRect) return;
-    var r = anchor.getBoundingClientRect();
     pop.hidden = false;
+    anchor = visiblePopAnchor(anchor, $('chart'));
+    var r = anchor.getBoundingClientRect();
     var w = pop.offsetWidth || 238;
     var h = pop.offsetHeight || 190;
     // 按钮挪到走势图右上角后，浮层别再压到右边的账户栏：限制在图内
@@ -3318,7 +3544,7 @@
   }
 
   function closeMenus(except) {
-    ['maPop', 'ctxMenu', 'acctMenu', 'lineMenu', 'forcePop'].forEach(function (id) {
+    ['maPop', 'ctxMenu', 'acctMenu', 'lineMenu', 'forcePop', 'tfMore'].forEach(function (id) {
       var el = $(id);
       if (el && el !== except) el.hidden = true;
     });
@@ -3328,6 +3554,8 @@
     if (btn) btn.setAttribute('aria-expanded', 'false');
     var fbtn = $('btnForce');
     if (fbtn) fbtn.setAttribute('aria-expanded', 'false');
+    var tfb = $('tfMoreBtn');
+    if (tfb) tfb.setAttribute('aria-expanded', 'false');
     Ind.editing = 0;
   }
 
@@ -3662,6 +3890,10 @@
   function applyTradeAvatar(src) {
     var img = document.querySelector('#btnMenu img');
     if (img) img.src = src || ((cfg.rel || '') + 'assets/icon.png');
+    try {
+      if (src) localStorage.setItem('huideng.trade.avatar', src);
+      else localStorage.removeItem('huideng.trade.avatar');
+    } catch (e) {}
   }
 
   function loadTradeAvatar(force) {
@@ -3758,8 +3990,44 @@
     loadTradeAvatar(false);
   }
 
+  /** 从选股工具等静态页的账户菜单跳回首页时，直接展开「我的账户」子菜单。 */
+  function openAccountMenu() {
+    var btn = $('btnMenu');
+    var menu = $('acctMenu');
+    if (!btn || !menu) return;
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    var sub = $('accountSub');
+    var acc = $('menuAccount');
+    if (sub && acc) {
+      sub.hidden = false;
+      acc.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  /** 静态页账户菜单用 ?account=1 / ?login=1 / ?messages=1 跳回首页后直接打开对应界面。 */
+  function applyEntryQuery() {
+    var q;
+    try { q = new URLSearchParams(window.location.search); } catch (e) { return; }
+    var wantLogin = q.get('login') === '1';
+    var wantMessages = q.get('messages') === '1';
+    var wantAccount = q.get('account') === '1';
+    if (!wantLogin && !wantMessages && !wantAccount) return;
+    q.delete('login');
+    q.delete('messages');
+    q.delete('account');
+    var qs = q.toString();
+    try {
+      history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+    } catch (e) {}
+    if (wantAccount) openAccountMenu();
+    if (wantMessages) openMsgPanel();
+    else if (wantLogin && Account.mode !== 'cloud') openModal();
+  }
+
   var chanMsgTimer = 0;
   var chanMsgBusy = false;
+  var chanMsgItems = [];
 
   function chanMsgCreds() {
     var id = readLS('chan:anno:id');
@@ -3790,8 +4058,10 @@
     chanMsgBusy = true;
     api('getChanMessageInbox', creds).then(function (j) {
       var items = (j && j.items) || [];
+      chanMsgItems = items;
       if (item) item.hidden = false;
       setChanMessageBadge(items.length);
+      if (!msgPanelHidden()) renderMsgPanel(false);
     }).catch(function () {
       if (item) item.hidden = true;
       setChanMessageBadge(0);
@@ -3800,16 +4070,122 @@
     });
   }
 
-  function openChanMessages() {
+  function msgPanelHidden() {
+    var panel = $('msgPanel');
+    return !panel || panel.hidden;
+  }
+
+  function msgEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  /** 交易页内的消息汇总小弹层：只展示消息，不切走页面。 */
+  function renderMsgPanel(loading) {
+    var list = $('msgPanelList');
+    if (!list) return;
+    list.innerHTML = '';
+    var items = chanMsgItems.slice();
+    if (!items.length) {
+      list.appendChild(msgEl('p', 'msg-empty', loading ? '正在加载消息…' : '暂无待处理消息'));
+      return;
+    }
+    items.forEach(function (item) {
+      var card = msgEl('article', 'msg-item');
+      var head = msgEl('div', 'msg-item__head');
+      var who = String(item.name || '匿名读者').replace(/^@+/, '');
+      head.appendChild(msgEl('span', 'msg-item__avatar', who.charAt(0) || '匿'));
+      var meta = msgEl('div', 'msg-item__meta');
+      meta.appendChild(msgEl('b', '', who));
+      meta.appendChild(msgEl('span', '', '第 ' + item.lessonNo + ' 课 · ' + fmtDateTime(item.createdAt)));
+      head.appendChild(meta);
+      card.appendChild(head);
+
+      if (item.replyToName) {
+        card.appendChild(msgEl('p', 'msg-item__replyto', '回复 ' + String(item.replyToName).replace(/^@+/, '')));
+      }
+      if (item.content) {
+        card.appendChild(msgEl('p', 'msg-item__body', item.content));
+      }
+      if (item.images && item.images.length) {
+        card.appendChild(msgEl('p', 'msg-item__note', '含 ' + item.images.length + ' 张图片，查看原文可见'));
+      } else if (item.imagesHidden) {
+        card.appendChild(msgEl('p', 'msg-item__note', '还有图片，查看原文可见'));
+      }
+
+      var acts = msgEl('div', 'msg-item__acts');
+      var mark = msgEl('button', '', '标记已读');
+      mark.type = 'button';
+      mark.addEventListener('click', function () { markMsgItemRead(item, mark); });
+      var open = msgEl('button', 'is-primary', '查看原文');
+      open.type = 'button';
+      open.addEventListener('click', function () { jumpToChanMsg(item); });
+      acts.appendChild(mark);
+      acts.appendChild(open);
+      card.appendChild(acts);
+      list.appendChild(card);
+    });
+  }
+
+  function openMsgPanel() {
     var creds = chanMsgCreds();
     if (!creds) {
       toast('当前浏览器还没有读书会身份');
       return;
     }
+    var panel = $('msgPanel');
+    if (!panel) return;
+    panel.hidden = false;
+    renderMsgPanel(chanMsgItems.length ? false : true);
+    api('getChanMessageInbox', creds).then(function (j) {
+      var items = (j && j.items) || [];
+      chanMsgItems = items;
+      setChanMessageBadge(items.length);
+      renderMsgPanel(false);
+    }).catch(function (e) {
+      if (chanMsgItems.length) renderMsgPanel(false);
+      else {
+        var list = $('msgPanelList');
+        if (list) {
+          list.innerHTML = '';
+          list.appendChild(msgEl('p', 'msg-empty', '消息加载失败，稍后再试'));
+        }
+      }
+    });
+  }
+
+  function closeMsgPanel() {
+    var panel = $('msgPanel');
+    if (panel) panel.hidden = true;
+  }
+
+  function markMsgItemRead(item, btn) {
+    var creds = chanMsgCreds();
+    if (!creds || !item) return;
+    if (btn) { btn.disabled = true; btn.textContent = '标记中…'; }
+    api('markChanInboxRead', {
+      clientId: creds.clientId, clientSecret: creds.clientSecret, messageId: item.id
+    }).then(function () {
+      chanMsgItems = chanMsgItems.filter(function (x) { return x.id !== item.id; });
+      setChanMessageBadge(chanMsgItems.length);
+      renderMsgPanel(false);
+      toast('已标记已读');
+    }).catch(function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '标记已读'; }
+      toast('标记失败，请稍后再试');
+    });
+  }
+
+  /** 只有点「查看原文」才跳去缠论菜单，并定位到对应的第 N 课 / 楼层。 */
+  function jumpToChanMsg(item) {
+    if (!item) return;
+    closeMsgPanel();
     setPane(1, true);
     var frame = $('chanFrame');
     var tries = 0;
-    function tryOpen() {
+    function tryGo() {
       if (!frame) {
         toast('消息页还没加载好，请稍后再试');
         return;
@@ -3817,16 +4193,16 @@
       try {
         var w = frame.contentWindow;
         var box = w && (w.ChanInbox || w.ChanAdminInbox);
-        if (box && typeof box.open === 'function') {
-          box.open();
+        if (box && typeof box.go === 'function') {
+          box.go(item);
           return;
         }
       } catch (e) {}
       tries += 1;
-      if (tries < 35) window.setTimeout(tryOpen, 220);
+      if (tries < 35) window.setTimeout(tryGo, 220);
       else toast('消息页还没加载好，请稍后再试');
     }
-    window.setTimeout(tryOpen, 260);
+    window.setTimeout(tryGo, 260);
   }
 
   function startChanMessagePolling() {
@@ -6051,8 +6427,8 @@
           vertLines: { color: 'rgba(0, 0, 0, 0)' },
           horzLines: { color: 'rgba(0, 0, 0, 0)' }
         },
-        // 右侧价格轴：桌面留出宽度（当上下拖拽的压扁/拉伸区），
-        // 刻度数字由 drawPriceAxis 画，库自带的刻度关掉（太密）。
+        // 右侧价格轴：桌面留 96px（70px 刻度 + 26px 右边距，
+        // 给右下角固定的 TRADE 竖条 / 当前价浮标让位），库自带的刻度关掉（太密）。
         // 手机不占宽度（右边缘长按那条手势带负责压扁）。
         rightPriceScale: {
           visible: !mobileChart,
@@ -6061,8 +6437,10 @@
           textColor: mobileChart ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0)',
           entireTextOnly: true,
           alignLabels: true,
-          minimumWidth: mobileChart ? 0 : 70,
-          scaleMargins: { top: 0.08, bottom: 0.26 }
+          minimumWidth: mobileChart ? 0 : 96,
+          // 顶部让出图内那两行（周期 / 读数），K 线不要钻到字下面；
+          // 手机上多一行工具，留得更深一点
+          scaleMargins: { top: mobileChart ? 0.23 : 0.11, bottom: 0.26 }
         },
         timeScale: {
           borderColor: '#E1D5B9',
@@ -6414,11 +6792,30 @@
   var Vol = { frac: 0.26, drag: null };
   var LS_VOL_FRAC = 'huideng.trade.volFrac';
 
+  /** 顶部留给图内那几行读数：按实际高度算，宽屏两行、窄屏三行都刚好不让 K 线钻到字下面。 */
+  function chartTopMargin() {
+    var box = $('chart');
+    var inds = $('chartInds');
+    var h = box ? box.clientHeight : 0;
+    var ih = inds ? inds.offsetHeight : 0;
+    if (!(h > 0) || !(ih > 0)) return 0.11;
+    // 上下各留 5px 呼吸位，别让字贴着最上面一根 K 线
+    return Math.max(0.05, Math.min(0.42, (ih + 10) / h));
+  }
+
   /** 成交量筒收起时，把主图下方空出来的位置还给 K 线；同时叠上用户压扁/拉伸的量。 */
   function applyChartMargins() {
+    // 先把顶部读数区的实际高度写给 CSS：悬浮交易面板 / 持仓小卡片默认落在它下面
+    var indsEl = $('chartInds');
+    if (indsEl) {
+      var host = document.querySelector ? document.querySelector('.desk-chart') : null;
+      if (host) host.style.setProperty('--chart-head-h', (indsEl.offsetHeight || 64) + 'px');
+    }
     if (!Chart.chart) return;
     var s = Math.max(0, Math.min(0.34, Scale.squash || 0));
-    var top = Math.min(0.44, 0.08 + s);
+    // 顶部基础留白跟着图内读数的实际高度走，再叠上压扁量
+    var baseTop = chartTopMargin();
+    var top = Math.min(0.5, baseTop + s);
     var volFrac = Ind.vol ? Vol.frac : 0.06;
     var bottom = Math.min(0.5, volFrac + s);
     if (top + bottom > 0.82) {
@@ -7165,6 +7562,16 @@
     var step = nicePriceStep((top - bottom) / 5);
     if (!(step > 0)) return;
 
+    // 工具已经贴到最右边，价格轴顶端那 1 条刻度会被工具图标压住，直接不画
+    var headBottom = 0;
+    var inds = $('chartInds');
+    if (inds) {
+      try {
+        headBottom = inds.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+      } catch (e) {}
+    }
+    var minY = Math.max(12, headBottom + 4);
+
     ctx.save();
     ctx.font = '11px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
     ctx.textBaseline = 'middle';
@@ -7173,7 +7580,7 @@
     var start = Math.ceil(bottom / step) * step;
     for (var v = start; v <= top + step * 1e-6; v += step) {
       var y = Chart.candle.priceToCoordinate(v);
-      if (y == null || !Number.isFinite(y) || y < 10 || y > h - 10) continue;
+      if (y == null || !Number.isFinite(y) || y < minY || y > h - 10) continue;
       var yy = Math.round(y) + 0.5;
       ctx.strokeStyle = 'rgba(107, 98, 80, 0.22)';
       ctx.setLineDash([3, 4]);
@@ -8038,11 +8445,13 @@
   function dropAuth() {
     dropLS(LS.token);
     dropLS(LS.user);
+    try { localStorage.removeItem('huideng.trade.avatar'); } catch (e) {}
     Account.token = '';
     Account.username = '';
     Account.mode = 'guest';
     Account.data = loadGuest();
     renderAll();
+    applyTradeAvatar('');
   }
 
   function doAuth(mode, username, password) {
@@ -9817,17 +10226,17 @@
     });
   }
 
-  /** 自选栏的高度对齐左侧周期栏（顶部那条 1分…1月 的横条）；手机端在页面底部，保持自然高度。 */
+  /** 自选栏的高度对齐走势图顶部那行周期（周期已经并进图内，和读数同一块）；手机端在页面底部，保持自然高度。 */
   function syncWatchHeadHeight() {
     var head = $('watchHead');
-    var chartHead = document.querySelector('.chart-head');
-    if (!head || !chartHead) return;
-    var mobile = window.matchMedia ? window.matchMedia('(max-width: 900px)').matches : false;
+    var tfRow = document.querySelector('.chart-tf-row');
+    if (!head || !tfRow) return;
+    var mobile = window.matchMedia ? window.matchMedia('(max-width: 980px)').matches : false;
     if (mobile) {
       head.style.height = '';
       return;
     }
-    head.style.height = chartHead.offsetHeight + 'px';
+    head.style.height = tfRow.offsetHeight + 'px';
   }
 
   /** 手机把下单 / 持仓面板放回侧栏底部（自选再往下），桌面放回走势图浮层。 */
@@ -9865,6 +10274,9 @@
   }
 
   function bind() {
+    // 常用周期（窄屏优先显示的几档）先从本地读出来
+    loadTfFav();
+
     // 图表工具条：均线增删改、成交量 / MACD 开关、右键菜单
     bindChartTools();
 
@@ -9884,9 +10296,13 @@
     syncWatchHeadHeight();
     window.addEventListener('resize', syncWatchHeadHeight);
     window.addEventListener('resize', syncTradeLayout);
+    // 窗口或图内读数高度变化时重算顶部留白（均线换行、手机旋转都算）
+    window.addEventListener('resize', applyChartMargins);
+    // 窗口宽度变化时重新决定哪些周期能留在第一行
+    window.addEventListener('resize', layoutTf);
     // 回到页面 / 切回前台时再拉一次自选，手机电脑同时开着也能补上
     window.addEventListener('focus', cloudWatchPull);
-    // 比价关系页（首页内嵌 iframe 或另一个标签页）加/删自选时，实时并进来
+    // 选股工具页（首页内嵌 iframe 或另一个标签页）加/删自选时，实时并进来
     window.addEventListener('storage', function (e) {
       if (!e) return;
       if (e.key === LS_STOCK_WATCH) importStockWatch();
@@ -9897,9 +10313,13 @@
         if (!document.hidden) cloudWatchPull();
       });
     }
-    var chartHeadEl = document.querySelector('.chart-head');
-    if (chartHeadEl && window.ResizeObserver) {
-      new ResizeObserver(syncWatchHeadHeight).observe(chartHeadEl);
+    var chartTfRow = document.querySelector('.chart-tf-row');
+    if (chartTfRow && window.ResizeObserver) {
+      new ResizeObserver(syncWatchHeadHeight).observe(chartTfRow);
+    }
+    var chartIndsEl = $('chartInds');
+    if (chartIndsEl && window.ResizeObserver) {
+      new ResizeObserver(function () { applyChartMargins(); layoutTf(); }).observe(chartIndsEl);
     }
 
     // 持仓概览下面的仓位计算
@@ -9914,6 +10334,16 @@
 
     // 读书会管理员消息：头像角标 + 查看消息
     startChanMessagePolling();
+    var msgClose = $('msgPanelClose');
+    if (msgClose) msgClose.addEventListener('click', closeMsgPanel);
+    var msgBackdrop = $('msgPanelBackdrop');
+    if (msgBackdrop) msgBackdrop.addEventListener('click', closeMsgPanel);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !msgPanelHidden()) {
+        e.preventDefault();
+        closeMsgPanel();
+      }
+    });
 
     // 周期
     var tf = $('tf');
@@ -9921,12 +10351,22 @@
       tf.addEventListener('click', function (e) {
         var b = e.target.closest('button[data-iv]');
         if (!b) return;
-        var iv = b.getAttribute('data-iv');
-        if (iv === state.iv) return;
-        Array.prototype.forEach.call(tf.querySelectorAll('button'), function (x) { x.classList.remove('is-on'); });
-        b.classList.add('is-on');
-        switchInterval(iv);
+        selectPeriod(b.getAttribute('data-iv'));
       });
+    }
+
+    // 放不下的周期收在「⋯」里，也在这里设置常用周期
+    var tfMoreBtn = $('tfMoreBtn');
+    if (tfMoreBtn) {
+      tfMoreBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openTfMore();
+      });
+    }
+    layoutTf();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { layoutTf(); }).catch(function () {});
     }
 
     // 方向胶囊（看多 / 看空，可点可滑）+ 唯一的「开仓」按钮
@@ -10063,7 +10503,7 @@
         }
         if (act === 'messages') {
           closeMenus();
-          openChanMessages();
+          openMsgPanel();
           return;
         }
         closeMenus();
@@ -10086,6 +10526,14 @@
           cloudDrawFlush();
           dropAuth();
           toast('已退出，回到本机账户');
+        }
+        else if (act === 'install') {
+          // 整站安装到桌面：能一键装就弹浏览器安装框，否则给该平台的操作步骤
+          if (window.PWA && typeof window.PWA.install === 'function') {
+            window.PWA.install();
+          } else {
+            toast('当前浏览器不支持安装，请用 Chrome / Edge 打开');
+          }
         }
       });
     }
@@ -10121,6 +10569,7 @@
         if (
           t.closest('#maPop') || t.closest('#ctxMenu') || t.closest('#lineMenu') ||
           t.closest('#acctMenu') || t.closest('#btnMenu') || t.closest('#maTools') ||
+          t.closest('#tfMore') || t.closest('#tfMoreBtn') ||
           t.closest('#dirSeg') || t.closest('#btnOpen') || t.closest('#btnCloseAll')
         ) return;
       }
@@ -10526,6 +10975,8 @@
     var menu = document.querySelector('.topnav__menu');
     if (menu) {
       menu.addEventListener('click', function (e) {
+        // 触屏上第一次点「选股工具」只是展开子菜单（导航脚本已 preventDefault）
+        if (e.defaultPrevented) return;
         var a = e.target && e.target.closest ? e.target.closest('a[data-view]') : null;
         if (!a) return;
         e.preventDefault();
@@ -10626,7 +11077,7 @@
     Account.data = loadGuest();
     restoreAuth();
     state.watch = loadWatch();
-    // 比价关系页加的自选，首次打开交易页时并进来（静默，等 renderAll 统一画）
+    // 选股工具页加的自选，首次打开交易页时并进来（静默，等 renderAll 统一画）
     importStockWatch({ render: false, toast: false });
     importBoardWatch({ render: false, toast: false });
     state.watchOpen = false; // 自选默认折叠，点标题栏展开
@@ -10652,6 +11103,7 @@
     }
     bind();
     renderAll();
+    applyEntryQuery();
     setSymbolUI();
     syncTfButtons();
     showMsg('正在连接行情源…');

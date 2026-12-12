@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>实时行情 · 模拟交易</title>
 <meta name="description" content="实时行情：最新价、24 小时涨跌幅与成交量，1 分钟到 1 月多档 K 线，可自定义均线（MA）与 MACD、成交量副图，配一套虚拟资金的模拟交易盘。">
-<meta name="theme-color" content="#F4ECD9">
+<meta name="theme-color" content="#E9DFC7">
 <meta property="og:type" content="website">
 <meta property="og:title" content="实时行情 · 模拟交易">
 <meta property="og:description" content="实时价格与多档 K 线，虚拟资金按当前价开仓、平仓，持仓与盈亏统计。">
@@ -13,31 +13,10 @@
 <meta property="og:url" content="{{BASE_URL}}/index.html">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
-<link rel="apple-touch-icon" href="{{REL}}assets/icon.png">
+<link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
 <link rel="canonical" href="{{BASE_URL}}/index.html">
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/trade.css?v={{ASSET_VER}}">
-<style>
-  /* TRADE 竖排：T 在最下、E 在最上（整词旋转 90°），内联一份防旧 CSS 缓存 */
-  .trade-tab,
-  .trade-tab span {
-    writing-mode: horizontal-tb !important;
-    text-orientation: mixed !important;
-    white-space: nowrap !important;
-  }
-  .trade-tab {
-    width: 22px !important;
-    height: 32px !important;
-    padding: 0 !important;
-    font-size: 8px !important;
-  }
-  .trade-tab span {
-    display: inline-block !important;
-    transform: rotate(-90deg) !important;
-    font-size: 8px !important;
-    letter-spacing: 1px !important;
-  }
-</style>
 </head>
 <body class="page-trade">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -55,32 +34,6 @@
   <section class="panel desk-panel" id="deskPanel">
     <div class="desk-main">
       <div class="desk-chart">
-        <div class="chart-head">
-        <div class="tf" id="tf" role="tablist" aria-label="K 线周期">
-          <button type="button" data-iv="1m" class="is-on">1分</button>
-          <button type="button" data-iv="3m">3分</button>
-          <button type="button" data-iv="5m">5分</button>
-          <button type="button" data-iv="15m">15分</button>
-          <button type="button" data-iv="30m">30分</button>
-          <button type="button" data-iv="1h">1时</button>
-          <button type="button" data-iv="2h">2时</button>
-          <button type="button" data-iv="4h">4时</button>
-          <button type="button" data-iv="6h">6时</button>
-          <button type="button" data-iv="8h">8时</button>
-          <button type="button" data-iv="10h">10时</button>
-          <button type="button" data-iv="12h">12时</button>
-          <button type="button" data-iv="1d">1天</button>
-          <button type="button" data-iv="2d">2天</button>
-          <button type="button" data-iv="3d">3天</button>
-          <button type="button" data-iv="4d">4天</button>
-          <button type="button" data-iv="5d">5天</button>
-          <button type="button" data-iv="10d">10天</button>
-          <button type="button" data-iv="1w">1周</button>
-          <button type="button" data-iv="1M">1月</button>
-        </div>
-        <button type="button" class="trade-tab" id="tradeTab" aria-expanded="false" aria-controls="deskSide" title="展开右侧面板"><span>TRADE</span></button>
-      </div>
-
       <div class="chartwrap" id="chartWrap">
         <div class="pane pane--main">
           <div class="chart" id="chart"></div>
@@ -92,50 +45,76 @@
           <!-- 成交量上沿：按住上下拖，改成交量带高度 -->
           <div class="vol-split" id="volSplit" role="separator" aria-orientation="horizontal" aria-label="拖动调整成交量高度" tabindex="0" hidden></div>
           <div class="chart__inds" id="chartInds">
-            <div class="chart__ind chart__ind--ohlc">
-              <div class="chart__ind-row" id="legend">
-                <!-- 当前标的：BTCUSDT / 贵州茅台 600519 -->
-                <b class="chart-sym" id="chartSym" title=""></b>
-                <!-- 均线数值放在原来开高低收的位置，隐藏的均线也在，只是按下线样式显示 -->
-                <span class="ma-strip" id="maLegend"></span>
-                <span>涨跌 <b id="lgChg">--</b></span>
-                <span class="lg-vol">量 <b id="lgV">--</b></span>
+            <!-- 第一行：周期（可折叠）+ 右侧工具；第二行：标的 / 均线 / 涨跌 / 量 -->
+            <div class="chart-tf-row">
+              <div class="tf" id="tf" role="tablist" aria-label="K 线周期">
+                <button type="button" data-iv="1m" class="is-on">1分</button>
+                <button type="button" data-iv="3m">3分</button>
+                <button type="button" data-iv="5m">5分</button>
+                <button type="button" data-iv="15m">15分</button>
+                <button type="button" data-iv="30m">30分</button>
+                <button type="button" data-iv="1h">1时</button>
+                <button type="button" data-iv="2h">2时</button>
+                <button type="button" data-iv="4h">4时</button>
+                <button type="button" data-iv="6h">6时</button>
+                <button type="button" data-iv="8h">8时</button>
+                <button type="button" data-iv="10h">10时</button>
+                <button type="button" data-iv="12h">12时</button>
+                <button type="button" data-iv="1d">1天</button>
+                <button type="button" data-iv="2d">2天</button>
+                <button type="button" data-iv="3d">3天</button>
+                <button type="button" data-iv="4d">4天</button>
+                <button type="button" data-iv="5d">5天</button>
+                <button type="button" data-iv="10d">10天</button>
+                <button type="button" data-iv="1w">1周</button>
+                <button type="button" data-iv="1M">1月</button>
+              </div>
+              <button type="button" class="tf-more-btn" id="tfMoreBtn" aria-haspopup="true" aria-expanded="false" title="更多周期 / 设置常用周期">⋯</button>
+            </div>
+
+            <div class="chart__ind chart__ind--ohlc chart__ind-row chart-legend" id="legend">
+              <!-- 当前标的：BTCUSDT / 贵州茅台 600519 -->
+              <b class="chart-sym" id="chartSym" title=""></b>
+              <!-- 均线数值放在原来开高低收的位置，隐藏的均线也在，只是按下线样式显示 -->
+              <span class="ma-strip" id="maLegend"></span>
+              <span>涨跌 <b id="lgChg">--</b></span>
+              <span class="lg-vol">量 <b id="lgV">--</b></span>
+            </div>
+
+            <div class="chart-legend-tools">
+              <div class="chart-ind-tools">
+                <button type="button" class="ma-toggle" id="maToggle" aria-haspopup="true" title="添加一条均线">+均线</button>
+                <button type="button" class="ma-toggle" id="btnForce" aria-pressed="false" aria-haspopup="true" title="力度对比：趋势力度（面积）/ 平均力度">力度</button>
+                <button type="button" class="ma-toggle" id="btnReset" title="重置当前周期走势（撤销右侧压扁/拉伸，恢复默认视图）">重置</button>
+              </div>
+
+              <div class="pane-tools">
+                <button type="button" class="toolbtn" id="btnHist" title="显示历史开平仓点">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnDraw" aria-pressed="false" title="画线：拖动自由画，按住 Shift 画直线">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20z"/><path d="M14 6.5l3.5 3.5"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnLine" aria-pressed="false" title="直线：点两下画一条；再点此按钮清掉重画；拖动两端点可调整">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 21.5L21.5 2.5"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnAutoLine" aria-haspopup="dialog" hidden title="自动直线（仅 BTC）：输入斜率 k，直线经过 2013-11 的 1242（当月K线最高点），按 y=1242+1500×k×x 计算">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 19 5"/><path d="m17.5 3 1.1 2.4 2.4.9-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-.9z"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnMeasure" aria-pressed="false" title="测距：按住从起点拖到终点，显示涨跌幅">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 16.6L16.6 3.2l4.2 4.2L7.4 20.8z"/><path d="M7 13l2 2M9.6 10.4l2 2M12.2 7.8l2 2M14.8 5.2l2 2"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnHideDraw" aria-pressed="false" aria-label="隐藏画线" title="隐藏画线：暂时藏起走势图上的所有画线，再点一次恢复显示">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.3 12S5.9 5.7 12 5.7 21.7 12 21.7 12 18.1 18.3 12 18.3 2.3 12 2.3 12z"/><circle cx="12" cy="12" r="3.1"/><path class="toolbtn__slash" d="M4 20 20 4"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnErase" title="擦除全部画线（Ctrl+Z 可撤销）">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l8-8 5 5-8 8H7l-3-3z"/><path d="M9 21h11"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnShot" title="截图当前走势图（含画线和交易记录）">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3l1.4-2h8.2l1.4 2h3v10h-17z"/><circle cx="12" cy="13" r="3.2"/></svg>
+                </button>
               </div>
             </div>
-          </div>
-
-          <div class="pane-tools">
-            <button type="button" class="toolbtn" id="btnHist" title="显示历史开平仓点">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnDraw" aria-pressed="false" title="画线：拖动自由画，按住 Shift 画直线">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20z"/><path d="M14 6.5l3.5 3.5"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnLine" aria-pressed="false" title="直线：点两下画一条；再点此按钮清掉重画；拖动两端点可调整">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 21.5L21.5 2.5"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnAutoLine" aria-haspopup="dialog" hidden title="自动直线（仅 BTC）：输入斜率 k，直线经过 2013-11 的 1242（当月K线最高点），按 y=1242+1500×k×x 计算">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 19 5"/><path d="m17.5 3 1.1 2.4 2.4.9-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-.9z"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnMeasure" aria-pressed="false" title="测距：按住从起点拖到终点，显示涨跌幅">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 16.6L16.6 3.2l4.2 4.2L7.4 20.8z"/><path d="M7 13l2 2M9.6 10.4l2 2M12.2 7.8l2 2M14.8 5.2l2 2"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnHideDraw" aria-pressed="false" aria-label="隐藏画线" title="隐藏画线：暂时藏起走势图上的所有画线，再点一次恢复显示">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.3 12S5.9 5.7 12 5.7 21.7 12 21.7 12 18.1 18.3 12 18.3 2.3 12 2.3 12z"/><circle cx="12" cy="12" r="3.1"/><path class="toolbtn__slash" d="M4 20 20 4"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnErase" title="擦除全部画线（Ctrl+Z 可撤销）">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l8-8 5 5-8 8H7l-3-3z"/><path d="M9 21h11"/></svg>
-            </button>
-            <button type="button" class="toolbtn" id="btnShot" title="截图当前走势图（含画线和交易记录）">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3l1.4-2h8.2l1.4 2h3v10h-17z"/><circle cx="12" cy="13" r="3.2"/></svg>
-            </button>
-          </div>
-
-          <!-- 电脑：压在划线工具下面，两行右对齐；手机：顶部左侧一行 -->
-          <div class="chart-ind-tools">
-            <button type="button" class="ma-toggle" id="maToggle" aria-haspopup="true" title="添加一条均线">＋ 添加均线</button>
-            <button type="button" class="ma-toggle" id="btnForce" aria-pressed="false" aria-haspopup="true" title="力度对比：趋势力度（面积）/ 平均力度">力度对比</button>
-            <button type="button" class="ma-toggle" id="btnReset" title="重置当前周期走势（撤销右侧压扁/拉伸，恢复默认视图）">重置</button>
           </div>
 
           <!-- 交易面板：从右侧栏独立出来，浮在走势图上，按住标题栏拖动；默认收起 -->
@@ -341,9 +320,9 @@
       <iframe id="chanFrame" title="缠论读书会"></iframe>
     </section>
 
-    <!-- 比价关系：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
+    <!-- 选股工具：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
     <section class="page-pane page-pane--stocks" id="stocksPane" aria-hidden="true" inert>
-      <iframe id="stocksFrame" title="比价关系"></iframe>
+      <iframe id="stocksFrame" title="选股工具"></iframe>
     </section>
 
     <!-- 燃灯页：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
@@ -367,6 +346,8 @@
   <iframe class="review-overlay__frame" id="reviewFrame" title="交易复盘"></iframe>
 </section>
 
+<!-- 右侧面板折叠 / 展开：固定在「交易复盘」上方，位置不随侧栏开合变化 -->
+<button type="button" class="trade-tab" id="tradeTab" aria-expanded="false" aria-controls="deskSide" title="展开右侧面板"><span>TRADE</span></button>
 <button type="button" class="review-tab" id="btnReview" aria-controls="reviewOverlay" aria-expanded="false" aria-label="展开交易复盘" title="展开交易复盘">交易复盘</button>
 
 
@@ -387,6 +368,8 @@
   <p class="pop__tip">右键 K 线上的均线也可以删除</p>
 </div>
 
+<!-- 周期折叠 / 常用周期设置 -->
+<div class="ctx tf-more" id="tfMore" hidden></div>
 <!-- 图表右键菜单 -->
 <div class="ctx" id="ctxMenu" hidden></div>
 <div class="ctx line-ctx" id="lineMenu" hidden></div>
@@ -430,6 +413,18 @@
     </div>
   </div>
 </div>
+
+<!-- 消息汇总：在交易练习页内弹出，不切到缠论菜单；点「查看原文」才跳转定位 -->
+<section class="msg-panel" id="msgPanel" hidden>
+  <div class="msg-panel__backdrop" id="msgPanelBackdrop"></div>
+  <div class="msg-panel__box" role="dialog" aria-modal="true" aria-labelledby="msgPanelTitle">
+    <div class="msg-panel__head">
+      <h2 id="msgPanelTitle">消息汇总</h2>
+      <button type="button" class="msg-panel__close" id="msgPanelClose" aria-label="关闭消息">×</button>
+    </div>
+    <div class="msg-panel__list" id="msgPanelList"></div>
+  </div>
+</section>
 
 <!-- 登录 / 注册 -->
 <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" hidden>

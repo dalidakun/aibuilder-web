@@ -1,5 +1,5 @@
 /* ==========================================================================
-   比价关系 · 临界点 / 个股比价 / 板块比价
+   选股工具 · 短线工具 / 个股比价 / 板块比价
    两块圆角色块：左侧 = tabs + 周期下拉 + 搜索/计算 + 板块列表；
    右侧 = 表格 / 板块比价曲线。页面不出现直角块，也没有页面级滚动条。
    ========================================================================== */
@@ -23,6 +23,88 @@
 .stk-page .topnav {
   flex: 0 0 auto;
 }
+
+/* 选股工具页：右上角账户菜单（点头像展开，不直接回首页） */
+.topnav__account--static .avatar-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.topnav__account--static .avatar-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.topnav__account--static .acct-menu {
+  z-index: 90;
+  min-width: 196px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.16);
+}
+
+.acct-menu[hidden],
+.acct-menu [hidden] {
+  display: none;
+}
+
+.acct-menu__who {
+  padding: 7px 10px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-hint);
+  font-size: 12px;
+}
+
+.acct-menu a,
+.acct-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.acct-menu a:hover,
+.acct-menu button:hover {
+  background: var(--tint-bg);
+}
+
+.acct-menu button.acct-menu__install {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 6px 6px;
+}
+
+@media (max-width: 720px) {
+  .topnav__account--static .avatar-btn {
+    width: 26px;
+    height: 26px;
+  }
+}
+
 
 html.stk-root,
 html.stk-root body {
@@ -62,6 +144,7 @@ html.stk-root body::-webkit-scrollbar {
 /* ------------------------------ 左侧整块 ------------------------------ */
 
 .stk-side {
+  position: relative;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -69,6 +152,40 @@ html.stk-root body::-webkit-scrollbar {
   border-radius: 10px;
   background: var(--tint-bg);
   overflow: hidden;
+}
+
+/* 中线临界点：列表滚下去后，左下角浮出「回到顶部」箭头 */
+.stk-side-topbtn {
+  position: absolute;
+  right: 12px;
+  bottom: 46px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #F7F2E6;
+  box-shadow: 0 6px 16px rgba(36, 31, 22, 0.24);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.stk-side-topbtn:hover {
+  background: var(--accent-deep);
+}
+
+.stk-side-topbtn:active {
+  transform: translateY(1px);
+}
+
+.stk-side-topbtn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .stk-side.is-collapsed {
@@ -119,6 +236,502 @@ html.stk-root body::-webkit-scrollbar {
   font-weight: 600;
 }
 
+/* 个股性价比：左侧只保留板块名，不再显示日线 / 周线偏离列 */
+.stk-table--names th:nth-child(n + 2),
+.stk-table--names td:nth-child(n + 2) {
+  display: none;
+}
+
+/* 个股性价比不需要表头（板块 / 刷新 / 计算），只留板块名列表 */
+.stk-layout.is-names .stk-table--names thead,
+.stk-layout.is-names .stk-calcbtn {
+  display: none;
+}
+
+.stk-table--side.stk-table--names .stk-name,
+.stk-table--side.stk-table--names th:first-child,
+.stk-table--side.stk-table--names td:first-child {
+  width: 100%;
+  max-width: none;
+}
+
+/* 个股性价比左侧只有一列，收窄侧栏，避免大片留白 */
+.stk-layout.is-names:not(.is-side-collapsed) {
+  grid-template-columns: 180px minmax(0, 1fr);
+}
+
+/* 个股性价比侧栏收窄后，搜索框占位提示略小一点，避免尾部被裁掉 */
+.stk-layout.is-names .stk-filterinput:empty::before {
+  content: "输入板块/个股";
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.stk-layout.is-names .stk-filterinput {
+  font-size: 12px;
+}
+
+/* 中线临界点：左侧全部股票，右侧选中个股的 MA250 走势 + 偏离明细 */
+.stk-view--mid {
+  flex-direction: column;
+}
+
+.stk-midview {
+  flex: 1 1 auto;
+  width: 100%;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stk-midview__head {
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 8px;
+  flex-wrap: wrap;
+}
+
+.stk-midview__title {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stk-midview__title.is-muted {
+  color: var(--text-sec);
+  font-weight: 500;
+}
+
+.stk-midview__count {
+  margin-left: auto;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stk-midview__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+
+.stk-midview__body::-webkit-scrollbar {
+  display: none;
+}
+
+/* 右侧走势图周期：1 / 3 / 15 分钟、1 小时、日线、周线、月线（纯文字，不加底色块） */
+.stk-midview__periods {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 0;
+  background: none;
+}
+
+.stk-midview__periods button {
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stk-midview__periods button:hover {
+  color: var(--text);
+}
+
+.stk-midview__periods button.is-on {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+/* 「最近 5 年数据」按钮：右侧色块按钮，点了才往上浮出表格 */
+.stk-midfin-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #D9E5D1;
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stk-midfin-btn svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+.stk-midfin-btn:hover {
+  background: #CBDCC1;
+}
+
+.stk-midfin-btn.is-on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.stk-midlegend {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  min-height: 16px;
+  color: var(--text-sec);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-midlegend b {
+  font-weight: 600;
+}
+
+.stk-midlegend .ma {
+  font-weight: 500;
+}
+
+.stk-midview__chartwrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  border-radius: 10px;
+  background: var(--tint-bg);
+  overflow: hidden;
+}
+
+#stkMidChart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 走势图左右两侧的上一只 / 下一只箭头 */
+.stk-midnav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 253, 246, 0.86);
+  color: var(--text-sec);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.stk-midnav:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+.stk-midnav:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.stk-midnav svg {
+  width: 16px;
+  height: 16px;
+}
+
+.stk-midnav--prev {
+  left: 6px;
+}
+
+.stk-midnav--next {
+  right: 6px;
+}
+
+.stk-midview__state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  color: var(--text-hint);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.stk-midview__state.is-err {
+  color: #ad3535;
+}
+
+.stk-midview__state[hidden] {
+  display: none;
+}
+
+/* 最近 5 年年报：默认收起，点按钮后从面板底部往上浮出 */
+.stk-midview {
+  position: relative;
+}
+
+.stk-midfin {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 20;
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 16px 44px rgba(36, 31, 22, 0.24);
+  overflow: hidden;
+}
+
+.stk-midfin[hidden] {
+  display: none;
+}
+
+.stk-midfin__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+.stk-midfin__head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.stk-midfin__head span {
+  color: var(--text-hint);
+  font-size: 11px;
+}
+
+.stk-midfin__head .stk-iconbtn {
+  margin-left: auto;
+}
+
+.stk-midfin__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.stk-midfin__body::-webkit-scrollbar {
+  display: none;
+}
+
+/* 左侧「股票」列表：候选行加浅玫红底 + 左侧色条 */
+.stk-table--market th:nth-child(2),
+.stk-table--market th:nth-child(3) {
+  width: 62px;
+}
+
+.stk-table--side.stk-table--shortside.stk-table--market .stk-name {
+  max-width: 160px;
+}
+
+/* 中线临界点：代码单独一列，字体和颜色跟股票名一致 */
+.stk-name-code {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 股票名称 / 股票代码 / 偏离 三列 */
+.stk-table--midone th:nth-child(1) {
+  width: 38%;
+}
+
+.stk-table--midone th:nth-child(2) {
+  width: 24%;
+}
+
+#stkBoardBody tr.is-mid-candidate td {
+  background: rgba(214, 51, 108, 0.055);
+}
+
+#stkBoardBody tr.is-mid-candidate td:first-child {
+  box-shadow: inset 2px 0 0 rgba(214, 51, 108, 0.55);
+}
+
+/* 候选底色不能盖住「选中」和「悬停」反馈 */
+#stkBoardBody tr.is-mid-candidate:hover td {
+  background: rgba(244, 237, 218, 0.78);
+}
+
+#stkBoardBody tr.is-mid-candidate.is-selected td {
+  background: rgba(48, 92, 56, 0.16);
+}
+
+/* 中线临界点：搜索框一行；下面一行是「主板 / 创业板 / 科创板」+「日线 / 周线」+ 计算 */
+.stk-marketbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 6px;
+  margin: 0 2px 6px;
+}
+
+.stk-marketbar[hidden] {
+  display: none;
+}
+
+.stk-marketbar__group {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+/* 周期下拉：只占自然宽度，剩下的宽度留给板块分区 */
+.stk-drop.stk-midperiod {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.stk-midperiod .stk-dropbtn {
+  width: auto;
+  min-width: 62px;
+  height: 26px;
+  padding: 0 8px;
+  gap: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.stk-midperiod .stk-dropmenu {
+  left: auto;
+  right: 0;
+  min-width: 84px;
+}
+
+/* 三个分区等宽平分这一行，避免「科创板」右侧留一大块空白 */
+.stk-marketbar__group button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stk-marketbar__group button:hover {
+  color: var(--text);
+}
+
+.stk-marketbar__group button.is-on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* 中线临界点只显示当前周期一列，隐藏第三列「周线偏离」 */
+.stk-table--midone th:nth-child(4) {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .stk-marketbar {
+    gap: 4px;
+  }
+
+  .stk-marketbar__group button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+
+  .stk-midperiod .stk-dropbtn {
+    min-width: 56px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+
+/* 计算按钮贴在这一行最右侧 */
+.stk-marketbar .stk-calcbtn {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .stk-midview__head {
+    padding: 2px 10px 8px;
+  }
+
+  .stk-midview__body {
+    padding: 0 10px 8px;
+  }
+
+  .stk-midview__periods {
+    gap: 0 9px;
+  }
+
+  .stk-midview__periods button {
+    font-size: 11px;
+  }
+
+  .stk-midview__chartwrap {
+    min-height: 220px;
+  }
+
+  .stk-midfin {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-height: 78%;
+  }
+}
+
 /* ------------------------------ 周期下拉 ------------------------------ */
 
 .stk-side-top {
@@ -126,7 +739,61 @@ html.stk-root body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 0 0 6px;
+  padding: 0;
+}
+
+/* 左侧板块表头：刷新按钮贴在「板块」文字右边，不再单独占顶部一行 */
+.stk-board-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+/* 计算进度条：放在表头「板块 / 股票」文字（和刷新按钮）右侧的空白里，宽度跟剩余空间走 */
+.stk-board-name .stk-progress--line {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 16px;
+  height: 6px;
+  margin: 0 0 0 8px;
+}
+
+.stk-board-name__refresh {
+  width: 20px;
+  height: 20px;
+  margin-left: 0;
+}
+
+.stk-board-name .stk-board-name__refresh {
+  width: 20px;
+  height: 20px;
+  margin-left: 0;
+}
+
+.stk-board-name__refresh svg {
+  width: 13px;
+  height: 13px;
+}
+
+.stk-board-name .stk-calcbtn {
+  min-width: 0;
+  height: 24px;
+  margin-left: auto;
+  padding: 0 7px;
+  gap: 2px;
+  font-size: 11.5px;
+}
+
+.stk-board-name .stk-calcbtn svg {
+  width: 10px;
+  height: 10px;
+  flex-basis: 10px;
+}
+
+/* 共用页左侧顶部的刷新按钮贴右，API 按钮在左 */
+.stk-side-refresh {
+  margin-left: auto;
 }
 
 .stk-drop {
@@ -1232,7 +1899,9 @@ html.stk-root body::-webkit-scrollbar {
   min-width: 0;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  row-gap: 5px;
   margin-left: 4px;
   padding: 0;
 }
@@ -1710,11 +2379,85 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-sector {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* 板块潜力：右键折线弹出的成分股浮层（不跳转页面） */
+.stk-sector-cons {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  max-height: 90%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 12px 32px rgba(36, 31, 22, 0.2);
+  z-index: 6;
+  overflow: hidden;
+}
+
+.stk-sector-cons[hidden] {
+  display: none;
+}
+
+.stk-sector-cons__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 7px 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.stk-sector-cons__head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stk-sector-cons__count {
+  margin-left: auto;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stk-sector-cons__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  /* 隐藏右侧滚动条，但保留滚动 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.stk-sector-cons__body::-webkit-scrollbar {
+  display: none;
+}
+
+.stk-sector-cons__table {
+  width: 100%;
+}
+
+.stk-sector-cons__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+}
+
+.stk-sector-cons__table tbody tr {
+  cursor: pointer;
 }
 
 .stk-sector__head {
@@ -1740,6 +2483,37 @@ html.stk-root body::-webkit-scrollbar {
   white-space: nowrap;
 }
 
+.stk-sector__periods {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.stk-sector__periods button {
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.stk-sector__periods button:hover {
+  color: var(--text);
+}
+
+.stk-sector__periods button.is-on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
 .stk-sector__count {
   font-size: 11.5px;
   color: var(--text-sec);
@@ -1758,21 +2532,34 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-sector__act {
-  height: 24px;
-  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px 0 6px;
   border: 0;
-  border-radius: 999px;
-  background: transparent;
+  border-radius: 8px;
+  background: var(--tint-bg);
   color: var(--text-sec);
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   cursor: pointer;
   white-space: nowrap;
 }
 
+.stk-sector__act svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  padding: 2px;
+  border-radius: 50%;
+  background: rgba(255, 253, 246, 0.72);
+  box-sizing: content-box;
+}
+
 .stk-sector__act:hover {
   color: var(--text);
-  background: rgba(36, 31, 22, 0.05);
+  background: var(--card);
 }
 
 .stk-sector__legend {
@@ -2297,6 +3084,10 @@ html.is-embedded .stk-foot {
     order: 1;
   }
 
+  .stk-sector__periods {
+    order: 1;
+  }
+
   .stk-sector__count {
     order: 2;
     margin-right: auto;
@@ -2353,6 +3144,7 @@ html.is-embedded .stk-foot {
 
 @media (prefers-reduced-motion: reduce) {
   .stk-tab,
+  .stk-tool,
   .stk-dropbtn,
   .stk-calcbtn,
   .stk-btn {
@@ -2363,3 +3155,561 @@ html.is-embedded .stk-foot {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   选股工具入口页 + 独立工具页标题
+   ========================================================================== */
+
+.stk-hub {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 0 30px;
+}
+
+.stk-hub__head {
+  text-align: center;
+}
+
+.stk-hub__head h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.stk-hub__head p {
+  margin: 7px 0 0;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.stk-hub__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px auto 0;
+  width: min(100%, 760px);
+}
+
+.stk-hub__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 156px;
+  padding: 18px 18px 16px;
+  border-radius: 14px;
+  background: var(--tint-bg);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.stk-hub__card:hover {
+  background: var(--card);
+  box-shadow: 0 12px 28px rgba(36, 31, 22, 0.14);
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+
+.stk-hub__ico {
+  width: 26px;
+  height: 26px;
+  color: var(--accent-deep);
+}
+
+.stk-hub__card strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.stk-hub__card span {
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.stk-hub__card em {
+  margin-top: auto;
+  color: var(--accent-deep);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.stk-pagehead {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px 8px;
+}
+
+.stk-pagehead h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stk-pagehead span {
+  color: var(--text-hint);
+  font-size: 11.5px;
+}
+
+@media (max-width: 980px) {
+  .stk-hub {
+    justify-content: flex-start;
+    padding: 4px 0 20px;
+  }
+
+  .stk-hub__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .stk-hub__card {
+    min-height: 0;
+  }
+
+  .stk-pagehead {
+    padding: 0 2px 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .stk-hub__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   三个工具（左侧）+ 短线工具：|日线偏离| × |周线偏离| = 走势强度
+   ========================================================================== */
+
+/* ------------------------------ 三个工具 ------------------------------ */
+
+.stk-tools {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 6px;
+}
+
+.stk-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.stk-tool:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+.stk-tool.is-on {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.stk-tool.is-on:hover {
+  background: var(--accent-deep);
+}
+
+.stk-tool__ico {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+/* 计算进度条：占满左侧整行，放在三个工具下面 */
+.stk-progress--line {
+  flex: 0 0 auto;
+  margin: 0 0 6px;
+}
+
+/* 短线工具的左栏：板块 / 日线 / 周线 / 强度 四列 */
+.stk-layout.is-short {
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+
+.stk-table--side.stk-table--shortside th,
+.stk-table--side.stk-table--shortside td {
+  padding: 5px 4px;
+}
+
+.stk-table--side.stk-table--shortside th {
+  font-size: 11.5px;
+}
+
+.stk-table--side.stk-table--shortside td.is-num {
+  font-size: 11.5px;
+}
+
+.stk-table--side.stk-table--shortside .stk-name {
+  max-width: 104px;
+}
+
+/* ------------------------------ 短线工具：统计 / 选中板块 ------------------------------ */
+
+.stk-view--short {
+  flex-direction: column;
+}
+
+.stk-shortbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 7px 12px 6px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.stk-stats {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.stk-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--text-sec);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.stk-stat b {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-stat em {
+  font-style: normal;
+}
+
+.stk-stat--strong b {
+  color: var(--stk-up);
+}
+
+.stk-stat--mid b {
+  color: var(--text);
+}
+
+.stk-stat--weak b {
+  color: var(--stk-down);
+}
+
+.stk-stat--done {
+  color: var(--text-hint);
+  font-size: 11.5px;
+}
+
+.stk-shortbar__link {
+  color: var(--accent-deep);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.stk-shortbar__link:hover {
+  text-decoration: underline;
+}
+
+.stk-shortbar__note {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--text-hint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.stk-shortpick {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 12.5px;
+}
+
+.stk-shortpick strong {
+  flex: 0 0 auto;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stk-shortpick__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stk-shortpick__meta .stk-lv {
+  margin: 0 2px;
+}
+
+/* 强度等级 / 强度数值：红=强（双正），绿=弱（双负），中性色=一正一负 */
+.stk-lv {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 10.5px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.stk-lv--3 {
+  background: var(--stk-up-soft);
+  color: var(--stk-up);
+}
+
+.stk-lv--2 {
+  background: rgba(166, 154, 130, 0.2);
+  color: var(--text-sec);
+}
+
+.stk-lv--1 {
+  background: var(--stk-down-soft);
+  color: var(--stk-down);
+}
+
+.stk-lv--0 {
+  color: var(--text-hint);
+}
+
+.stk-strength {
+  font-weight: 600;
+}
+
+.stk-strength--3 {
+  color: var(--stk-up);
+}
+
+.stk-strength--2 {
+  color: var(--text);
+}
+
+.stk-strength--1 {
+  color: var(--stk-down);
+}
+
+.stk-strength--0 {
+  color: var(--text-hint);
+  font-weight: 400;
+}
+
+/* 右侧个股表：9 列，窄屏横向滚动 */
+.stk-table--short {
+  min-width: 1000px;
+}
+
+/* ------------------------------ 独立页（/stocks/short/） ------------------------------ */
+
+.stk-layout.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stk-shorttop {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 4px 12px 8px;
+}
+
+.stk-shorttop__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stk-shorttop__title h1 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stk-shorttop__title span {
+  color: var(--text-hint);
+  font-size: 11.5px;
+}
+
+.stk-shorttop .stk-tools {
+  display: flex;
+  margin: 0;
+}
+
+.stk-shorttop .stk-tool {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+}
+
+.stk-shorttop__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.stk-shorttop__search .stk-search {
+  flex: 0 1 260px;
+}
+
+.stk-shortrank {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.stk-shortrank__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+}
+
+.stk-shortrank__title {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.stk-shortrank__meta {
+  color: var(--text-hint);
+  font-size: 11.5px;
+}
+
+.stk-shortrank .stk-table-wrap {
+  flex: 1 1 auto;
+}
+
+.stk-shortstocks {
+  flex: 1.1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 独立页的搜索框用普通 <input>，去掉 contenteditable 那套占位符 */
+input.stk-filterinput {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input.stk-filterinput::placeholder {
+  color: var(--text-hint);
+}
+
+@media (max-width: 1180px) {
+  .stk-layout.is-short {
+    grid-template-columns: 312px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 980px) {
+  .stk-shorttop {
+    padding: 2px 10px 6px;
+  }
+
+  .stk-shorttop__search {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .stk-shorttop__search .stk-search {
+    flex: 1 1 auto;
+  }
+
+  .stk-shortrank {
+    flex: 0 0 auto;
+    max-height: 46vh;
+  }
+
+  .stk-shortrank .stk-table-wrap {
+    max-height: 38vh;
+  }
+
+  .stk-shortstocks {
+    flex: 1 1 auto;
+  }
+
+  .stk-shortstocks .stk-table-wrap {
+    max-height: 56vh;
+  }
+
+  .stk-view--short {
+    min-height: 520px;
+  }
+
+  .stk-shortbar__note {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .stk-tools {
+    gap: 3px;
+  }
+
+  .stk-tool {
+    font-size: 11.5px;
+    gap: 3px;
+  }
+
+  .stk-tool__ico {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+  }
+
+  .stk-shortpick {
+    gap: 5px;
+    padding: 4px 8px;
+  }
+}
+

@@ -15,7 +15,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{SITE_NAME}} · 大正藏经</title>
 <meta name="description" content="世间所有的困惑，都能在佛经中找到答案。{{SITE_NAME}}收录大正藏 8,982 部经文，按八大宗派、十二法门归类，AI 白话解读，可离线阅读。">
-<meta name="theme-color" content="#F4ECD9">
+<meta name="theme-color" content="#E9DFC7">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{SITE_NAME}} · 大正藏经">
 <meta property="og:description" content="世间所有的困惑，都能在佛经中找到答案。">
@@ -23,7 +23,7 @@
 <meta property="og:url" content="{{BASE_URL}}/index.html#app">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon.png">
-<link rel="apple-touch-icon" href="{{REL}}assets/icon.png">
+<link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
 <link rel="canonical" href="{{BASE_URL}}/index.html#app">
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 </head>
@@ -34,7 +34,7 @@
 
 <main id="main">
 
-  <!-- 首屏只留四样东西：slogan、一行规模数字、一个下载入口、一张 App 截图。
+  <!-- 首屏只留四样东西：slogan、一行规模数字、一个下载入口、一张竖版海报。
        版本号 / 体积 / 系统要求 / 功能概述全部下移，首屏不做信息展板。 -->
   <section class="hero">
     <div class="container hero__inner">
@@ -55,9 +55,13 @@
         </div>
       </div>
       <div class="hero__art">
-        <div class="hero__phone">
-          <img src="{{REL}}assets/shot-home.jpg" alt="燃灯 App 经藏首页" width="852" height="1231" loading="eager" data-zoom>
-        </div>
+        <!-- 首屏右图是设计好的竖版海报（864×1152，3:4），整张显示不裁切；
+             源图放 site/assets/app-poster.webp，换图后重跑构建，?v= 会跟着变。 -->
+        <figure class="hero__poster">
+          <img src="{{REL}}assets/app-poster.webp?v={{POSTER_VER}}"
+               alt="大正藏经 App 现已上线：掌上大藏经，随身阅藏"
+               width="864" height="1152" loading="eager" data-zoom>
+        </figure>
       </div>
     </div>
     <p class="hero__spine" aria-hidden="true">大正新修大藏經</p>

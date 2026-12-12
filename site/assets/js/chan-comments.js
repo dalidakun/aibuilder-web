@@ -1389,7 +1389,7 @@
   });
 
   (function init() {
-    window.ChanInbox = { open: openInbox };
+    window.ChanInbox = { open: openInbox, go: goToInboxItem };
     window.ChanAdminInbox = window.ChanInbox;
     var sec = activeSection();
     if (!sec) return;
