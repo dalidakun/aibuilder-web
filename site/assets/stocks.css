@@ -20,6 +20,13 @@
   display: none !important;
 }
 
+/* 手机端底部有 App 式导航：整屏布局把它的高度让出来 */
+@media (max-width: 760px) {
+  .stk-page {
+    height: calc(100dvh - var(--bnav-h, 56px));
+  }
+}
+
 .stk-page .topnav {
   flex: 0 0 auto;
 }

@@ -674,6 +674,30 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
             f'</div>'
         )
     menu = "\n      ".join(items)
+    # 手机端底部 App 式导航：和顶部同样的四个入口，固定在屏幕底部
+    bnav = []
+    for key, href, label, extra_attrs in SIDE_LINKS:
+        on = key == current
+        attrs = f' data-nav="{key}"'
+        if views and key in {"trade", "chan", "stocks", "app"}:
+            attrs += f' data-view="{key}"'
+        if on:
+            attrs += ' aria-current="page"'
+        bcls = "bottomnav__item is-on" if on else "bottomnav__item"
+        bicon = (
+            f'<svg class="bottomnav__ico" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
+            f' stroke="currentColor" stroke-width="1.8" stroke-linecap="round"'
+            f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
+        )
+        bnav.append(
+            f'<a class="{bcls}" href="{rel}{href}"{attrs}>'
+            f'{bicon}<span class="bottomnav__label">{label}</span></a>'
+        )
+    bottom_nav = (
+        '<nav class="bottomnav" aria-label="底部导航">\n  '
+        + "\n  ".join(bnav)
+        + '\n</nav>'
+    )
     brand = (
         f'<a class="topnav__brand topnav__brand--site" href="{rel}index.html" '
         f'aria-label="返回首页" title="缠学社">'
@@ -756,7 +780,8 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     }});
   }})();
   </script>
-</header>"""
+</header>
+{bottom_nav}"""
 
 
 # --------------------------------------------------------------------------

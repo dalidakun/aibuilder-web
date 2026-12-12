@@ -74,7 +74,7 @@ tcb fn code update api --dir cloudfunctions/api -e randeng-d8gs968w22a3d98e8
 - A股比价页（菜单名「选股工具」）：入口 `site/stocks/index.html`；短线走势类型 `site/stocks/short/index.html`；中线临界点 / 个股性价比 / 板块潜力共用 `site/stocks/compare/index.html`（`#mid` / `#stock` / `#sector`）；`site/stocks/sector/index.html` 只做旧地址跳转 + `site/assets/{stocks.css,js/stocks.js,data/stock-boards.json,data/stock-initials.json}`，
   短线走势类型左侧板块显示日线 / 周线偏离与 |日线偏离| × |周线偏离| 强度，右侧列成分股；中线临界点左侧改成按「主板 / 创业板 / 科创板 + 日线 / 周线」分区的股票偏离度（先选分区再选周期，一次只算一份，当天缓存、可暂停 / 断点续算）、右侧是选中个股同周期的 K 线（和双击弹窗同一套），板块潜力仍是板块 ÷ 沪深300 曲线；个股性价比左侧只显示板块名，右侧是财务指标表；板块工具共用 257 个细分板块、固定 MA250；比价表右键置顶/取消置顶/移到底部/移回上方；个股双击看不复权走势（短线走势类型 / 个股性价比都带 5 年指标，默认折叠）；左侧栏可折叠；板块 / 个股都支持名称、代码、拼音首字母搜索，个股首字母索引由 `tools/build_stock_initials.py` 生成；数据源与缓存见 `docs/A股比价网页版.md`
 - 首页左右轨道：`site/index.html` 的 `stocksPane` + `site/assets/js/trade.js` 的 `PANES`（选股工具作为第四页）
-- 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `SIDE_SUBMENUS` / `NAV_CURRENT`（新增页面或子菜单时一起改）；「选股工具」下带四个大区块子菜单：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力，桌面悬停、触屏点菜单本身展开；左侧 logo 是 `site/assets/site-logo.png`（手机只露左边圆形标），账户头像在右侧边缘
+- 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `SIDE_SUBMENUS` / `NAV_CURRENT`（新增页面或子菜单时一起改）；**手机端（≤760px）四个主入口自动变成底部 App 式导航**（`render_side` 生成的 `.bottomnav`，样式在 `site/assets/site.css`），顶部只留 logo 和账户；「选股工具」下带四个大区块子菜单：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力，桌面悬停、触屏点菜单本身展开；左侧 logo 是 `site/assets/site-logo.png`（手机只露左边圆形标），账户头像在右侧边缘
 - 安装到桌面（PWA）：`tools/build_site.py` 的 `pwa_manifest()` / `pwa_sw_js()` 生成 `manifest.json` 与 `sw.js`，
   构建末尾由 `inject_pwa()` 给所有页面注入 manifest、安装脚本和 iOS 主屏幕 meta；
   交互在 `site/assets/js/pwa.js`，头像菜单里的入口在 `TRADE_ACCOUNT_SIDE`（`data-act="install"`）。

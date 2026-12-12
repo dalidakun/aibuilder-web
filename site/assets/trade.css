@@ -39,6 +39,13 @@ body.page-trade {
   background: var(--bg);
 }
 
+/* 手机端底部有 App 式导航：整屏布局把它的高度让出来 */
+@media (max-width: 760px) {
+  body.page-trade {
+    height: calc(100dvh - var(--bnav-h, 56px));
+  }
+}
+
 .page-trade .nav {
   position: relative;
   flex: none;

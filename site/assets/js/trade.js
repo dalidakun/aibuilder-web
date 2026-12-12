@@ -10838,7 +10838,7 @@
   }
 
   function setNavCurrent(key) {
-    var links = document.querySelectorAll('.topnav__menu a[data-view]');
+    var links = document.querySelectorAll('.topnav__menu a[data-view], .bottomnav a[data-view]');
     Array.prototype.forEach.call(links, function (a) {
       var active = a.getAttribute('data-view') === key;
       if (active) {
@@ -10917,7 +10917,10 @@
       if (!doc || doc.getElementById('embed-hide-nav')) return;
       var st = doc.createElement('style');
       st.id = 'embed-hide-nav';
-      st.textContent = '.topnav,.skip-link{display:none!important}';
+      st.textContent = '.topnav,.bottomnav,.skip-link{display:none!important}' +
+        'body{padding-bottom:0!important}' +
+        '.stk-page{height:100dvh!important}' +
+        'body.page-trade{height:100dvh!important}';
       (doc.head || doc.documentElement).appendChild(st);
       if (doc.documentElement) doc.documentElement.classList.add('is-embedded');
       // 笔记页里「去登录」这种链到 index.html 的入口，交给顶层跳转，
@@ -10972,22 +10975,24 @@
   }
 
   function bindAppPane() {
-    var menu = document.querySelector('.topnav__menu');
-    if (menu) {
-      menu.addEventListener('click', function (e) {
-        // 触屏上第一次点「选股工具」只是展开子菜单（导航脚本已 preventDefault）
-        if (e.defaultPrevented) return;
-        var a = e.target && e.target.closest ? e.target.closest('a[data-view]') : null;
-        if (!a) return;
-        e.preventDefault();
-        var key = a.getAttribute('data-view');
-        var idx = 0;
-        for (var i = 0; i < PANES.length; i++) {
-          if (PANES[i].key === key) { idx = i; break; }
-        }
-        setPane(idx, true);
-      });
+    function onViewClick(e) {
+      // 触屏上第一次点「选股工具」只是展开子菜单（导航脚本已 preventDefault）
+      if (e.defaultPrevented) return;
+      var a = e.target && e.target.closest ? e.target.closest('a[data-view]') : null;
+      if (!a) return;
+      e.preventDefault();
+      var key = a.getAttribute('data-view');
+      var idx = 0;
+      for (var i = 0; i < PANES.length; i++) {
+        if (PANES[i].key === key) { idx = i; break; }
+      }
+      setPane(idx, true);
     }
+    var menu = document.querySelector('.topnav__menu');
+    if (menu) menu.addEventListener('click', onViewClick);
+    // 手机端底部导航也用同一套 view 切换
+    var bottom = document.querySelector('.bottomnav');
+    if (bottom) bottom.addEventListener('click', onViewClick);
     window.addEventListener('popstate', function () {
       setPane(paneFromHash(), false);
       if ((location.hash || '') === '#review') openReview(false);

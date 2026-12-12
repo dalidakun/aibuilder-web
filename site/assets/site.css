@@ -1624,6 +1624,79 @@ a:hover {
 }
 
 /* 手机端菜单横向可滚动，子菜单改用 fixed 铺在菜单下面，避免被滚动容器裁掉 */
+/* ------------------------------------------------------------------ */
+/* 手机端底部 App 式导航（四个主菜单：模拟练习 / 缠中说禅 / 选股工具 / 大正藏经） */
+/* ------------------------------------------------------------------ */
+
+.bottomnav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --bnav-h: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body {
+    padding-bottom: var(--bnav-h);
+  }
+
+  /* 顶部只留 logo 和账户，四个入口移到底部 */
+  .topnav__menu {
+    display: none;
+  }
+
+  .bottomnav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 320;
+    display: flex;
+    height: var(--bnav-h);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: rgba(255, 253, 246, 0.97);
+    border-top: 1px solid var(--border-soft);
+    box-shadow: 0 -8px 24px rgba(36, 31, 22, 0.08);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .bottomnav__item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--text-sec);
+    font-size: 10.5px;
+    line-height: 1;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottomnav__item.is-on,
+  .bottomnav__item[aria-current="page"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .bottomnav__ico {
+    width: 21px;
+    height: 21px;
+  }
+
+  /* 整屏应用（交易练习 / 选股工具）把底部导航的高度让出来 */
+  .stk-page {
+    height: calc(100dvh - var(--bnav-h));
+  }
+
+  body.page-trade {
+    height: calc(100dvh - var(--bnav-h));
+  }
+}
+
 @media (max-width: 720px) {
   .topnav__sub {
     position: fixed;
