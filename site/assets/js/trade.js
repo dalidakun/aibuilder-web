@@ -10861,7 +10861,8 @@
       if (loading) loading.hidden = false;
       frame.addEventListener('load', cleanAppFrame);
     }
-    if (item.key === 'chan') frame.addEventListener('load', function () { hideEmbedChrome(frame); });
+    // 三个内嵌页面都去掉自己的顶栏 / 底部导航，避免和首页的重复
+    frame.addEventListener('load', function () { hideEmbedChrome(frame); });
     var url = item.url;
     // 三个 iframe 页面都拼上资源指纹：页面本身没有文件名版本号，不换 URL
     // 就会被浏览器和 CDN 缓存住（html 的 max-age 是 5 分钟、边缘 10 分钟），

@@ -689,8 +689,10 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
             f' stroke="currentColor" stroke-width="1.8" stroke-linecap="round"'
             f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
         )
+        # 手机端「选股工具」不跳总览页：点一下从底部往上弹出四个工具名
+        sheet_attr = " data-stock-sheet" if key == "stocks" else ""
         bnav.append(
-            f'<a class="{bcls}" href="{rel}{href}"{attrs}>'
+            f'<a class="{bcls}" href="{rel}{href}"{attrs}{sheet_attr}>'
             f'{bicon}<span class="bottomnav__label">{label}</span></a>'
         )
     bottom_nav = (
@@ -698,6 +700,17 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
         + "\n  ".join(bnav)
         + '\n</nav>'
     )
+    # 手机端点底部「选股工具」时从下面弹出的四个工具名（不带说明文字）
+    stocks_sheet_items = "\n    ".join(
+        f'<a class="stocksheet__item" href="{rel}{sub_href}">{name}</a>'
+        for slug, name, desc, sub_href in SIDE_SUBMENUS["stocks"]
+    )
+    stocks_sheet = f"""<div class="stocksheet" id="stocksSheet" hidden>
+  <div class="stocksheet__backdrop" data-sheet-close></div>
+  <div class="stocksheet__panel" role="dialog" aria-modal="true" aria-label="选股工具">
+    {stocks_sheet_items}
+  </div>
+</div>"""
     brand = (
         f'<a class="topnav__brand topnav__brand--site" href="{rel}index.html" '
         f'aria-label="返回首页" title="缠学社">'
@@ -780,8 +793,37 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     }});
   }})();
   </script>
+  <script>
+  (function () {{
+    var sheet = document.getElementById('stocksSheet');
+    var trigger = document.querySelector('.bottomnav [data-stock-sheet]');
+    if (!sheet || !trigger) return;
+    function setSheet(open) {{
+      sheet.hidden = !open;
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.documentElement.classList.toggle('stocksheet-open', open);
+    }}
+    trigger.addEventListener('click', function (e) {{
+      // 手机端不跳「选股工具总览页」，直接往上弹四个工具名
+      e.preventDefault();
+      setSheet(true);
+    }});
+    sheet.addEventListener('click', function (e) {{
+      if (e.target.closest('[data-sheet-close]') || e.target.closest('.stocksheet__item')) {{
+        setSheet(false);
+      }}
+    }});
+    document.addEventListener('keydown', function (e) {{
+      if (e.key === 'Escape' && !sheet.hidden) setSheet(false);
+    }});
+    window.addEventListener('resize', function () {{
+      if (!sheet.hidden && window.innerWidth > 760) setSheet(false);
+    }});
+  }})();
+  </script>
 </header>
-{bottom_nav}"""
+{bottom_nav}
+{stocks_sheet}"""
 
 
 # --------------------------------------------------------------------------
