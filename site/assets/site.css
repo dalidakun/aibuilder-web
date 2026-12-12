@@ -1731,7 +1731,7 @@ a:hover {
     bottom: var(--bnav-h);
     padding: 6px 8px 8px;
     border-radius: 16px 16px 0 0;
-    background: #fffdf6;
+    background: var(--tint-bg);
     box-shadow: 0 -14px 34px rgba(36, 31, 22, 0.2);
     animation: stocksheet-up 0.18s ease-out;
   }
@@ -1749,12 +1749,8 @@ a:hover {
     -webkit-tap-highlight-color: transparent;
   }
 
-  .stocksheet__item + .stocksheet__item {
-    box-shadow: inset 0 1px 0 var(--border-soft);
-  }
-
   .stocksheet__item:active {
-    background: var(--tint-bg);
+    background: rgba(48, 92, 56, 0.1);
   }
 
   html.stocksheet-open body {
