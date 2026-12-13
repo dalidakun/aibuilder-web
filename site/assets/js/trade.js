@@ -2828,6 +2828,19 @@
       }
     });
 
+    // 常用周期放完后还有剩余宽度：按自然顺序把其余周期补进来，
+    // 能塞几个塞几个，仍然不换行；这样宽屏不会只显示 8 个后面留一大片空白。
+    usable.forEach(function (iv) {
+      if (visible.indexOf(iv) >= 0) return;
+      var w = widths[iv];
+      if (!w) return;
+      var need = w + (visible.length ? gap : 0);
+      if (used + need <= avail) {
+        visible.push(iv);
+        used += need;
+      }
+    });
+
     var keep = {};
     visible.forEach(function (iv) { keep[iv] = 1; });
     btns.forEach(function (b) {
@@ -2898,7 +2911,7 @@
       fav.type = 'button';
       fav.className = 'tf-more__fav' + (TfFav.indexOf(iv) >= 0 ? ' is-fav' : '');
       fav.setAttribute('data-fav', iv);
-      fav.textContent = TfFav.indexOf(iv) >= 0 ? '★' : '☆';
+      fav.innerHTML = tfFavIcon(TfFav.indexOf(iv) >= 0);
       fav.title = TfFav.indexOf(iv) >= 0 ? '取消常用（窄屏周期栏不再优先显示）' : '固定到常用（窄屏优先显示）';
       fav.setAttribute('aria-label', fav.title);
       fav.disabled = off;
@@ -2914,7 +2927,7 @@
 
     var tip = document.createElement('p');
     tip.className = 'tf-more__tip';
-    tip.textContent = '点 ☆ 固定常用周期；一行放不下时优先显示这些。';
+    tip.textContent = '点书签图标固定常用周期；一行放不下时优先显示这些。';
     pop.appendChild(tip);
 
     // 320px 这类极窄屏，+均线 / 力度 / 重置 会从顶部收进这里
@@ -2934,6 +2947,15 @@
     pop.appendChild(tools);
   }
 
+  /** 常用周期标记：小书签图标，选中填色、未选中描边，比星星低调。 */
+  function tfFavIcon(on) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" ' +
+      (on
+        ? 'fill="currentColor"'
+        : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"') +
+      '><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/></svg>';
+  }
+
   function toggleTfFav(iv) {
     var at = TfFav.indexOf(iv);
     if (at >= 0) {
@@ -2949,7 +2971,7 @@
     var star = pop && pop.querySelector ? pop.querySelector('.tf-more__fav[data-fav="' + iv + '"]') : null;
     if (star) {
       var on = TfFav.indexOf(iv) >= 0;
-      star.textContent = on ? '★' : '☆';
+      star.innerHTML = tfFavIcon(on);
       star.classList.toggle('is-fav', on);
       star.title = on ? '取消常用（窄屏周期栏不再优先显示）' : '固定到常用（窄屏优先显示）';
       star.setAttribute('aria-label', star.title);

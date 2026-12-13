@@ -3366,6 +3366,13 @@ body.is-fs .review-tab {
   cursor: pointer;
 }
 
+.tf-more .tf-more__fav svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 5px auto 0;
+}
+
 .tf-more .tf-more__fav:hover {
   color: var(--accent-deep);
   background: none;
