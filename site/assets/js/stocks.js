@@ -54,6 +54,8 @@
     market: 'stk_market_dev_v1',
     midBoard: 'stk_mid_board_v1',
     midPeriod: 'stk_mid_period_v1',
+    /* 右侧走势图 MACD 副图高度（可上下拖动，记住上次） */
+    midMacdH: 'stk_mid_macd_h_v1',
   };
 
   var MA = 250;
@@ -622,7 +624,7 @@
     var hint = {
       1001: '缺少参数',
       1002: '参数格式不对',
-      1003: '查询范围超出限制',
+      1003: '查询范围超出限制（指数接口最多近 5 年，个股最多 10 年）',
       2001: '没有带 API Key',
       2003: 'API Key 无效或没有权限',
       3001: '标的或板块不存在',
@@ -2045,6 +2047,11 @@
     det.err = '';
     det.finCode = '';
     det.finRows = null;
+    // 上次拖过的 MACD 副图高度（0 = 用默认）
+    if (!isNum(det.subH)) {
+      var savedSub = num(readLS(LS.midMacdH));
+      det.subH = savedSub && savedSub > 0 ? savedSub : 0;
+    }
     renderMidDetail();
     await loadMidBars(code);
   }
@@ -2770,11 +2777,15 @@
     return daily;
   }
 
+  /** 指数批量历史 K 线只允许查询近 5 年；周线兜底最多取 5 年日线（约 260 根周线，够 MA250）。 */
+  var THS_INDEX_MAX_DAYS = 1820;
+
   async function fetchDailyBars(code, signal, days) {
+    var span = Math.min(days || windowDays('d', MA), THS_INDEX_MAX_DAYS);
     var data = await thsGet('/api/a-share-index/prices/historical-batch', {
       thscodes: code + '.TI',
       interval: '1d',
-      start: dayStart(Date.now() - (days || windowDays('d', MA)) * 86400000),
+      start: dayStart(Date.now() - span * 86400000),
       end: dayStart(Date.now()) + 86399999,
     }, { signal: signal, timeout: 30000 });
     var group = (data && data.item ? data.item : [])[0];
@@ -4382,7 +4393,11 @@
     var macdAll = isMacd ? macdSeries(closes) : null;
 
     var left = 10, right = W - 56, top = 10, bottom = H - 20;
-    var volH = Math.min(54, Math.max(34, H * 0.15));
+    // 副图（成交量 / MACD）高度：默认约 22%，可以按住中间的分隔条上下拖
+    var defaultSub = Math.max(84, Math.min(150, H * 0.22));
+    var subH = isNum(d.subH) && d.subH > 0 ? d.subH : defaultSub;
+    subH = Math.max(56, Math.min(H * 0.45, subH));
+    var volH = subH;
     var volBottom = bottom;
     var volTop = volBottom - volH;
     var priceBottom = volTop - 12;
@@ -4419,6 +4434,35 @@
       ctx.fillText(price.toFixed(2), right + 6, y + 3.5);
     }
 
+    // 分隔条：一条细线 + 中间的小把手（右侧面板可上下拖动改副图高度）
+    var dividerY = volTop - 6;
+    ctx.strokeStyle = 'rgba(36,31,22,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(left, dividerY);
+    ctx.lineTo(right, dividerY);
+    ctx.stroke();
+    if (d === state.market.detail) {
+      var gx = (left + right) / 2;
+      var gw = 34, gh = 9;
+      ctx.fillStyle = '#F4EDDA';
+      ctx.strokeStyle = 'rgba(36,31,22,0.22)';
+      ctx.beginPath();
+      ctx.moveTo(gx - gw / 2 + 4, dividerY - gh / 2);
+      ctx.arcTo(gx + gw / 2, dividerY - gh / 2, gx + gw / 2, dividerY + gh / 2, 4);
+      ctx.arcTo(gx + gw / 2, dividerY + gh / 2, gx - gw / 2, dividerY + gh / 2, 4);
+      ctx.arcTo(gx - gw / 2, dividerY + gh / 2, gx - gw / 2, dividerY - gh / 2, 4);
+      ctx.arcTo(gx - gw / 2, dividerY - gh / 2, gx + gw / 2, dividerY - gh / 2, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(36,31,22,0.32)';
+      ctx.beginPath();
+      ctx.moveTo(gx - 7, dividerY - 1.5);
+      ctx.lineTo(gx + 7, dividerY - 1.5);
+      ctx.moveTo(gx - 7, dividerY + 1.5);
+      ctx.lineTo(gx + 7, dividerY + 1.5);
+      ctx.stroke();
+    }
     ctx.strokeStyle = GRID;
     ctx.beginPath();
     ctx.moveTo(left, volTop - 6);
@@ -4536,7 +4580,9 @@
       ctx.fillText(label, tx, H - 5);
     }
 
-    d.geom = { left: left, right: right, top: priceTop, bottom: priceBottom, volTop: volTop, volBottom: volBottom, barW: barW, start: start, end: end, view: view };
+    d.geom = { left: left, right: right, top: priceTop, bottom: priceBottom, volTop: volTop, volBottom: volBottom, dividerY: volTop - 6, subH: subH, barW: barW, start: start, end: end, view: view };
+    cv.dataset.subh = String(Math.round(subH));
+    cv.dataset.divider = String(Math.round(volTop - 6));
 
     if (d.hover >= 0 && d.hover < n) {
       var i = d.hover;
@@ -6734,15 +6780,40 @@
     var midCv = $('stkMidChart');
     if (midCv) {
       var midDrag = null;
+      var midResize = null;
+      function nearMidDivider(e) {
+        var g = state.market.detail.geom;
+        if (!g || !isNum(g.dividerY)) return false;
+        var rect = midCv.getBoundingClientRect();
+        return Math.abs((e.clientY - rect.top) - g.dividerY) <= 10;
+      }
       midCv.addEventListener('pointerdown', function (e) {
         var det = state.market.detail;
         if (!det.bars.length || (e.button != null && e.button !== 0)) return;
+        // 分隔条：上下拖 MACD 副图的高度
+        if (nearMidDivider(e)) {
+          midResize = { y: e.clientY, h: det.subH > 0 ? det.subH : (det.geom ? det.geom.subH : 100) };
+          midCv.style.cursor = 'ns-resize';
+          try { midCv.setPointerCapture(e.pointerId); } catch (err) {}
+          e.preventDefault();
+          return;
+        }
         midDrag = { x: e.clientX, end: det.panEnd || det.bars.length };
         this.classList.add('is-dragging');
         try { this.setPointerCapture(e.pointerId); } catch (err) {}
         e.preventDefault();
       });
       midCv.addEventListener('pointermove', function (e) {
+        if (midResize) {
+          var det2 = state.market.detail;
+          var H2 = midCv.clientHeight;
+          var h2 = midResize.h - (e.clientY - midResize.y);
+          det2.subH = Math.max(56, Math.min(H2 * 0.45, h2));
+          det2.hover = -1;
+          drawMidChart();
+          e.preventDefault();
+          return;
+        }
         if (!midDrag) return;
         var det = state.market.detail;
         var g = det.geom;
@@ -6756,6 +6827,13 @@
         e.preventDefault();
       });
       function endMidDrag(e) {
+        if (midResize) {
+          midResize = null;
+          midCv.style.cursor = '';
+          var detR = state.market.detail;
+          if (detR.subH > 0) writeLS(LS.midMacdH, String(Math.round(detR.subH)));
+          try { midCv.releasePointerCapture(e.pointerId); } catch (err) {}
+        }
         if (!midDrag) return;
         midDrag = null;
         midCv.classList.remove('is-dragging');
@@ -6767,6 +6845,12 @@
         if (midDrag) return;
         var det = state.market.detail;
         var g = det.geom;
+        // 靠近分隔条时给上下拖动光标
+        if (!midResize) {
+          var rectD = this.getBoundingClientRect();
+          var nearD = (g && isNum(g.dividerY) && Math.abs((e.clientY - rectD.top) - g.dividerY) <= 10);
+          this.style.cursor = nearD ? 'ns-resize' : '';
+        }
         if (!g || !g.view || !g.view.length) return;
         var rect = this.getBoundingClientRect();
         var x = e.clientX - rect.left;
