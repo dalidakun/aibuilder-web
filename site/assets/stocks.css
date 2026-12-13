@@ -144,7 +144,9 @@ html.stk-root body::-webkit-scrollbar {
   transition: grid-template-columns 0.18s ease;
 }
 
-.stk-layout.is-side-collapsed {
+/* 折叠优先于 .is-short 的固定宽度（两个类同时命中时也要收起） */
+.stk-layout.is-side-collapsed,
+.stk-layout.is-short.is-side-collapsed {
   grid-template-columns: 44px minmax(0, 1fr);
 }
 
