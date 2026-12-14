@@ -5299,6 +5299,19 @@ body.is-fs .review-tab {
   bottom: 78px;
 }
 
+/* 手机竖屏（<=760px，底部 App 导航在场）：自选星标原本贴着视口底边 24px，
+   会被 56px 高的 .bottomnav 压住 32px，这里整体抬到导航上沿之上（留 12px 缝），
+   浮层也跟着抬同样幅度，保持它和星标之间的间距。--bnav-h 已含 iOS 安全区。 */
+@media (max-width: 760px) {
+  .mob .watch-fab {
+    bottom: calc(var(--bnav-h, 56px) + 12px);
+  }
+
+  .mob .watch-dock {
+    bottom: calc(var(--bnav-h, 56px) + 66px);
+  }
+}
+
 /* 手机：右下角自选星标和它的面板只属于交易练习这一轨，
    切到缠论读书会 / 选股工具 / 大正藏经时一起藏起来（跟右侧复盘竖条同一套做法） */
 @media (max-width: 900px) {
