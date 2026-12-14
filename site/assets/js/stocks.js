@@ -1254,6 +1254,18 @@
     }
   }
 
+  /* 定位到的板块在左侧闪一下：和右侧个股行用同一套 is-flash 动画，
+     滚到中间之后还有一下颜色脉冲，眼睛能在侧边栏里直接抓到那一行。 */
+  function flashSideBoard(code) {
+    var tr = document.querySelector('#stkBoardBody tr[data-code="' + code + '"]');
+    if (!tr) return;
+    tr.classList.remove('is-flash');
+    // 强制重排，连续两次定位同一板块时动画能重新播
+    void tr.offsetWidth;
+    tr.classList.add('is-flash');
+    setTimeout(function () { tr.classList.remove('is-flash'); }, 1900);
+  }
+
   async function locateStock(item) {
     if (!item || !item.code) return;
     if (state.busy) {
@@ -1304,10 +1316,11 @@
       ts: Date.now(),
     };
     await selectBoard(board.code, board.name);
-    /* 左侧先把这块板块亮出来：折叠着就展开，然后滚到列表中间。
+    /* 左侧先把这块板块亮出来：折叠着就展开，然后滚到列表中间、闪一下。
        右侧个股表还在加载 / 加载失败时，至少左侧能看出定位到了哪个板块。 */
     revealSidePanel();
     scrollSideBoard(board.code);
+    flashSideBoard(board.code);
     // 板块数据走缓存时上面已经同步渲染完；这里再兜底应用一次
     applyPendingStock();
   }

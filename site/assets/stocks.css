@@ -1375,6 +1375,16 @@ html.stk-root body::-webkit-scrollbar {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* 个股性价比：左侧只剩板块名一列，默认那层 10% 的绿底在米黄纸上太淡，
+   定位完一眼扫不到。这里单独压重，并在最左边加一条深色竖杠。 */
+.stk-layout.is-names .stk-table--names tbody tr.is-selected td {
+  background: rgba(48, 92, 56, 0.18);
+}
+
+.stk-layout.is-names .stk-table--names tbody tr.is-selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-deep);
+}
+
 .stk-table td.is-num,
 .stk-table th.is-num {
   text-align: right;
