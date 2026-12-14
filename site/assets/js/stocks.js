@@ -1215,6 +1215,45 @@
     renderSide();
   }
 
+  /* pickBoardForStock 可能落到「能下钻的二级板块」（饮料制造 / 银行 / 半导体这一层），
+     而左侧那 257 条只列细分板块，二级板块在里面根本没有行：选中、滚动、闪一下全部落空，
+     用户看到的就是「提示定位到了，但左边没动」。这里挨个查它的三级子行业的成分股，
+     把真正装着这只股票的那个细分板块找出来；找不到再退回二级（右侧照常显示数据）。 */
+  async function resolveVisibleBoard(pick, stockCode) {
+    if (!pick || boardVisible(pick.code)) return pick;
+    var parent = catalogBoard(pick.code);
+    var kids = ((parent && boardSubs(parent)) || [])
+      .map(catalogBoard)
+      .filter(function (b) { return b && boardVisible(b.code); });
+    for (var i = 0; i < kids.length; i++) {
+      var kid = kids[i];
+      try {
+        var cons = await thsGet('/api/a-share-index/constituents/ths-stock-list',
+          { thscode: kid.code + '.TI' }, { timeout: 15000 });
+        var has = (cons && cons.item ? cons.item : []).some(function (x) {
+          return String(x.ticker) === String(stockCode);
+        });
+        if (has) return { code: kid.code, name: kid.name };
+      } catch (e) {
+        if (isAbort(e)) throw e;
+      }
+    }
+    return pick;
+  }
+
+  /* 还是落不到左侧列表里时的兜底：把这个二级板块的名字填进筛选框，
+     列表会列出它下面的全部细分板块（sideRows 的 hiddenBoardHint 分支），
+     至少让人看到「对应的那一块」在哪。 */
+  function showParentSubdivision(code) {
+    var parent = catalogBoard(code);
+    var input = $('stkBoardFilter');
+    if (!parent || !input) return false;
+    input.textContent = parent.name;
+    state.filter = parent.name;
+    renderSide();
+    return true;
+  }
+
   /* 把左侧板块行滚到列表中间。
      scrollIntoView({block:'nearest'}) 只做「最小滚动」，目标行会贴在容器最底边
      （表头 sticky 时还会被裁掉一截），定位到列表靠下的板块时看上去就像没选中；
@@ -1301,6 +1340,10 @@
       toast('没有找到「' + name + '」所属的行业板块，已打开走势');
       return;
     }
+    /* 接口只回了二级板块时必须再往下一层：左侧列表里只有细分板块，
+       否则选中 / 滚动 / 闪烁全部没有目标，用户只看到一句 toast。 */
+    board = await resolveVisibleBoard(board, code);
+    if (!boardVisible(board.code)) showParentSubdivision(board.code);
     if (state.tab === 'sector') {
       if (pageKind() === 'compare') switchTab('stock');
       else switchTab('pool');
@@ -1362,7 +1405,9 @@
       setTimeout(function () { tr.classList.remove('is-flash'); }, 1900);
     }
     scrollSideBoard(p.board);
-    toast('已定位 ' + p.name + ' · ' + p.boardName);
+    toast(boardVisible(p.board)
+      ? '已定位 ' + p.name + ' · ' + p.boardName
+      : '已定位 ' + p.name + ' · ' + p.boardName + '（二级板块，左侧已列出细分）');
     return true;
   }
 
