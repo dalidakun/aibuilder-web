@@ -1215,10 +1215,43 @@
     renderSide();
   }
 
+  /* 把左侧板块行滚到列表中间。
+     scrollIntoView({block:'nearest'}) 只做「最小滚动」，目标行会贴在容器最底边
+     （表头 sticky 时还会被裁掉一截），定位到列表靠下的板块时看上去就像没选中；
+     这里按两侧中点算位移，行落在列表正中间，上面下面都留得下。 */
   function scrollSideBoard(code) {
     var tr = document.querySelector('#stkBoardBody tr[data-code="' + code + '"]');
-    if (!tr) return;
-    try { tr.scrollIntoView({ block: 'nearest' }); } catch (e) { tr.scrollIntoView(); }
+    if (!tr) return false;
+    var wrap = $('stkBoardWrap');
+    if (!wrap) {
+      try { tr.scrollIntoView({ block: 'center' }); } catch (e) { tr.scrollIntoView(); }
+      return true;
+    }
+    if (!wrap.clientHeight) return false; // 左侧折叠时没有高度，展开后再滚
+    var wr = wrap.getBoundingClientRect();
+    var rr = tr.getBoundingClientRect();
+    var delta = (rr.top + rr.height / 2) - (wr.top + wr.height / 2);
+    if (Math.abs(delta) < 1) return true;
+    var max = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
+    wrap.scrollTop = Math.max(0, Math.min(wrap.scrollTop + delta, max));
+    return true;
+  }
+
+  /* 定位个股时先保证左侧这块本身在屏幕上：折叠着就展开；手机上左右是上下堆叠的，
+     左侧被滚出屏幕时拉回来，不然「选中了」也看不见。 */
+  function revealSidePanel() {
+    if (state.sideCollapsed) setSideCollapsed(false, true);
+    var layout = document.querySelector('.stk-layout');
+    var side = document.querySelector('.stk-side');
+    if (!layout || !side) return;
+    var stacked = false;
+    try { stacked = getComputedStyle(layout).display === 'block'; } catch (e) {}
+    if (!stacked) return;
+    var r = side.getBoundingClientRect();
+    var vh = window.innerHeight || 0;
+    if (r.top < 0 || r.bottom > vh) {
+      try { side.scrollIntoView({ block: 'nearest' }); } catch (e) { side.scrollIntoView(); }
+    }
   }
 
   async function locateStock(item) {
@@ -1271,6 +1304,10 @@
       ts: Date.now(),
     };
     await selectBoard(board.code, board.name);
+    /* 左侧先把这块板块亮出来：折叠着就展开，然后滚到列表中间。
+       右侧个股表还在加载 / 加载失败时，至少左侧能看出定位到了哪个板块。 */
+    revealSidePanel();
+    scrollSideBoard(board.code);
     // 板块数据走缓存时上面已经同步渲染完；这里再兜底应用一次
     applyPendingStock();
   }
