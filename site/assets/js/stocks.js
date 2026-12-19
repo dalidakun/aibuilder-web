@@ -368,6 +368,15 @@
   }
 
   /** 顶部「选股工具」子菜单：标出当前工具（短线工具 / 个股比价 / 板块比价）。 */
+  /* 四个工具的名字：窗口标题（装到桌面后的最顶部）用「选股工具 · 工具名」，
+     只写当前这一个，不要把四个名字全列出来。 */
+  var TOOL_TITLES = {
+    short: '短线走势类型',
+    stock: '个股性价比',
+    mid: '中线临界点',
+    sector: '板块潜力',
+  };
+
   function markNavTool() {
     var group = document.querySelector('[data-nav-group="stocks"]');
     if (!group) return;
@@ -375,6 +384,10 @@
       : (state.tab === 'stock' ? 'stock'
         : state.tab === 'sector' ? 'sector'
           : state.tab === 'mid' ? 'mid' : 'short');
+    var label = TOOL_TITLES[key];
+    if (label) {
+      try { document.title = '选股工具 · ' + label; } catch (e) {}
+    }
     $$('[data-nav-sub]', group).forEach(function (a) {
       var on = a.getAttribute('data-nav-sub') === key;
       a.classList.toggle('is-on', on);
@@ -1508,6 +1521,49 @@
     rows.push(row);
     all[period] = { ts: Date.now(), rows: rows };
     writeLS(LS.pool, all);
+  }
+
+  /** 当天某周期已缓存的板块偏离度：{ code: row }。 */
+  function cachedDevMap(period) {
+    var ent = readDevCache(period);
+    var map = {};
+    if (!ent) return map;
+    (ent.rows || []).forEach(function (r) {
+      if (r && r.code && isNum(r.dev)) map[r.code] = r;
+    });
+    return map;
+  }
+
+  /** 该周期还缺当天偏离度的板块：短线走势类型和板块潜力共用一份缓存，
+   *  另一个工具已经算过的板块（整轮或单个）直接复用，不再重复请求。 */
+  function missingDevBoards(period, boards) {
+    var have = cachedDevMap(period);
+    return (boards || state.catalog).filter(function (b) {
+      return b && b.code && !have[b.code];
+    });
+  }
+
+  /** 把新算出的板块偏离度并进当天缓存：只补没算过的板块，已缓存的原样保留。 */
+  function mergeDevRows(period, rows) {
+    var have = cachedDevMap(period);
+    var all = readLS(LS.pool, {});
+    (rows || []).forEach(function (r) {
+      if (r && r.code && isNum(r.dev)) have[r.code] = r;
+    });
+    var ordered = [];
+    var seen = {};
+    state.catalog.forEach(function (b) {
+      if (have[b.code]) {
+        ordered.push(have[b.code]);
+        seen[b.code] = 1;
+      }
+    });
+    Object.keys(have).forEach(function (code) {
+      if (!seen[code]) ordered.push(have[code]);
+    });
+    all[period] = { ts: Date.now(), rows: ordered };
+    writeLS(LS.pool, all);
+    return ordered;
   }
 
   /* ------------------------------------------------------------------ */
@@ -2995,9 +3051,10 @@
     if (state.key) loadRight(code, name);
   }
 
-  /* 算一个周期的全部板块偏离度（日线走同花顺批量接口，周线走 10jqka 静态文件）。 */
-  async function calcBoardsForPeriod(period, signal, onProgress) {
-    var boards = state.catalog.slice();
+  /* 算一个周期的板块偏离度（日线走同花顺批量接口，周线走 10jqka 静态文件）。
+   * boardsArg 只传这个周期还没算过的板块，已经算过的由调用方直接复用缓存。 */
+  async function calcBoardsForPeriod(period, signal, onProgress, boardsArg) {
+    var boards = (boardsArg || state.catalog).slice();
     var rows = [];
     var failed = 0;
     var lastError = null;
@@ -3056,8 +3113,37 @@
     return { rows: rows, failed: failed, lastError: lastError };
   }
 
+  /** 板块偏离度计算完成（或全部复用缓存）后的提示和后续刷新。 */
+  async function finishBoardCalc(periodArg, work, reused, failed, computedCount) {
+    var computedLabels = work.map(function (x) { return periodLabel(x.period); });
+    var reusedLabels = reused.map(function (x) { return periodLabel(x.period); });
+    var reuseNote = reusedLabels.length ? reusedLabels.join(' + ') + '沿用今天最新缓存' : '';
+    var failNote = failed ? '，失败 ' + failed + ' 个' : '';
+
+    if (isShortTool() && state.selected && state.key) {
+      toast((computedLabels.length ? '板块偏离度已更新' : '偏离度已是今天最新') +
+        (computedLabels.length && reuseNote ? '（' + reuseNote + '）' : '') +
+        '，正在计算「' + (state.selected.name || state.selected.code) + '」全部个股…');
+      loadPoolStocks(state.selected.code, state.selected.name, true);
+      return;
+    }
+    if (state.tab === 'sector') {
+      toast(computedLabels.length
+        ? '板块已计算（本轮补算 ' + computedCount + ' 个' + failNote +
+          (reuseNote ? '；' + reuseNote : '') + '）'
+        : reuseNote + '，直接使用（不重复计算）');
+      if (!state.sector.sel.length && !periodArg) await ensureDefaultSectorSelection();
+      return;
+    }
+    if (!computedLabels.length) {
+      toast(reuseNote + '，直接使用（不重复计算）');
+      return;
+    }
+    toast('全部板块已计算（' + computedLabels.join(' + ') + '，本轮补算 ' + computedCount + ' 个' +
+      failNote + (reuseNote ? '；' + reuseNote : '') + '）');
+  }
+
   async function calcAllBoards(periodArg) {
-    if (!requireKey()) return;
     var boards = state.catalog.slice();
     if (!boards.length) {
       toast('板块目录还没载入', 'err');
@@ -3067,27 +3153,41 @@
     var periods = needsBothDevs() ? SHORT_PERIODS.slice()
       : (periodArg ? [periodArg] : [state.boardPeriod]);
 
+    /* 日线 / 周线偏离度在短线走势类型和板块潜力之间共用一份当天缓存：
+     * 另一个工具已经算过的周期直接用最新数据，只补还没算过的板块，不重复取数。 */
+    var plan = periods.map(function (period) {
+      return { period: period, todo: missingDevBoards(period, boards) };
+    });
+    var reused = plan.filter(function (x) { return !x.todo.length; });
+    var work = plan.filter(function (x) { return x.todo.length; });
+    var totalAll = 0;
+    work.forEach(function (x) { totalAll += x.todo.length; });
+
+    // 全部已有今天的最新缓存：不需要 Key，也不发请求
+    if (!totalAll) {
+      loadDevs(state.boardPeriod);
+      await finishBoardCalc(periodArg, work, reused, 0, 0);
+      return;
+    }
+    if (!requireKey()) return;
+
     state.busy = true;
     state.abort = new AbortController();
     var signal = state.abort.signal;
     setCalcBusy(true);
-    var totalAll = boards.length * periods.length;
-    var base = 0;
+    var done = 0;
     var failed = 0;
 
     try {
-      for (var pi = 0; pi < periods.length; pi++) {
-        var period = periods[pi];
-        base = pi * boards.length;
-        setCalcProgress(base, totalAll);
-        var res = await calcBoardsForPeriod(period, signal, function (done) {
-          setCalcProgress(base + done, totalAll);
-        });
+      for (var wi = 0; wi < work.length; wi++) {
+        var item = work[wi];
+        setCalcProgress(done, totalAll);
+        var res = await calcBoardsForPeriod(item.period, signal, function (n) {
+          setCalcProgress(done + n, totalAll);
+        }, item.todo);
         if (signal.aborted) {
-          // 两轮算到一半被暂停：把已经算完的那一轮先显示出来
-          loadDevBoth();
-          renderSide();
-          renderShortAll();
+          // 算到一半被暂停：已经算完的板块先显示出来
+          loadDevs(state.boardPeriod);
           toast('已停止计算');
           return;
         }
@@ -3097,36 +3197,19 @@
             : '没有算出有效结果（数据不足或取数失败），请稍后重试');
         }
         failed += res.failed;
-        var all = readLS(LS.pool, {});
-        all[period] = { ts: Date.now(), rows: res.rows };
-        writeLS(LS.pool, all);
-        if (period === state.boardPeriod) {
-          var map = {};
-          res.rows.forEach(function (r) { map[r.code] = r; });
-          state.devs = map;
-          state.devTs = Date.now();
-        }
+        mergeDevRows(item.period, res.rows);
+        done += item.todo.length;
+        setCalcProgress(done, totalAll);
       }
-      loadDevBoth();
-      renderSide();
-      renderShortAll();
-
-      if (isShortTool() && state.selected) {
-        toast('板块已算完（日线 + 周线），正在计算「' + (state.selected.name || state.selected.code) + '」全部个股…');
-        loadPoolStocks(state.selected.code, state.selected.name, true);
-      } else if (state.tab === 'sector') {
-        toast('板块已计算（' + boards.length + ' 个' +
-          (failed ? '，失败 ' + failed + ' 个' : '') + '）');
-        if (!state.sector.sel.length && !periodArg) await ensureDefaultSectorSelection();
-      } else {
-        toast('全部板块已计算（' + periods.map(periodLabel).join(' + ') + '，' + boards.length + ' 个' +
-          (failed ? '，失败 ' + failed + ' 个' : '') + '）');
-      }
+      loadDevs(state.boardPeriod);
+      await finishBoardCalc(periodArg, work, reused, failed, done);
     } catch (e) {
       if (isAbort(e)) {
+        loadDevs(state.boardPeriod);
         toast('已停止计算');
       } else {
         handleApiError(e);
+        loadDevs(state.boardPeriod);
         toast(e.message, 'err');
       }
     } finally {
@@ -6363,7 +6446,7 @@
         : state.tab === 'sector' ? '刷新比价曲线' : '刷新当前板块个股数据';
     }
     var shortRefresh = $('stkShortRefresh');
-    if (shortRefresh) shortRefresh.title = '重算当前板块的日线 / 周线偏离和个股数据';
+    if (shortRefresh) shortRefresh.title = '刷新当前板块个股数据（日线 / 周线偏离沿用今天已有数据）';
     var calc = $('stkCalcBoard');
     if (calc) {
       calc.setAttribute('aria-label', isMidTool()
@@ -7779,6 +7862,11 @@
 
     await loadCatalog();
     loadDevs(state.boardPeriod);
+    // 短线走势类型 / 板块潜力共用的偏离度缓存：另一个标签页刚算完就直接换成最新数据
+    window.addEventListener('storage', function (e) {
+      if (e.key !== LS.pool || state.busy) return;
+      loadDevs(state.boardPeriod);
+    });
     window.setInterval(clearStaleDevs, 60 * 1000);
     renderSide();
     renderPoolStocks();
