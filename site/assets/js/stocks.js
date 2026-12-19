@@ -367,7 +367,7 @@
     return document.querySelector('.stk-side') ? '点左侧板块查看' : '点上方排行里的板块查看';
   }
 
-  /** 顶部「选股工具」子菜单：标出当前工具（短线工具 / 个股比价 / 板块比价）。 */
+  /** 顶部「缠中说禅」子菜单：标出当前工具（短线工具 / 个股比价 / 板块比价）。 */
   /* 四个工具的名字：窗口标题（装到桌面后的最顶部）用「选股工具 · 工具名」，
      只写当前这一个，不要把四个名字全列出来。 */
   var TOOL_TITLES = {
@@ -378,7 +378,7 @@
   };
 
   function markNavTool() {
-    var group = document.querySelector('[data-nav-group="stocks"]');
+    var group = document.querySelector('[data-nav-group="chan"]');
     if (!group) return;
     var key = shortPageOnly() ? 'short'
       : (state.tab === 'stock' ? 'stock'
@@ -394,6 +394,8 @@
       if (on) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
+    var toolGroup = group.querySelector('[data-nav-subgroup="stocks"]');
+    if (toolGroup) toolGroup.classList.toggle('is-on', !!TOOL_TITLES[key]);
   }
 
   /** 弹窗默认周期：短线机会看日线，另外两个工具跟随左侧「板块 · 周期」。 */
@@ -7720,100 +7722,6 @@
   /* 初始化                                                             */
   /* ------------------------------------------------------------------ */
 
-  /* 选股工具页顶部的账户菜单：点头像展开，不再直接跳回首页。
-     账户本身仍在首页管理，这里只负责入口和登录态显示。 */
-  function initStaticAccountMenu() {
-    var root = document.querySelector('[data-static-account]');
-    if (!root) return;
-    var btn = root.querySelector('#btnMenu');
-    var menu = root.querySelector('#acctMenu');
-    if (!btn || !menu) return;
-
-    var token = '';
-    var user = '';
-    try {
-      token = localStorage.getItem('huideng.trade.token') || '';
-      user = localStorage.getItem('huideng.trade.user') || '';
-    } catch (e) {}
-
-    var who = root.querySelector('#menuWho');
-    if (who) who.textContent = token ? '已登录' + (user ? ' · ' + user : '') : '未登录 · 本机账户';
-    var login = root.querySelector('#menuLogin');
-    var logout = root.querySelector('#menuLogout');
-    if (login) login.hidden = !!token;
-    if (logout) logout.hidden = !token;
-
-    var avatarImg = root.querySelector('#btnMenu img');
-    function setAvatar(src) {
-      if (!avatarImg || !src) return;
-      avatarImg.src = src;
-      try { localStorage.setItem('huideng.trade.avatar', src); } catch (e) {}
-    }
-    if (token) {
-      try {
-        var cachedAvatar = localStorage.getItem('huideng.trade.avatar');
-        if (cachedAvatar) setAvatar(cachedAvatar);
-      } catch (e) {}
-      var apiCfg = window.__SITE_TRADE_API;
-      if (apiCfg && apiCfg.url && apiCfg.key) {
-        fetch(apiCfg.url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiCfg.key,
-            'x-device-id': 'web'
-          },
-          body: JSON.stringify({ action: 'tradeAvatarGet', token: token })
-        }).then(function (r) { return r.json(); }).then(function (j) {
-          if (j && j.avatar) setAvatar(j.avatar);
-        }).catch(function () {});
-      }
-    } else {
-      try { localStorage.removeItem('huideng.trade.avatar'); } catch (e) {}
-    }
-
-    var messages = root.querySelector('#menuMessages');
-    if (messages) {
-      var hasChan = false;
-      try {
-        hasChan = !!(localStorage.getItem('chan:anno:id') && localStorage.getItem('chan:anno:secret'));
-      } catch (e) {}
-      messages.hidden = !hasChan;
-    }
-
-    function setOpen(open) {
-      menu.hidden = !open;
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      setOpen(menu.hidden);
-    });
-    if (logout) {
-      logout.addEventListener('click', function () {
-        try {
-          localStorage.removeItem('huideng.trade.token');
-          localStorage.removeItem('huideng.trade.user');
-          localStorage.removeItem('huideng.trade.avatar');
-        } catch (e) {}
-        window.location.reload();
-      });
-    }
-    var install = root.querySelector('#menuInstall');
-    if (install) {
-      install.addEventListener('click', function () {
-        if (window.PWA && typeof window.PWA.install === 'function') window.PWA.install();
-      });
-    }
-    document.addEventListener('click', function (e) {
-      if (root.contains(e.target)) return;
-      setOpen(false);
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') setOpen(false);
-    });
-  }
-
   async function init() {
     try {
       state.key = String(readLS(LS.key, '') || '').trim();
@@ -7850,7 +7758,6 @@
     syncStockPeriodAvailability();
     if (window.__stkFilterTyped) state.userTyped = true;
     bindEvents();
-    initStaticAccountMenu();
     setSideCollapsed(state.sideCollapsed, false);
     renderApiBtn();
 

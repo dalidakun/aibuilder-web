@@ -3786,6 +3786,7 @@
       try { Chart.chart.removeSeries(Chart.ma[k]); } catch (e) {}
       delete Chart.ma[k];
     });
+    var added = false;
     Ind.ma.forEach(function (m) {
       if (!Chart.ma[m.p]) {
         Chart.ma[m.p] = Chart.chart.addLineSeries({
@@ -3796,10 +3797,12 @@
           crosshairMarkerVisible: false,
           visible: !m.hidden
         });
+        added = true;
       } else {
         try { Chart.ma[m.p].applyOptions({ color: m.c, visible: !m.hidden }); } catch (e) {}
       }
     });
+    if (added) rebuildCandleSeries();
   }
 
   function refreshAfterMaChange() {
@@ -4002,10 +4005,15 @@
     var mail = $('menuEmail');
     var sync = $('menuSync');
     var avatar = $('menuAvatar');
+    var courseAdmin = $('menuCourseAdmin');
     if (login) login.hidden = Account.mode === 'cloud';
     if (logout) logout.hidden = Account.mode !== 'cloud';
     if (sync) sync.hidden = Account.mode !== 'cloud';
     if (avatar) avatar.hidden = Account.mode !== 'cloud';
+    if (courseAdmin) {
+      courseAdmin.hidden = !(Account.mode === 'cloud' &&
+        String(Account.username || '').trim().toLowerCase() === 'randeng');
+    }
     if (mail) {
       mail.hidden = Account.mode !== 'cloud';
       var bound = (Account.data && Account.data.email) || (Mail && Mail.bound) || '';
@@ -6405,6 +6413,66 @@
     return bar.close >= bar.open ? UP_SOFT : DOWN_SOFT;
   }
 
+  /**
+   * K 线主 series。图表库没有公开的 series z-order 选项，同一价格轴上按创建顺序叠层，
+   * 所以主图总是先建均线、后建 K 线：蜡烛压在均线上层，均线在 K 线下面一层。
+   */
+  function createCandleSeries() {
+    return Chart.chart.addCandlestickSeries({
+      upColor: UP,
+      downColor: DOWN,
+      borderUpColor: UP,
+      borderDownColor: DOWN,
+      wickUpColor: UP,
+      wickDownColor: DOWN,
+      // 当前实时价：一条虚线横穿图表；价格标签用页面自定义的 #priceTag，别让库再画一个
+      priceLineVisible: true,
+      priceLineWidth: 1,
+      priceLineStyle: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2,
+      priceLineColor: '#8A7F68',
+      lastValueVisible: false,
+      // 自动直线（BTC / 上证指数，且只在日线及以上）也算进价格轴，放大后不会跑出画面；
+      // 但绝不允许它把价格轴撑得离谱地把 K 线压扁
+      autoscaleInfoProvider: function (baseFn) {
+        var base = null;
+        try { base = typeof baseFn === 'function' ? baseFn() : null; } catch (e) { base = null; }
+        if (!base || !base.priceRange) return base;
+        var bLo = base.priceRange.minValue;
+        var bHi = base.priceRange.maxValue;
+        var span = Math.max(1e-9, bHi - bLo);
+        var extra = null;
+        try { extra = autoScaleInfo(); } catch (e) { extra = null; }
+        if (!extra) return base;
+        // 线离可见 K 线超过 3 倍波动区间，或并入后区间被撑大 2.2 倍以上，都不并入
+        if (extra.maxValue < bLo - span * 3 || extra.minValue > bHi + span * 3) return base;
+        var lo = Math.min(bLo, extra.minValue);
+        var hi = Math.max(bHi, extra.maxValue);
+        if (hi - lo > span * 2.2) return base;
+        return { priceRange: { minValue: lo, maxValue: hi }, margins: base.margins };
+      }
+    });
+  }
+
+  /** 新增均线后把 K 线重建一次：新均线是后建的会跑到上层，重建后 K 线重新压回它上面。 */
+  function rebuildCandleSeries() {
+    if (!Chart.chart || !Chart.candle) return;
+    var range = null;
+    try { range = Chart.chart.timeScale().getVisibleLogicalRange(); } catch (e) {}
+    try { Chart.chart.removeSeries(Chart.candle); } catch (e) {}
+    Chart.candle = createCandleSeries();
+    if (state.bars.length) {
+      try {
+        Chart.candle.setData(state.bars);
+        var last = state.bars[state.bars.length - 1];
+        Chart.candle.applyOptions({ priceLineColor: last.close >= last.open ? UP : DOWN });
+      } catch (e) {}
+    }
+    if (range) { try { Chart.chart.timeScale().setVisibleLogicalRange(range); } catch (e) {} }
+    applyChartMargins();
+    paintChartBg();
+    updatePriceTag();
+  }
+
   function chartInit() {
     var box = $('chart');
     if (!box) return;
@@ -6494,50 +6562,8 @@
         handleScale: { axisPressedMouseMove: { time: false, price: true }, mouseWheel: true, pinch: true }
       });
 
-      Chart.candle = Chart.chart.addCandlestickSeries({
-        upColor: UP,
-        downColor: DOWN,
-        borderUpColor: UP,
-        borderDownColor: DOWN,
-        wickUpColor: UP,
-        wickDownColor: DOWN,
-        // 当前实时价：一条虚线横穿图表；价格标签用页面自定义的 #priceTag，别让库再画一个
-        priceLineVisible: true,
-        priceLineWidth: 1,
-        priceLineStyle: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2,
-        priceLineColor: '#8A7F68',
-        lastValueVisible: false,
-        // 自动直线（BTC / 上证指数，且只在日线及以上）也算进价格轴，放大后不会跑出画面；
-        // 但绝不允许它把价格轴撑得离谱地把 K 线压扁
-        autoscaleInfoProvider: function (baseFn) {
-          var base = null;
-          try { base = typeof baseFn === 'function' ? baseFn() : null; } catch (e) { base = null; }
-          if (!base || !base.priceRange) return base;
-          var bLo = base.priceRange.minValue;
-          var bHi = base.priceRange.maxValue;
-          var span = Math.max(1e-9, bHi - bLo);
-          var extra = null;
-          try { extra = autoScaleInfo(); } catch (e) { extra = null; }
-          if (!extra) return base;
-          // 线离可见 K 线超过 3 倍波动区间，或并入后区间被撑大 2.2 倍以上，都不并入
-          if (extra.maxValue < bLo - span * 3 || extra.minValue > bHi + span * 3) return base;
-          var lo = Math.min(bLo, extra.minValue);
-          var hi = Math.max(bHi, extra.maxValue);
-          if (hi - lo > span * 2.2) return base;
-          return { priceRange: { minValue: lo, maxValue: hi }, margins: base.margins };
-        }
-      });
-
-      Chart.vol = Chart.chart.addHistogramSeries({
-        priceFormat: { type: 'volume' },
-        priceScaleId: '',
-        priceLineVisible: false,
-        lastValueVisible: false,
-        visible: !!Ind.vol
-      });
-      Chart.chart.priceScale('').applyOptions({ scaleMargins: { top: 0.76, bottom: 0 } });
-
-      // 主图均线：按当前列表建 series，增删改走 syncMaSeries()
+      // 主图均线先建、K 线后建：图表库按 series 创建顺序叠层，
+      // 均线落在 K 线下面一层，蜡烛画在均线上层。
       Ind.ma.forEach(function (m) {
         Chart.ma[m.p] = Chart.chart.addLineSeries({
           color: m.c,
@@ -6548,6 +6574,17 @@
           visible: !m.hidden
         });
       });
+
+      Chart.candle = createCandleSeries();
+
+      Chart.vol = Chart.chart.addHistogramSeries({
+        priceFormat: { type: 'volume' },
+        priceScaleId: '',
+        priceLineVisible: false,
+        lastValueVisible: false,
+        visible: !!Ind.vol
+      });
+      Chart.chart.priceScale('').applyOptions({ scaleMargins: { top: 0.76, bottom: 0 } });
     } catch (e) {
       showMsg('图表初始化失败：' + (e && e.message));
       return;
@@ -10474,25 +10511,48 @@
     initSplit();
     initHSplit();
 
-    // 账户：登录 / 绑定手机 / 退出都收进右上角头像菜单
+    // 账户：登录 / 绑定手机 / 退出都收进右上角头像菜单；悬停头像也能展开
     var menuBtn = $('btnMenu');
     if (menuBtn) {
+      var acctRoot = menuBtn.closest ? menuBtn.closest('.topnav__account') : null;
+      var acctCloseTimer = 0;
+      function openAcctMenu() {
+        var menu = $('acctMenu');
+        if (!menu) return;
+        clearTimeout(acctCloseTimer);
+        var sub = $('accountSub');
+        if (sub) sub.hidden = true;
+        var accountBtn = $('menuAccount');
+        if (accountBtn) accountBtn.setAttribute('aria-expanded', 'false');
+        menu.hidden = false;
+        menuBtn.setAttribute('aria-expanded', 'true');
+        refreshChanMessages();
+      }
+      function closeAcctMenuLater() {
+        clearTimeout(acctCloseTimer);
+        acctCloseTimer = setTimeout(function () {
+          if (acctRoot && (acctRoot.matches(':hover') || acctRoot.contains(document.activeElement))) return;
+          var menu = $('acctMenu');
+          if (menu) menu.hidden = true;
+          menuBtn.setAttribute('aria-expanded', 'false');
+          var sub = $('accountSub');
+          if (sub) sub.hidden = true;
+          var accountBtn = $('menuAccount');
+          if (accountBtn) accountBtn.setAttribute('aria-expanded', 'false');
+        }, 180);
+      }
       menuBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         var menu = $('acctMenu');
         if (!menu) return;
         var willOpen = menu.hidden;
         closeMenus();
-        if (willOpen) {
-          var sub = $('accountSub');
-          if (sub) sub.hidden = true;
-          var accountBtn = $('menuAccount');
-          if (accountBtn) accountBtn.setAttribute('aria-expanded', 'false');
-          menu.hidden = false;
-          menuBtn.setAttribute('aria-expanded', 'true');
-          refreshChanMessages();
-        }
+        if (willOpen) openAcctMenu();
       });
+      if (acctRoot) {
+        acctRoot.addEventListener('mouseenter', openAcctMenu);
+        acctRoot.addEventListener('mouseleave', closeAcctMenuLater);
+      }
     }
 
     // 交易笔记子页面：右下角按钮打开/关闭

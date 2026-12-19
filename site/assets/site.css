@@ -1087,6 +1087,11 @@ a:hover {
 
 /* ============================ 页头 / 页脚 ============================ */
 
+/* 网课报名：内容暂时留白，先把页面高度撑住 */
+.page-blank {
+  min-height: 60vh;
+}
+
 .page-head {
   padding: 52px 0 40px;
   background: var(--card);
@@ -1382,6 +1387,119 @@ a:hover {
   min-width: 196px;
 }
 
+/* 头像和菜单之间的 8px 空隙也算可悬停区域，鼠标移过去不会闪断 */
+.topnav__account::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 10px;
+}
+
+/* 静态页账户菜单：和首页同一套结构，头像悬停 / 点击展开 */
+.topnav__account--static .avatar-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.topnav__account--static .avatar-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.topnav__account--static .acct-menu {
+  z-index: 90;
+  min-width: 196px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.16);
+}
+
+.topnav__account--static .acct-menu[hidden],
+.topnav__account--static .acct-menu [hidden] {
+  display: none;
+}
+
+.topnav__account--static .acct-menu__who {
+  padding: 7px 10px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-hint);
+  font-size: 12px;
+}
+
+.topnav__account--static .acct-menu a,
+.topnav__account--static .acct-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.topnav__account--static .acct-menu a:hover,
+.topnav__account--static .acct-menu button:hover {
+  background: var(--tint-bg);
+}
+
+.topnav__account--static .acct-menu__sub {
+  margin: 2px 0 2px 8px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border-soft);
+}
+
+.topnav__account--static .acct-menu__sub[hidden] {
+  display: none;
+}
+
+.topnav__account--static .acct-menu__sub a,
+.topnav__account--static .acct-menu__sub button {
+  padding: 7px 10px;
+  font-size: 12.5px;
+  color: var(--text-sec);
+}
+
+.topnav__account--static #menuAccount[aria-expanded="true"] {
+  background: var(--tint-bg);
+  color: var(--accent-deep);
+}
+
+.topnav__account--static .acct-menu button.acct-menu__install {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0 0 6px 6px;
+}
+
+@media (max-width: 720px) {
+  .topnav__account--static .avatar-btn {
+    width: 26px;
+    height: 26px;
+  }
+}
+
 /* 左上角站点 logo（账户头像已经挪到右侧边缘） */
 .topnav__brand {
   display: flex;
@@ -1569,25 +1687,132 @@ a:hover {
   color: var(--accent-deep);
 }
 
-/* 选股工具下拉：四个工具排成 2×2（上排短线机会 / 板块潜力，下排中线标的 / 个股性价比） */
-.topnav__group[data-nav-group="stocks"] .topnav__sub {
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(460px, calc(100vw - 24px));
+/* 缠中说禅下拉：和「缠中说禅」四个字左对齐、往下展开，宽度收紧 */
+.topnav__group[data-nav-group="chan"] .topnav__sub {
+  left: 33px;
+  transform: none;
+  width: 176px;
   min-width: 0;
-  display: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
   padding: 6px;
 }
 
-.topnav__group[data-nav-group="stocks"]:hover .topnav__sub,
-.topnav__group[data-nav-group="stocks"]:focus-within .topnav__sub,
-.topnav__group[data-nav-group="stocks"].is-open .topnav__sub {
+.topnav__subgroup {
+  position: relative;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.topnav__subgroup + .topnav__subgroup,
+.topnav__subgroup + .topnav__subitem {
+  margin-top: 4px;
+}
+
+.topnav__subhead {
+  display: block;
+  width: 100%;
+  padding: 8px 28px 6px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topnav__subhead:hover,
+.topnav__subgroup.is-open > .topnav__subhead,
+.topnav__subgroup.is-on > .topnav__subhead {
+  background: var(--tint-bg);
+}
+
+.topnav__subhead strong {
+  display: block;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.topnav__subhead small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-hint);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.topnav__subcaret {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  color: var(--text-hint);
+  transition: transform 0.15s ease;
+}
+
+.topnav__subgroup:hover > .topnav__subhead .topnav__subcaret,
+.topnav__subgroup:focus-within > .topnav__subhead .topnav__subcaret,
+.topnav__subgroup.is-open > .topnav__subhead .topnav__subcaret {
+  transform: rotate(-90deg);
+}
+
+.topnav__subgroup:hover > .topnav__subhead strong,
+.topnav__subgroup:focus-within > .topnav__subhead strong,
+.topnav__subgroup.is-open > .topnav__subhead strong,
+.topnav__subgroup.is-on > .topnav__subhead strong {
+  color: var(--accent-deep);
+}
+
+/* 选股工具的四个工具：二级菜单在右侧单独成块，不挤在一级下拉里 */
+.topnav__subtools {
+  position: absolute;
+  top: -6px;
+  left: calc(100% + 12px);
+  z-index: 85;
+  display: none;
+  width: 340px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 14px 38px rgba(36, 31, 22, 0.22);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.topnav__subtools::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 12px;
+}
+
+.topnav__subgroup.is-left > .topnav__subtools {
+  left: auto;
+  right: calc(100% + 12px);
+}
+
+.topnav__subgroup.is-left > .topnav__subtools::before {
+  left: auto;
+  right: -12px;
+}
+
+.topnav__subgroup:hover > .topnav__subtools,
+.topnav__subgroup:focus-within > .topnav__subtools,
+.topnav__subgroup.is-open > .topnav__subtools {
   display: grid;
 }
 
-.topnav__group[data-nav-group="stocks"] .topnav__subitem {
+/* 点击「缠中说禅」跳转后先收起，鼠标离开触发项再恢复悬停展开 */
+.topnav__group.is-dismissed > .topnav__sub {
+  display: none;
+}
+
+.topnav__subtools .topnav__subitem {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1598,24 +1823,29 @@ a:hover {
   white-space: normal;
 }
 
-.topnav__group[data-nav-group="stocks"] .topnav__subitem + .topnav__subitem {
+.topnav__subtools .topnav__subitem + .topnav__subitem {
   margin-top: 0;
 }
 
-.topnav__group[data-nav-group="stocks"] .topnav__subitem strong {
+.topnav__subtools .topnav__subitem strong {
   font-size: 13px;
 }
 
-.topnav__group[data-nav-group="stocks"] .topnav__subitem small {
+.topnav__subtools .topnav__subitem small {
   margin-top: 0;
   font-size: 11px;
   line-height: 1.45;
 }
 
-.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="short"] { order: 1; }
-.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="stock"] { order: 2; }
-.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="mid"] { order: 3; }
-.topnav__group[data-nav-group="stocks"] .topnav__subitem[data-nav-sub="sector"] { order: 4; }
+.topnav__subtools .topnav__subitem.is-on,
+.topnav__subtools .topnav__subitem[aria-current="page"] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.topnav__subtools .topnav__subitem[data-nav-sub="short"] { order: 1; }
+.topnav__subtools .topnav__subitem[data-nav-sub="stock"] { order: 2; }
+.topnav__subtools .topnav__subitem[data-nav-sub="mid"] { order: 3; }
+.topnav__subtools .topnav__subitem[data-nav-sub="sector"] { order: 4; }
 
 /* 桌面端菜单本身就是居中的一行，放开 overflow，子菜单才不会被裁掉 */
 @media (min-width: 721px) {
@@ -1698,48 +1928,58 @@ a:hover {
 }
 
 /* ------------------------------------------------------------------ */
-/* 手机端「选股工具」上拉面板：只有四个工具名，点名字直接进工具页      */
+/* 手机端「缠中说禅」上拉面板：股票108课 / 选股工具四个工具 / 网课报名 */
 /* ------------------------------------------------------------------ */
 
-.stocksheet {
+.navsheet {
   display: none;
 }
 
 @media (max-width: 760px) {
-  .stocksheet {
+  .navsheet {
     position: fixed;
     inset: 0;
     z-index: 400;
     display: block;
   }
 
-  .stocksheet[hidden] {
+  .navsheet[hidden] {
     display: none;
   }
 
-  .stocksheet__backdrop {
+  .navsheet__backdrop {
     position: absolute;
     inset: 0;
     background: rgba(36, 31, 22, 0.34);
-    animation: stocksheet-fade 0.16s ease-out;
+    animation: navsheet-fade 0.16s ease-out;
   }
 
-  .stocksheet__panel {
+  .navsheet__panel {
     position: absolute;
     left: 0;
     right: 0;
     bottom: var(--bnav-h);
-    padding: 6px 8px 8px;
+    max-height: calc(100dvh - var(--bnav-h) - 20px);
+    overflow-y: auto;
+    padding: 8px 8px 10px;
     border-radius: 16px 16px 0 0;
     background: var(--tint-bg);
     box-shadow: 0 -14px 34px rgba(36, 31, 22, 0.2);
-    animation: stocksheet-up 0.18s ease-out;
+    animation: navsheet-up 0.18s ease-out;
   }
 
-  .stocksheet__item {
+  .navsheet__panel[hidden] {
+    display: none;
+  }
+
+  .navsheet__panel--sub {
+    animation: navsheet-in-right 0.18s ease-out;
+  }
+
+  .navsheet__item {
     display: flex;
     align-items: center;
-    height: 50px;
+    min-height: 48px;
     padding: 0 18px;
     border-radius: 10px;
     color: var(--text);
@@ -1749,16 +1989,77 @@ a:hover {
     -webkit-tap-highlight-color: transparent;
   }
 
-  .stocksheet__item:active {
+  .navsheet__item:active {
     background: rgba(48, 92, 56, 0.1);
   }
 
-  html.stocksheet-open body {
+  .navsheet__item--sub {
+    justify-content: space-between;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 15.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .navsheet__subcaret {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    color: var(--text-hint);
+  }
+
+  .navsheet__back {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 16px 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 15.5px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .navsheet__back svg {
+    width: 18px;
+    height: 18px;
+    color: var(--text-hint);
+  }
+
+  .navsheet__back:active {
+    background: rgba(48, 92, 56, 0.1);
+  }
+
+  .navsheet__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 6px;
+    margin-top: 2px;
+  }
+
+  .navsheet__grid .navsheet__item {
+    min-height: 46px;
+    padding: 0 12px;
+    font-size: 14.5px;
+  }
+
+  html.navsheet-open body {
     overflow: hidden;
   }
 }
 
-@keyframes stocksheet-up {
+@keyframes navsheet-up {
   from {
     transform: translateY(14px);
     opacity: 0;
@@ -1770,12 +2071,24 @@ a:hover {
   }
 }
 
-@keyframes stocksheet-fade {
+@keyframes navsheet-fade {
   from {
     opacity: 0;
   }
 
   to {
+    opacity: 1;
+  }
+}
+
+@keyframes navsheet-in-right {
+  from {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
     opacity: 1;
   }
 }
@@ -1790,7 +2103,7 @@ a:hover {
     transform: none;
   }
 
-  .topnav__group[data-nav-group="stocks"] .topnav__sub {
+  .topnav__group[data-nav-group="chan"] .topnav__sub {
     left: 8px;
     right: 8px;
     width: auto;

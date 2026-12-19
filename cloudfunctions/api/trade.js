@@ -24,6 +24,7 @@
  */
 const crypto = require("crypto");
 const https = require("https");
+const { COURSE_TERMS, courseCurrentTerm } = require("./course-config");
 
 /* 模拟交易，不收手续费：前端 trade.js 的 FEE 也是 0，两边必须一致。 */
 const FEE_RATE = 0;
@@ -91,6 +92,7 @@ function rateLimited(key) {
 
 // 集合只在冷启动时探测一次：云函数实例会复用，没必要每次调用都 createCollection。
 let collectionsEnsured = false;
+let courseAdminCollectionsEnsured = false;
 
 module.exports = function createTrade(deps) {
   const db = deps.db;
@@ -1325,6 +1327,106 @@ module.exports = function createTrade(deps) {
     }
   }
 
+  /** 报名管理页复用网页登录态：先确认会话 uid 在 admins 集合里。 */
+  async function ensureCourseAdminCollections() {
+    if (courseAdminCollectionsEnsured) return;
+    for (const name of ["admins", "courseSignups", "courseReferrers", "courseDeadlines", "courseRegistration"]) {
+      try {
+        await db.createCollection(name);
+      } catch (e) {
+        // 已存在或其它错误均忽略。
+      }
+    }
+    courseAdminCollectionsEnsured = true;
+  }
+
+  async function isCourseAdmin(uid) {
+    if (!uid) return false;
+    await ensureCourseAdminCollections();
+    try {
+      const { data: users } = await db.collection("userAccounts").where({ uid }).limit(1).get();
+      const name = users && users[0] ? String(users[0].username || "").trim().toLowerCase() : "";
+      if (name !== "randeng") return false;
+      const { data: adminRows } = await db.collection("admins").where({ uid }).limit(1).get();
+      return !!(adminRows && adminRows.length);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** 管理页只返回当前报名中那一期的截止日期设置。 */
+  async function courseAdminTerms() {
+    const current = courseCurrentTerm();
+    const term = Number(current && current.term) || 0;
+    if (!term) return [];
+    let deadline = "";
+    try {
+      const res = await db.collection("courseDeadlines").doc("term-" + term).get();
+      const row = res.data && res.data[0];
+      if (row) deadline = String(row.deadline || "");
+    } catch (e) {}
+    let registrationOpen = false;
+    try {
+      const reg = await db.collection("courseRegistration").doc("term-" + term).get();
+      const row = reg.data && reg.data[0];
+      registrationOpen = !!(row && row.open);
+    } catch (e) {}
+    return [{
+      term,
+      label: (current && current.label) || ("第" + term + "期"),
+      status: (current && current.status) || "open",
+      deadline,
+      registrationOpen,
+    }];
+  }
+
+  /** 某条报名状态变化 / 被删除后，按该推荐人名下「已付费」的报名重新计算推荐人数与资格。 */
+  async function refreshCourseReferrer(phone, name) {
+    const p = String(phone || "").replace(/\s+/g, "");
+    if (!p) return null;
+    try {
+      const cnt = await db
+        .collection("courseSignups")
+        .where({ referrerPhone: p, status: "paid" })
+        .count();
+      const count = Number(cnt.total) || 0;
+      const advancedEligible = count >= 3;
+      const { data } = await db
+        .collection("courseReferrers")
+        .where({ phone: p })
+        .limit(1)
+        .get();
+      const ref = data && data[0];
+      if (ref) {
+        await db
+          .collection("courseReferrers")
+          .doc(ref._id)
+          .update({
+            name: ref.name || name || "",
+            count,
+            advancedEligible,
+            advancedRedeemed: advancedEligible ? !!ref.advancedRedeemed : false,
+            advancedRedeemedAt: advancedEligible && ref.advancedRedeemed ? ref.advancedRedeemedAt || 0 : 0,
+            updatedAt: Date.now(),
+          });
+      } else if (count > 0) {
+        await db.collection("courseReferrers").add({
+          phone: p,
+          name: name || "",
+          count,
+          advancedEligible,
+          advancedRedeemed: false,
+          advancedRedeemedAt: 0,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      }
+      return { count, advancedEligible };
+    } catch (e) {
+      return null;
+    }
+  }
+
   /** 公开分享页：只凭 shareId 读一条未删除的笔记，不需要登录。 */
   async function publicNoteGet(event) {
     const shareId = String(event.shareId || "").trim();
@@ -1381,6 +1483,130 @@ module.exports = function createTrade(deps) {
       if (!session) return fail("unauthorized");
       const me = session.uid;
       await getOrCreateAccount(me);
+
+      // ==================== 网课报名管理（仅管理员） ====================
+      if (action === "tradeCourseAdminList") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const signupsRes = await db.collection("courseSignups").limit(1000).get();
+        const refsRes = await db.collection("courseReferrers").limit(1000).get();
+        const signups = (signupsRes.data || []).map((s) => ({
+          id: s._id,
+          term: Number(s.term) || 0,
+          termLabel: s.termLabel || "",
+          name: s.name || "",
+          phone: s.phone || "",
+          referrerName: s.referrerName || "",
+          referrerPhone: s.referrerPhone || "",
+          price: Number(s.price) || 0,
+          status: s.status || "pending",
+          createdAt: s.createdAt || 0,
+        })).sort((a, b) => b.createdAt - a.createdAt);
+        const referrers = (refsRes.data || []).map((r) => ({
+          id: r._id,
+          name: r.name || "",
+          phone: r.phone || "",
+          count: Number(r.count) || 0,
+          advancedEligible: !!r.advancedEligible,
+          advancedRedeemed: !!r.advancedRedeemed,
+          advancedRedeemedAt: r.advancedRedeemedAt || 0,
+          createdAt: r.createdAt || 0,
+          updatedAt: r.updatedAt || 0,
+        })).sort((a, b) => b.count - a.count);
+        const terms = await courseAdminTerms();
+        return ok({ signups, referrers, terms });
+      }
+
+      if (action === "tradeCourseAdminOpen") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const term = Number(event.term) || 0;
+        const open = event.open === true;
+        const info = (COURSE_TERMS || []).filter((t) => Number(t.term) === term)[0];
+        if (!info) return fail("bad_request");
+        await db.collection("courseRegistration").doc("term-" + term).set({
+          term,
+          open,
+          updatedAt: Date.now(),
+        });
+        return ok({ term, open });
+      }
+
+      if (action === "tradeCourseAdminDeadline") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const term = Number(event.term) || 0;
+        const deadline = String(event.deadline || "").trim();
+        const info = (COURSE_TERMS || []).filter((t) => Number(t.term) === term)[0];
+        if (!info) return fail("bad_request");
+        if (deadline) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return fail("bad_request");
+          const d = new Date(deadline + "T00:00:00");
+          if (isNaN(d.getTime())) return fail("bad_request");
+        }
+        await db.collection("courseDeadlines").doc("term-" + term).set({
+          term,
+          label: info.label || ("第" + term + "期"),
+          deadline,
+          updatedAt: Date.now(),
+        });
+        return ok({ term, deadline, deadlineText: deadline || "暂定" });
+      }
+
+      if (action === "tradeCourseAdminRedeem") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const id = String(event.id || "");
+        const redeemed = event.redeemed === true;
+        if (!id) return fail("bad_request");
+        const { data } = await db.collection("courseReferrers").doc(id).get();
+        const ref = data && data[0];
+        if (!ref) return fail("not_found");
+        const cnt = await db
+          .collection("courseSignups")
+          .where({ referrerPhone: String(ref.phone || "").replace(/\s+/g, ""), status: "paid" })
+          .count();
+        const count = Number(cnt.total) || 0;
+        if (count < 3) return fail("not_eligible");
+        const ts = Date.now();
+        await db
+          .collection("courseReferrers")
+          .doc(id)
+          .update({
+            count,
+            advancedEligible: true,
+            advancedRedeemed: redeemed,
+            advancedRedeemedAt: redeemed ? ts : 0,
+            updatedAt: ts,
+          });
+        return ok({ id, advancedRedeemed: redeemed, advancedRedeemedAt: redeemed ? ts : 0 });
+      }
+
+      if (action === "tradeCourseAdminStatus") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const id = String(event.id || "");
+        let status = String(event.status || "");
+        if (status === "confirmed") status = "paid";
+        if (status === "contacted") status = "pending";
+        if (!id) return fail("bad_request");
+        if (["pending", "paid", "cancelled"].indexOf(status) < 0) {
+          return fail("bad_request");
+        }
+        const { data } = await db.collection("courseSignups").doc(id).get();
+        const row = data && data[0];
+        if (!row) return fail("not_found");
+        await db.collection("courseSignups").doc(id).update({ status, updatedAt: Date.now() });
+        const referrer = await refreshCourseReferrer(row.referrerPhone, row.referrerName);
+        return ok({ id, status, referrer });
+      }
+
+      if (action === "tradeCourseAdminDelete") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const id = String(event.id || "");
+        if (!id) return fail("bad_request");
+        const { data } = await db.collection("courseSignups").doc(id).get();
+        const row = data && data[0];
+        if (!row) return fail("not_found");
+        await db.collection("courseSignups").doc(id).remove();
+        const referrer = await refreshCourseReferrer(row.referrerPhone);
+        return ok({ id, referrer });
+      }
 
       if (action === "tradeState") {
         // 历史数据兼容：同方向的多笔持仓先并成一单，再返回给前端

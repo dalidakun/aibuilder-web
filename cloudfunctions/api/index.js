@@ -182,6 +182,21 @@ function fail(error) {
 }
 
 // ─────────────────────────────────────────────────────────────
+// 网课报名：按期固定价格 + 推荐制
+// 期次与价格配置统一放在 course-config.js，报名页和管理页共用同一份期次列表。
+// ─────────────────────────────────────────────────────────────
+const {
+  COURSE_BASE_PRICE,
+  COURSE_STEP_PEOPLE,
+  COURSE_ADVANCED_REFERRALS,
+  COURSE_TERMS,
+  courseCurrentTerm,
+  coursePriorCount,
+  coursePriceForCount,
+  courseNextThreshold,
+} = require("./course-config");
+
+// ─────────────────────────────────────────────────────────────
 // 大模型调用（DeepSeek，兼容 OpenAI chat/completions 协议）
 // 密钥放云函数环境变量 DEEPSEEK_API_KEY，绝不进客户端。
 // model：默认 deepseek-chat（性好价廉，适合佛经白话翻译）。
@@ -651,6 +666,12 @@ exports.main = async (event, context) => {
   // blessingParticipants 一条 = 某人对某祈福的参与与打卡进度（一人一项一条）。
   const blessingProjects = db.collection("blessingProjects");
   const blessingParticipants = db.collection("blessingParticipants");
+  // 网课报名：courseSignups 一条 = 一次报名；courseReferrers 一条 = 某位推荐人的累计推荐数；
+  // courseDeadlines 一条 = 某一期的报名截止日期；courseRegistration 一条 = 某一期是否开始报名。
+  const courseSignups = db.collection("courseSignups");
+  const courseReferrers = db.collection("courseReferrers");
+  const courseDeadlines = db.collection("courseDeadlines");
+  const courseRegistration = db.collection("courseRegistration");
 
   // setUserData 的两个体积阈值。
   // 单 key 上限：宽松到足以放过 notes 这类正常的大 key（迁移期它还在
@@ -1283,6 +1304,28 @@ exports.main = async (event, context) => {
       await db.createCollection("feedbacks");
     } catch (e) {
       // 已存在或其它错误均忽略。
+    }
+  }
+
+  // 确保网课报名相关集合存在。
+  async function ensureCourseCollections() {
+    for (const name of ["courseSignups", "courseReferrers", "courseDeadlines", "courseRegistration"]) {
+      try {
+        await db.createCollection(name);
+      } catch (e) {
+        // 已存在或其它错误均忽略。
+      }
+    }
+  }
+
+  // 判断当前期是否已经由管理员点击「开始报名」。
+  async function courseRegistrationOpen(term) {
+    try {
+      const res = await courseRegistration.doc("term-" + term).get();
+      const row = res.data && res.data[0];
+      return !!(row && row.open);
+    } catch (e) {
+      return false;
     }
   }
 
@@ -5233,6 +5276,102 @@ exports.main = async (event, context) => {
         return ok({
           username: acc ? acc.username || "" : "",
           email: acc ? acc.email || "" : "",
+        });
+      }
+
+      // ==================== 网课报名 ====================
+      // 公开接口：当前报名期、期初人数、本期固定价、已报名人数、下一档门槛。
+      case "courseInfo": {
+        await ensureCourseCollections();
+        const open = courseCurrentTerm();
+        const prior = coursePriorCount(open.term);
+        const termCount = await courseSignups
+          .where({ term: open.term, status: "paid" })
+          .count();
+        const signups = Number(termCount.total) || 0;
+        const cumulative = prior + signups;
+        let deadline = "";
+        try {
+          const deadlineRes = await courseDeadlines.doc("term-" + open.term).get();
+          const row = deadlineRes.data && deadlineRes.data[0];
+          if (row) deadline = String(row.deadline || "");
+        } catch (e) {}
+        return ok({
+          term: open.term,
+          termLabel: open.label,
+          deadline,
+          deadlineText: deadline || "暂定",
+          registrationOpen: await courseRegistrationOpen(open.term),
+          price: coursePriceForCount(prior),
+          priorCount: prior,
+          termSignups: signups,
+          cumulative,
+          nextThreshold: courseNextThreshold(cumulative),
+          nextTermPrice: coursePriceForCount(cumulative),
+          basePrice: COURSE_BASE_PRICE,
+          stepPeople: COURSE_STEP_PEOPLE,
+          increasePct: 20,
+          advancedReferralsRequired: COURSE_ADVANCED_REFERRALS,
+        });
+      }
+
+      // 新生报名：必须填推荐人（已上过本课程的学员）。
+      // 每次成功报名会累加推荐人的推荐人数，满 3 人自动标记高级课程资格。
+      case "courseSignup": {
+        await ensureCourseCollections();
+        const name = String(event.name || "").trim().slice(0, 30);
+        const phone = String(event.phone || "").replace(/\s+/g, "");
+        const referrerName = String(event.referrerName || "").trim().slice(0, 30);
+        const referrerPhone = String(event.referrerPhone || "").replace(/\s+/g, "");
+        if (!name) return fail("empty_name");
+        if (!/^1[3-9]\d{9}$/.test(phone)) return fail("invalid_phone");
+        if (!referrerName) return fail("empty_referrer_name");
+        if (!/^1[3-9]\d{9}$/.test(referrerPhone)) return fail("invalid_referrer_phone");
+        if (phone === referrerPhone) return fail("self_referral");
+
+        const open = courseCurrentTerm();
+        if (!(await courseRegistrationOpen(open.term))) return fail("not_open");
+        const prior = coursePriorCount(open.term);
+        const price = coursePriceForCount(prior);
+        const dup = await courseSignups
+          .where({ term: open.term, phone })
+          .limit(1)
+          .get();
+        if (dup.data && dup.data.length) return fail("already_signed");
+
+        const ts = now();
+        await courseSignups.add({
+          term: open.term,
+          termLabel: open.label,
+          name,
+          phone,
+          referrerName,
+          referrerPhone,
+          price,
+          status: "pending",
+          createdAt: ts,
+        });
+
+        // 新报名默认「待处理」：只有管理员改成「已付费」后才计入累计人数和推荐人数。
+        const refCount = await courseSignups
+          .where({ referrerPhone, status: "paid" })
+          .count();
+        const referrerCount = Number(refCount.total) || 0;
+        const advancedEligible = referrerCount >= COURSE_ADVANCED_REFERRALS;
+
+        const termCount = await courseSignups
+          .where({ term: open.term, status: "paid" })
+          .count();
+        const cumulative = prior + (Number(termCount.total) || 0);
+        return ok({
+          term: open.term,
+          termLabel: open.label,
+          price,
+          cumulative,
+          nextThreshold: courseNextThreshold(cumulative),
+          nextTermPrice: coursePriceForCount(cumulative),
+          referrerCount,
+          advancedEligible,
         });
       }
 
