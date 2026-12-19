@@ -4980,7 +4980,10 @@ body.is-fs .review-tab {
   color: var(--text);
   text-align: left;
   cursor: grab;
-  touch-action: none;
+  /* 原来是 touch-action: none（为了电脑端按住拖拽排序），手机上等于把自选列表
+     的上下滑动整个掐死，手指按在标的上只会被当成拖拽。手机上要能滑，所以留 pan-y；
+     拖拽排序只在鼠标下生效（见 trade.js 的 pointerdown 里的 pointerType 判断）。 */
+  touch-action: pan-y;
 }
 
 .watch-row.is-dragging .watch-row__sym {

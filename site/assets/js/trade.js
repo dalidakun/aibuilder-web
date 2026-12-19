@@ -1942,6 +1942,9 @@
 
       // 按住自选行上下拖，直接改顺序；点一下仍然是切换标的
       watchList.addEventListener('pointerdown', function (e) {
+        /* 手机：让位给原生上下滚动。这里如果接管指针（preventDefault + setPointerCapture），
+           手指按在行上往下滑就会被当成拖拽排序，自选列表滑不动、看不到最下面的标的。 */
+        if (e.pointerType === 'touch') return;
         var pick = e.target && e.target.closest ? e.target.closest('.watch-row__sym') : null;
         if (!pick) return;
         if (e.button != null && e.button !== 0) return;
