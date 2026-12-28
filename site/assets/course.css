@@ -553,8 +553,9 @@ html.course-page body::-webkit-scrollbar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-height: 42px;
   margin-top: auto;
-  min-height: 30px;
+  padding-top: 12px;
 }
 
 .course-mode__classes span {
@@ -572,12 +573,13 @@ html.course-page body::-webkit-scrollbar {
 p.course-mode__promise {
   display: flex;
   align-items: center;
-  min-height: 30px;
+  min-height: 42px;
   margin-top: auto;
+  padding-top: 12px;
   color: var(--accent-deep);
   font-size: 13.5px;
   font-weight: 600;
-  line-height: 1.7;
+  line-height: 1.8;
 }
 
 @media (max-width: 760px) {
@@ -624,13 +626,6 @@ p.course-mode__promise {
     padding: 16px;
   }
 
-  .course-mode__classes {
-    margin-top: 14px;
-  }
-
-  p.course-mode__promise {
-    margin-top: 12px;
-  }
 
   .course-outline li {
     gap: 8px;
