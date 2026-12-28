@@ -519,6 +519,8 @@ html.course-page body::-webkit-scrollbar {
 }
 
 .course-mode__card {
+  display: flex;
+  flex-direction: column;
   padding: 18px 20px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
@@ -551,7 +553,8 @@ html.course-page body::-webkit-scrollbar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: auto;
+  min-height: 30px;
 }
 
 .course-mode__classes span {
@@ -567,7 +570,10 @@ html.course-page body::-webkit-scrollbar {
 }
 
 p.course-mode__promise {
-  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  margin-top: auto;
   color: var(--accent-deep);
   font-size: 13.5px;
   font-weight: 600;
@@ -616,6 +622,14 @@ p.course-mode__promise {
 
   .course-mode__card {
     padding: 16px;
+  }
+
+  .course-mode__classes {
+    margin-top: 14px;
+  }
+
+  p.course-mode__promise {
+    margin-top: 12px;
   }
 
   .course-outline li {
