@@ -24,6 +24,7 @@
     invalid_phone: '请填写正确的 11 位手机号',
     invalid_password: '密码需为 6-64 位',
     invalid_email: '邮箱格式不对，请填正确的邮箱',
+    invalid_service_expiry: '服务期限格式不对，请选择有效日期',
     not_member: '仅管理员开通的学员账号可以发帖、提问、回复和点赞',
     question_not_found: '这条内容不存在，可能已被删除',
     reply_not_found: '要回复的内容不存在，可能已被删除',

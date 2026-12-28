@@ -138,6 +138,22 @@
     return span;
   }
 
+  function serviceDayInfo(dateKey) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+    if (!m) return { text: '未设置', cls: 'is-none', title: '未设置服务期限' };
+    var now = new Date();
+    var start = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    var end = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var days = Math.round((end - start) / 86400000);
+    if (days < 0) return { text: '已过期', cls: 'is-expired', title: '服务期限至 ' + dateKey };
+    if (days === 0) return { text: '今天到期', cls: 'is-soon', title: '服务期限至 ' + dateKey };
+    return {
+      text: '剩余 ' + days + ' 天',
+      cls: days <= 7 ? 'is-soon' : '',
+      title: '服务期限至 ' + dateKey
+    };
+  }
+
   function field(labelText, name, value, opts) {
     opts = opts || {};
     var label = h('label', 'acc-field');
@@ -162,6 +178,13 @@
     form.appendChild(field('手机号', 'phone', m.phone, {
       type: 'tel', inputmode: 'numeric', maxlength: 13, placeholder: '11 位手机号'
     }));
+    var serviceField = field('服务期限', 'serviceExpiresOn', m.serviceExpiresOn || '', { type: 'date' });
+    serviceField.style.gridColumn = '1 / -1';
+    form.appendChild(serviceField);
+    var serviceHint = h('p', 'account-card__lead', '服务期限默认从标记为已付费起一年，可在这里手动调整；留空表示未设置。');
+    serviceHint.style.gridColumn = '1 / -1';
+    serviceHint.style.marginTop = '0';
+    form.appendChild(serviceHint);
 
     var checkLabel = h('label', 'acc-check');
     var check = document.createElement('input');
@@ -213,6 +236,10 @@
 
     var head = h('div', 'admin-member__head');
     head.appendChild(h('span', 'admin-member__name', m.username || '（未命名）'));
+    var dayInfo = serviceDayInfo(m.serviceExpiresOn);
+    var days = h('span', 'admin-member__days' + (dayInfo.cls ? ' ' + dayInfo.cls : ''), dayInfo.text);
+    days.title = dayInfo.title;
+    head.appendChild(days);
 
     if (m.mustChangePassword) {
       var defaultFlag = h('span', 'admin-member__flag');
@@ -285,6 +312,7 @@
   function saveEdit(m, form, saveBtn, err) {
     var username = String(form.querySelector('input[name="username"]').value || '').trim();
     var phone = String(form.querySelector('input[name="phone"]').value || '').replace(/[\s\-()（）]/g, '');
+    var serviceExpiresOn = String(form.querySelector('input[name="serviceExpiresOn"]').value || '').trim();
     var admin = !!form.querySelector('input[name="admin"]').checked;
     err.textContent = '';
     if (!username) { err.textContent = '请填写姓名（用户名）'; return; }
@@ -295,6 +323,7 @@
       uid: m.uid,
       username: username,
       phone: phone,
+      serviceExpiresOn: serviceExpiresOn,
       admin: admin
     }).then(function (j) {
       S.editing = '';

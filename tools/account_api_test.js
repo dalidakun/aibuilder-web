@@ -249,6 +249,28 @@ async function main() {
   );
   assert.ok(longLogin.token);
 
+  // 服务期限：报名被标记为已付费时自动给一年，也可以由管理员手动设置
+  assert.strictEqual(added.member.serviceExpiresOn, "");
+  const paidSignup = await db.collection("courseSignups").add({
+    name: "张三", phone: "13800138000", price: 500, status: "pending", createdAt: Date.now(),
+  });
+  expectOk(await call("tradeCourseAdminStatus", { token: ownerToken, id: paidSignup.id, status: "paid" }));
+  const membersAfterPaid = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
+  const paidMember = membersAfterPaid.members.find((m) => m.uid === memberUid);
+  assert.ok(paidMember && /^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceExpiresOn), "已付费后自动写入服务期限");
+  const customExpiry = expectOk(
+    await call("tradeAdminMemberUpdate", {
+      token: ownerToken, uid: memberUid, serviceExpiresOn: "2030-01-02",
+    })
+  );
+  assert.strictEqual(customExpiry.member.serviceExpiresOn, "2030-01-02", "管理员可以手动设置服务期限");
+  expectFail(
+    await call("tradeAdminMemberUpdate", {
+      token: ownerToken, uid: memberUid, serviceExpiresOn: "2030-02-31",
+    }),
+    "invalid_service_expiry"
+  );
+
   // 默认密码：手机号后六位 138000
   expectFail(await call("tradeLogin", { username: "张三", password: "138001" }), "wrong_password");
   expectFail(await call("tradeLogin", { username: "不存在的人", password: "whatever" }), "account_not_found");

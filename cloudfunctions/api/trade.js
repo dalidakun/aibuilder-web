@@ -1036,6 +1036,29 @@ module.exports = function createTrade(deps) {
     return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
   }
 
+  function isDateKey(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+    if (!m) return false;
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    return (
+      d.getUTCFullYear() === Number(m[1]) &&
+      d.getUTCMonth() === Number(m[2]) - 1 &&
+      d.getUTCDate() === Number(m[3])
+    );
+  }
+
+  function oneYearAfterDateKey(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+    if (!m) return "";
+    const d = new Date(Date.UTC(Number(m[1]) + 1, Number(m[2]) - 1, Number(m[3])));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function dateKeyFromMs(ms) {
+    const n = Number(ms) || Date.now();
+    return new Date(n + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
   /** n 位随机小写字母：注册时自动生成账号名用，和 App 默认账号同一套规则。 */
   function randomLower(n) {
     const abc = "abcdefghijklmnopqrstuvwxyz";
@@ -1429,6 +1452,7 @@ module.exports = function createTrade(deps) {
         String(acc.username || "").toLowerCase() === "randeng",
       createdAt: Number(acc.createdAt) || 0,
       lastLoginAt: Number(acc.lastLoginAt) || 0,
+      serviceExpiresOn: String(acc.serviceExpiresOn || ""),
     };
   }
 
@@ -1447,6 +1471,7 @@ module.exports = function createTrade(deps) {
       isAdmin: await isMemberAdmin(uid),
       createdAt: Number(acc.createdAt) || 0,
       lastLoginAt: Number(acc.lastLoginAt) || 0,
+      serviceExpiresOn: String(acc.serviceExpiresOn || ""),
     };
   }
 
@@ -1587,6 +1612,23 @@ module.exports = function createTrade(deps) {
     const newUid = "web_" + crypto.randomBytes(14).toString("hex");
     const salt = crypto.randomBytes(16).toString("hex");
     const ts = Date.now();
+    let initialServiceExpiresOn = "";
+    let initialServiceStartedOn = "";
+    try {
+      // 先报名并已付费、之后才由管理员补开成员账号：按付费日期补上一年服务期。
+      const signupRes = await db
+        .collection("courseSignups")
+        .where({ phone, status: "paid" })
+        .limit(1)
+        .get();
+      const signup = signupRes.data && signupRes.data[0];
+      if (signup) {
+        initialServiceStartedOn = dateKeyFromMs(
+          Number(signup.paidAt) || Number(signup.updatedAt) || ts
+        );
+        initialServiceExpiresOn = oneYearAfterDateKey(initialServiceStartedOn);
+      }
+    } catch (e) {}
     const doc = {
       username,
       usernameKey: username.toLowerCase(),
@@ -1604,6 +1646,10 @@ module.exports = function createTrade(deps) {
       createdAt: ts,
       updatedAt: ts,
     };
+    if (initialServiceExpiresOn) {
+      doc.serviceStartedOn = initialServiceStartedOn;
+      doc.serviceExpiresOn = initialServiceExpiresOn;
+    }
     await db.collection("userAccounts").add(doc);
     if (event.admin === true) {
       try {
@@ -1678,6 +1724,14 @@ module.exports = function createTrade(deps) {
       } catch (e) {
         return fail("admin_update_failed");
       }
+    }
+
+    if (event.serviceExpiresOn !== undefined) {
+      const serviceExpiresOn = String(event.serviceExpiresOn || "").trim();
+      if (serviceExpiresOn && !isDateKey(serviceExpiresOn)) {
+        return fail("invalid_service_expiry");
+      }
+      patch.serviceExpiresOn = serviceExpiresOn;
     }
 
     if (Object.keys(patch).length) {
@@ -1889,7 +1943,28 @@ module.exports = function createTrade(deps) {
         const { data } = await db.collection("courseSignups").doc(id).get();
         const row = data && data[0];
         if (!row) return fail("not_found");
-        await db.collection("courseSignups").doc(id).update({ status, updatedAt: Date.now() });
+        const ts = Date.now();
+        const wasPaid = row.status === "paid" || row.status === "confirmed";
+        const patch = { status, updatedAt: ts };
+        if (status === "paid" && !wasPaid) patch.paidAt = ts;
+        await db.collection("courseSignups").doc(id).update(patch);
+        if (status === "paid" && !wasPaid) {
+          // 学员被标记为已付费后，按手机号把一年服务期写到对应的成员账号；
+          // 已经有未到期的手工期限时不覆盖。
+          try {
+            const acc = await findAccountByPhone(row.phone);
+            const today = todayKey();
+            const hasActiveService = acc && acc.member === true &&
+              isDateKey(acc.serviceExpiresOn) && acc.serviceExpiresOn >= today;
+            if (acc && acc.member === true && !hasActiveService) {
+              await db.collection("userAccounts").doc(acc._id).update({
+                serviceExpiresOn: oneYearAfterDateKey(today),
+                serviceStartedOn: today,
+                updatedAt: ts,
+              });
+            }
+          } catch (e) {}
+        }
         return ok({ id, status });
       }
 
