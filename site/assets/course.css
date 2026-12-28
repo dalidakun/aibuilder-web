@@ -30,6 +30,7 @@ html.course-page body::-webkit-scrollbar {
 }
 
 .course-intro,
+.course-mode,
 .course-price,
 .course-signup {
   padding: 26px 28px;
@@ -503,6 +504,77 @@ html.course-page body::-webkit-scrollbar {
   filter: brightness(0.95);
 }
 
+.course-mode__head p {
+  margin-top: 6px;
+  color: var(--text-sec);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.course-mode__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.course-mode__card {
+  padding: 18px 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.course-mode__kicker {
+  color: var(--accent-deep);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.course-mode__card h3 {
+  margin: 7px 0 8px;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.course-mode__card p {
+  color: var(--text-sec);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.course-mode__classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.course-mode__classes span {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--tint-bg);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.course-mode__note {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+  color: var(--text-sec);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
 @media (max-width: 760px) {
   .course-main {
     padding: 6px 0 42px;
@@ -537,6 +609,14 @@ html.course-page body::-webkit-scrollbar {
 
   .course-outline {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .course-mode__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .course-mode__card {
+    padding: 16px;
   }
 
   .course-outline li {
