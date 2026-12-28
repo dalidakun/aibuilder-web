@@ -24,6 +24,21 @@
     return el;
   }
 
+  var ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.4-10.4a2.12 2.12 0 0 0-3-3L5 17v3Z"/><path d="m14.6 6.6 2.8 2.8"/></svg>';
+  var ICON_RESET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L4 8"/><path d="M4 3.8V8h4.2"/></svg>';
+  var ICON_POWER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.5a8 8 0 1 0 11.2 0"/></svg>';
+  var ICON_DEFAULT_PWD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8"/><path d="m16 7 3 3"/><path d="m13 10 2 2"/></svg>';
+
+  function iconButton(icon, label, cls, act) {
+    var button = h('button', cls || '');
+    button.type = 'button';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('data-act', act);
+    button.innerHTML = icon;
+    return button;
+  }
+
   function on(id, ev, fn) {
     var el = $(id);
     if (el) el.addEventListener(ev, fn);
@@ -198,11 +213,40 @@
 
     var head = h('div', 'admin-member__head');
     head.appendChild(h('span', 'admin-member__name', m.username || '（未命名）'));
+
+    if (m.mustChangePassword) {
+      var defaultFlag = h('span', 'admin-member__flag');
+      defaultFlag.title = '仍在使用默认密码';
+      defaultFlag.setAttribute('role', 'img');
+      defaultFlag.setAttribute('aria-label', '仍在使用默认密码');
+      defaultFlag.innerHTML = ICON_DEFAULT_PWD;
+      head.appendChild(defaultFlag);
+    }
+
+    if (S.editing !== m.uid) {
+      var acts = h('div', 'admin-member__acts');
+      acts.setAttribute('role', 'group');
+      acts.setAttribute('aria-label', '成员操作');
+      var edit = iconButton(ICON_EDIT, '编辑成员', 'is-primary', 'edit');
+      edit.addEventListener('click', function () {
+        S.editing = m.uid;
+        renderList();
+      });
+      var reset = iconButton(ICON_RESET, '重置为默认密码', '', 'reset');
+      reset.addEventListener('click', function () { resetPassword(m); });
+      var toggleLabel = m.disabled ? '启用账号' : '停用账号';
+      var toggle = iconButton(ICON_POWER, toggleLabel, m.disabled ? '' : 'is-danger', 'toggle');
+      toggle.addEventListener('click', function () { toggleDisabled(m); });
+      acts.appendChild(edit);
+      acts.appendChild(reset);
+      acts.appendChild(toggle);
+      head.appendChild(acts);
+    }
+
     var tags = h('span', 'admin-member__tags');
     if (S.me && m.uid === S.me.uid) tags.appendChild(h('span', 'acc-tag', '你'));
     if (m.isAdmin) tags.appendChild(h('span', 'acc-tag acc-tag--admin', '管理员'));
     if (m.disabled) tags.appendChild(h('span', 'acc-tag', '已停用'));
-    if (m.mustChangePassword) tags.appendChild(h('span', 'acc-tag', '默认密码'));
     head.appendChild(tags);
     card.appendChild(head);
 
@@ -216,24 +260,6 @@
       card.appendChild(editNode(m));
       return card;
     }
-
-    var acts = h('div', 'admin-member__acts');
-    var edit = h('button', 'is-primary', '编辑');
-    edit.type = 'button';
-    edit.addEventListener('click', function () {
-      S.editing = m.uid;
-      renderList();
-    });
-    var reset = h('button', '', '重置为默认密码');
-    reset.type = 'button';
-    reset.addEventListener('click', function () { resetPassword(m); });
-    var toggle = h('button', m.disabled ? '' : 'is-danger', m.disabled ? '启用账号' : '停用账号');
-    toggle.type = 'button';
-    toggle.addEventListener('click', function () { toggleDisabled(m); });
-    acts.appendChild(edit);
-    acts.appendChild(reset);
-    acts.appendChild(toggle);
-    card.appendChild(acts);
     return card;
   }
 
