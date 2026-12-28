@@ -25,7 +25,7 @@
   <div class="container">
     <section id="adminLogin" class="admin-card admin-login" hidden>
       <h1>管理员登录</h1>
-      <p>仅管理员 randeng 可登录；登录后可查看报名名单和推荐人统计。</p>
+      <p>仅管理员 randeng 可登录；登录后可查看和管理报名名单。</p>
       <form id="adminLoginForm" class="admin-login__form" novalidate>
         <label class="admin-field">
           <span>账号 / 邮箱</span>
@@ -53,7 +53,7 @@
       <div class="admin-head">
         <div>
           <h1>报名名单</h1>
-          <p>查看报名信息、推荐进度和高级课程资格。</p>
+          <p>查看和管理报名名单。</p>
         </div>
         <div class="admin-actions">
           <button id="adminRefresh" class="admin-btn" type="button">刷新</button>
@@ -62,32 +62,20 @@
         </div>
       </div>
 
-      <div class="admin-terms" id="adminTerms" role="tablist" aria-label="选择期次"></div>
-
       <div class="admin-stats" id="adminStats"></div>
 
       <div class="admin-card">
         <div class="admin-card__head">
-          <h2>报名设置</h2>
-        </div>
-        <div class="admin-deadline-list" id="adminDeadlineList"></div>
-      </div>
-
-      <div class="admin-card">
-        <div class="admin-card__head">
           <h2>报名列表</h2>
-          <input id="adminSearch" class="admin-search" type="search" placeholder="搜索姓名 / 手机号 / 推荐人" aria-label="搜索报名">
+          <input id="adminSearch" class="admin-search" type="search" placeholder="搜索姓名 / 手机号" aria-label="搜索报名">
         </div>
         <div class="admin-table-wrap">
           <table class="admin-table">
             <thead>
               <tr>
                 <th scope="col">报名时间</th>
-                <th scope="col">期次</th>
                 <th scope="col">姓名</th>
                 <th scope="col">手机号</th>
-                <th scope="col">推荐人</th>
-                <th scope="col">推荐人手机号</th>
                 <th scope="col">价格</th>
                 <th scope="col">状态</th>
                 <th scope="col">操作</th>
@@ -99,42 +87,11 @@
         </div>
       </div>
 
-      <div class="admin-card">
-        <div class="admin-card__head">
-          <h2>推荐人统计</h2>
-          <span class="admin-card__note">推荐满 3 人自动获得高级课程参与资格</span>
-        </div>
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th scope="col">推荐人</th>
-                <th scope="col">手机号</th>
-                <th scope="col">累计推荐</th>
-                <th scope="col">高级课程资格</th>
-                <th scope="col">兑换状态</th>
-                <th scope="col">操作</th>
-                <th scope="col">更新时间</th>
-              </tr>
-            </thead>
-            <tbody id="adminReferrerBody"></tbody>
-          </table>
-          <div id="adminReferrerEmpty" class="admin-empty" hidden>暂无推荐人</div>
-        </div>
-      </div>
     </section>
 
     <p id="adminMsg" class="admin-msg admin-msg--page" role="status" aria-live="polite"></p>
   </div>
 </main>
-
-<dialog id="adminConfirm" class="admin-dialog" aria-labelledby="adminConfirmMsg">
-  <p id="adminConfirmMsg" class="admin-dialog__msg"></p>
-  <div class="admin-dialog__actions">
-    <button id="adminConfirmCancel" class="admin-btn admin-dialog__btn" type="button">取消</button>
-    <button id="adminConfirmOk" class="admin-btn admin-btn--primary admin-dialog__btn" type="button">确定</button>
-  </div>
-</dialog>
 
 <script>
 window.__ADMIN_API__ = { url: "{{API_URL}}", key: "{{API_KEY}}" };

@@ -5,11 +5,11 @@
 <script>if(window.self!==window.top)document.documentElement.classList.add('is-embedded');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>网课报名 · {{SITE_NAME}}</title>
-<meta name="description" content="线上会议课程网课报名。按期举行，推荐制报名，每期价格期初锁定。">
+<meta name="description" content="线上会议课程网课报名，随时可以报名。">
 <meta name="theme-color" content="#E9DFC7">
 <meta property="og:type" content="website">
 <meta property="og:title" content="网课报名 · {{SITE_NAME}}">
-<meta property="og:description" content="线上会议课程网课报名，按期举行，推荐制报名。">
+<meta property="og:description" content="线上会议课程网课报名，随时可以报名。">
 <meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon.png">
 <link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
@@ -46,40 +46,34 @@
       <div class="course-price">
         <div class="course-price__head">
           <div>
-            <h2 id="coursePriceTitle"><span id="courseTermLabel">第二期</span> · 本期固定价<span class="course-kicker is-closed" id="courseKicker">报名未开始</span><span class="course-deadline">报名截止日期：<strong id="courseDeadline">暂定</strong></span></h2>
+            <h2 id="coursePriceTitle">课程价格<span class="course-kicker" id="courseKicker">随时可报名</span></h2>
           </div>
           <div class="course-price__amount">
             <span class="course-price__yen">¥</span>
-            <strong id="courseTermPrice">500</strong>
+            <strong id="coursePrice">500</strong>
             <small>元 / 人</small>
           </div>
         </div>
 
         <div class="course-price__stats">
           <div>
-            <span>当前累计</span>
+            <span>累计已付费</span>
             <strong id="courseCumulative">37</strong><em>人</em>
           </div>
           <div>
-            <span>本期已付费</span>
-            <strong id="courseTermSignups">0</strong><em>人</em>
+            <span>下一档门槛</span>
+            <strong id="courseNextThreshold">40</strong><em>人</em>
           </div>
           <div>
-            <span>上一期报名人数</span>
-            <strong id="coursePriorCount">37</strong><em>人</em>
-          </div>
-          <div>
-            <span>下一期价格 / 下一档门槛</span>
+            <span>下一档价格</span>
             <div class="course-price__pair">
-              <span><strong id="courseNextPrice">500</strong><em>元</em></span>
-              <i>/</i>
-              <span><strong id="courseNextThreshold">40</strong><em>人</em></span>
+              <span><strong id="courseNextPrice">600</strong><em>元</em></span>
             </div>
           </div>
         </div>
 
         <p class="course-price__note" id="coursePriceNote">
-          下一期价格按本期结束时的累计人数计算：满 40 人起每增加 20 人，价格在上一档基础上上涨 20%；本期价格固定不变。
+          价格按累计已付费人数分档：满 40 人起，每增加 20 人，新报名价格在上一档基础上上涨 20%。已提交报名的价格保持不变。
         </p>
       </div>
     </div>
@@ -91,13 +85,9 @@
         <div class="course-signup__head">
           <div>
             <h2 id="courseSignupTitle">如何报名</h2>
-            <p>每期新生报名采用推荐制，必须填写一位已上过本课程的学员作为推荐人。</p>
+            <p>长期开放报名，填写姓名和手机号即可提交。</p>
           </div>
         </div>
-
-        <p class="course-referral-rule">
-          推荐人累计推荐满 <strong>3</strong> 位新学员，自动获得高级课程参与资格，高级课程不再另行收费。
-        </p>
 
         <form id="courseForm" class="course-form" novalidate>
           <div class="course-form__row">
@@ -110,17 +100,7 @@
               <input id="coursePhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="请输入 11 位手机号" required>
             </label>
           </div>
-          <div class="course-form__row">
-            <label class="course-field">
-              <span>推荐人姓名 <i>*</i></span>
-              <input id="courseReferrerName" name="referrerName" type="text" maxlength="30" placeholder="已上过课程的学员姓名" required>
-            </label>
-            <label class="course-field">
-              <span>推荐人手机号 <i>*</i></span>
-              <input id="courseReferrerPhone" name="referrerPhone" type="tel" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="推荐人 11 位手机号" required>
-            </label>
-          </div>
-          <p class="course-form__hint">推荐人须为已上过本课程的学员；我们会核对推荐人信息。姓名和手机号仅用于本期报名联系。</p>
+          <p class="course-form__hint">姓名和手机号仅用于课程报名联系；提交后请按弹窗提示完成付款。</p>
           <div class="course-form__actions">
             <button id="courseSubmit" class="course-submit" type="submit">提交报名</button>
             <button id="courseViewSignup" class="course-submit course-submit--secondary" type="button" hidden>查看报名信息</button>
@@ -140,10 +120,8 @@
       <div class="course-dialog__info" id="courseSignupInfo">
         <div><span>姓名</span><strong id="courseInfoName">—</strong></div>
         <div><span>手机号</span><strong id="courseInfoPhone">—</strong></div>
-        <div><span>推荐人姓名</span><strong id="courseInfoReferrerName">—</strong></div>
-        <div><span>推荐人手机号</span><strong id="courseInfoReferrerPhone">—</strong></div>
       </div>
-      <p class="course-dialog__pay-text">付费成功后，添加微信<strong>liyankun007</strong>，<br>发送付款截图，申请加入本期课程微信群。</p>
+      <p class="course-dialog__pay-text">付费成功后，添加微信<strong>liyankun007</strong>，<br>发送付款截图，申请加入课程微信群。</p>
       <button id="courseSuccessClose" class="course-dialog__btn" type="button">知道了</button>
     </div>
   </div>

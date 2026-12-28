@@ -70,23 +70,6 @@ html.course-page body::-webkit-scrollbar {
   color: var(--text-sec);
 }
 
-.course-deadline {
-  display: inline-block;
-  margin-left: 12px;
-  color: var(--text-sec);
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  vertical-align: 2px;
-}
-
-.course-deadline strong {
-  color: var(--text);
-  font-weight: 700;
-}
-
 .course-price__amount {
   display: flex;
   align-items: baseline;
@@ -115,7 +98,7 @@ html.course-page body::-webkit-scrollbar {
 
 .course-price__stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 22px;
 }
@@ -231,21 +214,6 @@ html.course-page body::-webkit-scrollbar {
   color: var(--text-sec);
   font-size: 13.5px;
   line-height: 1.65;
-}
-
-.course-referral-rule {
-  margin-top: 16px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--tint-bg);
-  color: var(--text-sec);
-  font-size: 13px;
-  line-height: 1.75;
-}
-
-.course-referral-rule strong {
-  color: var(--accent-deep);
-  font-size: 15px;
 }
 
 .course-form {
@@ -517,6 +485,10 @@ html.course-page body::-webkit-scrollbar {
 
   .course-price__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .course-price__stats > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .course-outline {

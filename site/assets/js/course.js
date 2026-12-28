@@ -1,33 +1,23 @@
 /* 网课报名（/pages/index.html）
- * 价格规则：期初 500 元；累计满 40 人后每增加 20 人，下一期价格上调 20%。
- * 每一期在期初锁定价格，期内不随报名顺序变化。
- * 报名信息走云函数 api 的 courseSignup，推荐人满 3 人自动获得高级课程资格。
+ * 不再分期、不设截止时间，随时可以报名；报名只需要姓名和手机号，不再有推荐人机制。
+ * 价格按累计已付费人数分档：500 元起，累计满 40 人后每增加 20 人，新报名上涨 20%。
  */
 (function () {
   'use strict';
 
   var CFG = window.__COURSE_API__ || {};
-
-  var BASE_PRICE = 500;
-  var FIRST_THRESHOLD = 40;
-  var STEP_PEOPLE = 20;
-  var STEP_RATE = 1.2;
-  var ADVANCED_REFERRALS = 3;
   var SIGNUP_KEY = 'huideng.course.signup.v2';
 
   var FALLBACK = {
-    term: 2,
-    termLabel: '第二期',
-    deadline: '',
-    deadlineText: '暂定',
-    registrationOpen: false,
-    price: BASE_PRICE,
-    priorCount: 37,
-    termSignups: 0,
+    price: 500,
+    paidCount: 0,
     cumulative: 37,
-    nextThreshold: FIRST_THRESHOLD,
-    nextTermPrice: BASE_PRICE,
-    advancedReferralsRequired: ADVANCED_REFERRALS,
+    nextThreshold: 40,
+    nextPrice: 600,
+    basePrice: 500,
+    firstThreshold: 40,
+    stepPeople: 20,
+    increasePct: 20,
   };
 
   var info = copy(FALLBACK);
@@ -36,11 +26,7 @@
   var FORM_MSG = {
     empty_name: '请填写姓名。',
     invalid_phone: '请填写正确的 11 位手机号。',
-    empty_referrer_name: '请填写推荐人姓名。',
-    invalid_referrer_phone: '请填写正确的推荐人手机号。',
-    self_referral: '推荐人不能是本人。',
-    already_signed: '这个手机号本期已经提交过报名。',
-    not_open: '报名尚未开始。',
+    already_signed: '这个手机号已经提交过报名。',
   };
 
   function $(id) {
@@ -58,27 +44,6 @@
     if (!isFinite(n)) return '--';
     n = Math.round(n * 100) / 100;
     return n % 1 === 0 ? String(n) : n.toFixed(2);
-  }
-
-  function priceForCount(count) {
-    var n = Math.max(0, Number(count) || 0);
-    if (n < FIRST_THRESHOLD) return BASE_PRICE;
-    var steps = 1 + Math.floor((n - FIRST_THRESHOLD) / STEP_PEOPLE);
-    return Math.round(BASE_PRICE * Math.pow(STEP_RATE, steps) * 100) / 100;
-  }
-
-  function localDateString(d) {
-    function p(n) { return String(n).padStart(2, '0'); }
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  }
-
-  function fmtDeadline(value) {
-    var s = String(value || '').trim();
-    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-    if (!m) return s || '暂定';
-    // 截止日期选当天时，报名页显示「暂定」。
-    if (s === localDateString(new Date())) return '暂定';
-    return m[1] + '年' + Number(m[2]) + '月' + Number(m[3]) + '日';
   }
 
   function api(action, params) {
@@ -110,21 +75,19 @@
       var raw = localStorage.getItem(SIGNUP_KEY);
       if (!raw) return null;
       var s = JSON.parse(raw);
-      if (!s || !s.name || !s.phone || !s.referrerName || !s.referrerPhone) return null;
+      if (!s || !s.name || !s.phone) return null;
       return s;
     } catch (e) {
       return null;
     }
   }
 
-  function rememberSignup(data, term) {
+  function rememberSignup(data) {
     try {
       localStorage.setItem(SIGNUP_KEY, JSON.stringify({
         name: data.name,
         phone: data.phone,
-        referrerName: data.referrerName,
-        referrerPhone: data.referrerPhone,
-        term: Number(term) || 0,
+        price: info.price,
         at: Date.now(),
       }));
     } catch (e) {}
@@ -133,17 +96,13 @@
   function syncViewButton() {
     var btn = $('courseViewSignup');
     if (!btn) return;
-    var saved = loadSavedSignup();
-    var sameTerm = saved && (!saved.term || !info.term || Number(saved.term) === Number(info.term));
-    btn.hidden = !sameTerm;
+    btn.hidden = !loadSavedSignup();
   }
 
   function renderSignupInfo(signup) {
     var s = signup || {};
     setText('courseInfoName', s.name || '—');
     setText('courseInfoPhone', s.phone || '—');
-    setText('courseInfoReferrerName', s.referrerName || '—');
-    setText('courseInfoReferrerPhone', s.referrerPhone || '—');
   }
 
   function render(next) {
@@ -152,22 +111,15 @@
         if (next[k] !== undefined && next[k] !== null) info[k] = next[k];
       });
     }
-    var cumulative = Number(info.cumulative) || 0;
-    var nextThreshold = Number(info.nextThreshold) || FIRST_THRESHOLD;
-    var registrationOpen = info.registrationOpen === true;
-    setText('courseTermLabel', info.termLabel || '第二期');
-    setText('courseKicker', registrationOpen ? '报名中' : '报名未开始');
-    var kicker = $('courseKicker');
-    if (kicker) kicker.classList.toggle('is-closed', !registrationOpen);
-    setText('courseDeadline', fmtDeadline(info.deadline));
-    setText('courseTermPrice', fmtPrice(info.price));
-    setText('courseCumulative', String(cumulative));
-    setText('courseTermSignups', String(Number(info.termSignups) || 0));
-    setText('coursePriorCount', String(Number(info.priorCount) || 0));
-    setText('courseNextThreshold', String(nextThreshold));
-    setText('courseNextPrice', fmtPrice(info.nextTermPrice));
+    setText('coursePrice', fmtPrice(info.price));
+    setText('courseCumulative', String(Number(info.cumulative) || 0));
+    setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
+    setText('courseNextPrice', fmtPrice(info.nextPrice));
     setText('coursePriceNote',
-      '下一期价格按本期结束时的累计人数计算：满 40 人起每增加 20 人，价格在上一档基础上上涨 20%；本期价格固定不变。');
+      '价格按累计已付费人数分档：满 ' + (Number(info.firstThreshold) || 40) +
+      ' 人起，每增加 ' + (Number(info.stepPeople) || 20) +
+      ' 人，新报名价格在上一档基础上上涨 ' + (Number(info.increasePct) || 20) +
+      '%。已提交报名的价格保持不变。');
     syncSubmitButton();
     syncViewButton();
   }
@@ -196,18 +148,14 @@
   function validate(data) {
     if (!data.name) return 'empty_name';
     if (!/^1[3-9]\d{9}$/.test(data.phone)) return 'invalid_phone';
-    if (!data.referrerName) return 'empty_referrer_name';
-    if (!/^1[3-9]\d{9}$/.test(data.referrerPhone)) return 'invalid_referrer_phone';
-    if (data.phone === data.referrerPhone) return 'self_referral';
     return '';
   }
 
   function syncSubmitButton() {
     var btn = $('courseSubmit');
     if (!btn || busy) return;
-    var open = info.registrationOpen === true;
-    btn.disabled = !open;
-    btn.textContent = open ? '提交报名' : '报名未开始';
+    btn.disabled = false;
+    btn.textContent = '提交报名';
   }
 
   function finishSubmit() {
@@ -229,15 +177,9 @@
   function submit(e) {
     e.preventDefault();
     if (busy) return;
-    if (info.registrationOpen !== true) {
-      formMsg('报名尚未开始。', 'err');
-      return;
-    }
     var data = {
       name: value('courseName'),
       phone: value('coursePhone'),
-      referrerName: value('courseReferrerName'),
-      referrerPhone: value('courseReferrerPhone'),
     };
     var err = validate(data);
     if (err) {
@@ -258,8 +200,8 @@
         finishSubmit();
         return;
       }
-      rememberSignup(data, res.term || info.term);
       render(res);
+      rememberSignup(data);
       formMsg('', '');
       var form = $('courseForm');
       if (form) form.reset();
@@ -303,11 +245,10 @@
       });
     }
     digitsOnly($('coursePhone'));
-    digitsOnly($('courseReferrerPhone'));
     api('courseInfo').then(function (res) {
       if (res && res.ok) render(res);
     }).catch(function () {
-      // 接口暂不可用时保留本地默认期次信息，报名时再提示网络错误。
+      // 接口暂不可用时保留本地默认价格信息，报名时再提示网络错误。
     });
   }
 
