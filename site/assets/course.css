@@ -500,7 +500,7 @@ html.course-page body::-webkit-scrollbar {
   }
 
   .course-outline {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .course-outline li {
