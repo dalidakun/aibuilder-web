@@ -24,6 +24,8 @@
     signups: [],
     query: '',
     loading: false,
+    registrationOpen: true,
+    registrationBusy: false,
   };
 
   function $(id) {
@@ -155,10 +157,29 @@
     state.user = '';
     state.uid = '';
     state.signups = [];
+    state.registrationOpen = true;
+    state.registrationBusy = false;
     writeLS(LS_TOKEN, '');
     writeLS(LS_USER, '');
     writeLS(LS_UID, '');
     renderUserLabel();
+  }
+
+  function renderRegistrationSwitch() {
+    var cb = $('registrationSwitch');
+    var text = $('registrationStateText');
+    var label = $('registrationSwitchLabel');
+    var open = state.registrationOpen === true;
+    if (cb) {
+      cb.checked = open;
+      cb.disabled = state.registrationBusy;
+    }
+    if (text) {
+      text.textContent = open
+        ? '报名已开启，学员可以随时提交报名。'
+        : '报名未开启，学员暂时不能提交报名。';
+    }
+    if (label) label.textContent = open ? '已开启' : '已关闭';
   }
 
   function renderStats() {
@@ -212,6 +233,7 @@
   }
 
   function renderAll() {
+    renderRegistrationSwitch();
     renderStats();
     renderSignups();
   }
@@ -242,6 +264,7 @@
         return;
       }
       state.signups = res.signups || [];
+      state.registrationOpen = res.registrationOpen === true;
       showPanel();
       renderAll();
       setMsg('已更新', 'ok');
@@ -339,6 +362,37 @@
     });
   }
 
+  function registrationChanged(e) {
+    var cb = e.target;
+    if (!cb || cb.id !== 'registrationSwitch' || state.registrationBusy) return;
+    var previous = state.registrationOpen === true;
+    var next = !!cb.checked;
+    if (next === previous) return;
+    state.registrationOpen = next;
+    state.registrationBusy = true;
+    renderRegistrationSwitch();
+    setMsg(next ? '正在开启报名…' : '正在关闭报名…', '');
+    api('tradeCourseAdminRegistration', { open: next }).then(function (res) {
+      state.registrationBusy = false;
+      if (!res || !res.ok) {
+        state.registrationOpen = previous;
+        renderRegistrationSwitch();
+        setMsg('报名开关保存失败：' + ((res && res.error) || '未知错误'), 'err');
+        return;
+      }
+      state.registrationOpen = res.registrationOpen === true;
+      renderRegistrationSwitch();
+      setMsg(state.registrationOpen
+        ? '报名已开启，学员现在可以提交报名。'
+        : '报名已关闭，学员页面将显示「报名还未开启」。', 'ok');
+    }, function () {
+      state.registrationBusy = false;
+      state.registrationOpen = previous;
+      renderRegistrationSwitch();
+      setMsg('网络不稳定，报名开关未保存。', 'err');
+    });
+  }
+
   function csvCell(v) {
     var s = String(v == null ? '' : v);
     return '"' + s.replace(/"/g, '""') + '"';
@@ -401,6 +455,8 @@
     if (body) {
       body.addEventListener('change', statusChanged);
     }
+    var registrationSwitch = $('registrationSwitch');
+    if (registrationSwitch) registrationSwitch.addEventListener('change', registrationChanged);
     if (state.token) loadList();
     else showLogin();
   }

@@ -189,6 +189,14 @@ async function main() {
   assert.ok(owner.token);
   const ownerToken = owner.token;
 
+  // 网课报名总开关：管理员可切换，列表接口同步返回当前开关状态
+  const courseClosed = expectOk(await call("tradeCourseAdminRegistration", { token: ownerToken, open: false }));
+  assert.strictEqual(courseClosed.registrationOpen, false);
+  assert.strictEqual(expectOk(await call("tradeCourseAdminList", { token: ownerToken })).registrationOpen, false);
+  const courseOpened = expectOk(await call("tradeCourseAdminRegistration", { token: ownerToken, open: true }));
+  assert.strictEqual(courseOpened.registrationOpen, true);
+  expectFail(await call("tradeCourseAdminRegistration", { token: "not-a-token", open: false }), "unauthorized");
+
   // 网站注册入口已关闭
   expectFail(
     await call("tradeRegister", { username: "陌生人", password: "abc12345" }),

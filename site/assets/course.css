@@ -174,7 +174,7 @@ html.course-page body::-webkit-scrollbar {
 
 .course-outline li {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 14px 16px;
   border: 1px solid var(--border-soft);
@@ -183,6 +183,14 @@ html.course-page body::-webkit-scrollbar {
   color: var(--text);
   font-size: 14px;
   line-height: 1.65;
+}
+
+.course-outline__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .course-outline__no {
@@ -493,6 +501,12 @@ html.course-page body::-webkit-scrollbar {
 
   .course-outline {
     grid-template-columns: 1fr;
+  }
+
+  .course-outline li {
+    gap: 8px;
+    padding: 12px 14px;
+    font-size: 13.5px;
   }
 
   .course-form__row {

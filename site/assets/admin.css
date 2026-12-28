@@ -514,6 +514,105 @@
   background: var(--bg);
 }
 
+.admin-register-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 13px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--tint-bg);
+}
+
+.admin-register-bar__text strong {
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.admin-register-bar__text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.admin-register-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-register-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+}
+
+.admin-register-switch__track {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: background-color 0.15s ease;
+}
+
+.admin-register-switch__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FBF7EC;
+  box-shadow: 0 1px 4px rgba(36, 31, 22, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.admin-register-switch input:checked + .admin-register-switch__track {
+  background: var(--accent);
+}
+
+.admin-register-switch input:checked + .admin-register-switch__track .admin-register-switch__thumb {
+  transform: translateX(20px);
+}
+
+.admin-register-switch input:focus-visible + .admin-register-switch__track {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.admin-register-switch input:disabled + .admin-register-switch__track {
+  opacity: 0.6;
+}
+
+.admin-register-switch__label {
+  min-width: 3em;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.admin-register-switch input:checked ~ .admin-register-switch__label {
+  color: var(--accent-deep);
+}
+
 @media (max-width: 760px) {
   .admin-main {
     padding: 16px 0 40px;
@@ -539,5 +638,9 @@
 
   .admin-head {
     align-items: flex-start;
+  }
+
+  .admin-register-bar {
+    padding: 12px 14px;
   }
 }

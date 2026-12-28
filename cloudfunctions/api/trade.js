@@ -1743,7 +1743,7 @@ module.exports = function createTrade(deps) {
   /** 报名管理页复用网页登录态：先确认会话 uid 在 admins 集合里。 */
   async function ensureCourseAdminCollections() {
     if (courseAdminCollectionsEnsured) return;
-    for (const name of ["admins", "courseSignups"]) {
+    for (const name of ["admins", "courseSignups", "courseRegistration"]) {
       try {
         await db.createCollection(name);
       } catch (e) {
@@ -1762,6 +1762,18 @@ module.exports = function createTrade(deps) {
       if (name !== "randeng") return false;
       const { data: adminRows } = await db.collection("admins").where({ uid }).limit(1).get();
       return !!(adminRows && adminRows.length);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** 报名总开关；没有设置过 global 记录时默认开启。 */
+  async function courseRegistrationOpen() {
+    try {
+      const res = await db.collection("courseRegistration").doc("global").get();
+      const row = res.data && res.data[0];
+      if (row && typeof row.open === "boolean") return row.open;
+      return true;
     } catch (e) {
       return false;
     }
@@ -1851,7 +1863,17 @@ module.exports = function createTrade(deps) {
           status: s.status || "pending",
           createdAt: s.createdAt || 0,
         })).sort((a, b) => b.createdAt - a.createdAt);
-        return ok({ signups });
+        return ok({ signups, registrationOpen: await courseRegistrationOpen() });
+      }
+
+      if (action === "tradeCourseAdminRegistration") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const open = event.open === true;
+        await db.collection("courseRegistration").doc("global").set({
+          open,
+          updatedAt: Date.now(),
+        });
+        return ok({ registrationOpen: open });
       }
 
       if (action === "tradeCourseAdminStatus") {

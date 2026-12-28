@@ -18,6 +18,7 @@
     firstThreshold: 40,
     stepPeople: 20,
     increasePct: 20,
+    registrationOpen: true,
   };
 
   var info = copy(FALLBACK);
@@ -27,6 +28,7 @@
     empty_name: '请填写姓名。',
     invalid_phone: '请填写正确的 11 位手机号。',
     already_signed: '这个手机号已经提交过报名。',
+    not_open: '报名还未开启。',
   };
 
   function $(id) {
@@ -112,7 +114,15 @@
       });
     }
     setText('coursePrice', fmtPrice(info.price));
-    setText('courseKicker', '随时可报名，满 ' + (Number(info.openThreshold) || 10) + ' 人即开课');
+    var open = info.registrationOpen === true;
+    setText('courseKicker', open
+      ? '随时可报名，满 ' + (Number(info.openThreshold) || 10) + ' 人即开课'
+      : '报名还未开启');
+    var kicker = $('courseKicker');
+    if (kicker) kicker.classList.toggle('is-closed', !open);
+    setText('courseSignupLead', open
+      ? '长期开放报名，填写姓名和手机号即可提交。'
+      : '当前报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(Number(info.paidCount) || 0));
     setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
     setText('courseNextPrice', fmtPrice(info.nextPrice));
@@ -155,8 +165,9 @@
   function syncSubmitButton() {
     var btn = $('courseSubmit');
     if (!btn || busy) return;
-    btn.disabled = false;
-    btn.textContent = '提交报名';
+    var open = info.registrationOpen === true;
+    btn.disabled = !open;
+    btn.textContent = open ? '提交报名' : '报名还未开启';
   }
 
   function finishSubmit() {
@@ -178,6 +189,10 @@
   function submit(e) {
     e.preventDefault();
     if (busy) return;
+    if (info.registrationOpen !== true) {
+      formMsg('报名还未开启。', 'err');
+      return;
+    }
     var data = {
       name: value('courseName'),
       phone: value('coursePhone'),
@@ -197,6 +212,10 @@
 
     api('courseSignup', data).then(function (res) {
       if (!res || !res.ok) {
+        if (res && res.error === 'not_open') {
+          info.registrationOpen = false;
+          render();
+        }
         formMsg(FORM_MSG[res && res.error] || '报名提交失败，请稍后重试。', 'err');
         finishSubmit();
         return;

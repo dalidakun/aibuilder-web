@@ -676,7 +676,9 @@ exports.main = async (event, context) => {
   const blessingProjects = db.collection("blessingProjects");
   const blessingParticipants = db.collection("blessingParticipants");
   // 网课报名：courseSignups 一条 = 一次报名；不再分期，也不再有推荐人。
+  // courseRegistration/global 存报名总开关；没有记录时默认开启。
   const courseSignups = db.collection("courseSignups");
+  const courseRegistration = db.collection("courseRegistration");
 
   // setUserData 的两个体积阈值。
   // 单 key 上限：宽松到足以放过 notes 这类正常的大 key（迁移期它还在
@@ -1314,10 +1316,24 @@ exports.main = async (event, context) => {
 
   // 确保网课报名相关集合存在。
   async function ensureCourseCollections() {
+    for (const name of ["courseSignups", "courseRegistration"]) {
+      try {
+        await db.createCollection(name);
+      } catch (e) {
+        // 已存在或其它错误均忽略。
+      }
+    }
+  }
+
+  // 管理员的总报名开关；未设置时默认开启。
+  async function courseRegistrationOpen() {
     try {
-      await db.createCollection("courseSignups");
+      const res = await courseRegistration.doc("global").get();
+      const row = res.data && res.data[0];
+      if (row && typeof row.open === "boolean") return row.open;
+      return true;
     } catch (e) {
-      // 已存在或其它错误均忽略。
+      return false;
     }
   }
 
@@ -5290,8 +5306,8 @@ exports.main = async (event, context) => {
         const paid = Number(paidRes.total) || 0;
         const nextThreshold = courseNextThreshold(paid);
         return ok({
-          // 旧缓存页面还认这个字段；现在报名始终开放。
-          registrationOpen: true,
+          // 管理员可以在后台打开 / 关闭报名；没有设置时默认开启。
+          registrationOpen: await courseRegistrationOpen(),
           price: coursePriceForCount(paid),
           paidCount: paid,
           cumulative: paid,
@@ -5313,6 +5329,7 @@ exports.main = async (event, context) => {
         const phone = String(event.phone || "").replace(/\s+/g, "");
         if (!name) return fail("empty_name");
         if (!/^1[3-9]\d{9}$/.test(phone)) return fail("invalid_phone");
+        if (!(await courseRegistrationOpen())) return fail("not_open");
 
         const dup = await courseSignups.where({ phone }).limit(1).get();
         if (dup.data && dup.data.length) return fail("already_signed");
@@ -5333,6 +5350,7 @@ exports.main = async (event, context) => {
           paidCount: paid,
           cumulative: paid,
           openThreshold: COURSE_OPEN_THRESHOLD,
+          registrationOpen: true,
           nextThreshold,
           nextPrice: coursePriceForCount(nextThreshold),
         });
