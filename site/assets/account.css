@@ -7,6 +7,116 @@
   flex-direction: column;
 }
 
+/* 管理员在个人资料里控制网课报名菜单和提交开关。 */
+.account-course-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--tint-bg);
+}
+
+.account-course-switch[hidden] {
+  display: none;
+}
+
+.account-course-switch__text strong {
+  display: block;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.account-course-switch__text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.account-course-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.account-course-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+}
+
+.account-course-toggle__track {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: background-color 0.15s ease;
+}
+
+.account-course-toggle__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FBF7EC;
+  box-shadow: 0 1px 4px rgba(36, 31, 22, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.account-course-toggle input:checked + .account-course-toggle__track {
+  background: var(--accent);
+}
+
+.account-course-toggle input:checked + .account-course-toggle__track .account-course-toggle__thumb {
+  transform: translateX(20px);
+}
+
+.account-course-toggle input:focus-visible + .account-course-toggle__track {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.account-course-toggle input:disabled + .account-course-toggle__track {
+  opacity: 0.6;
+}
+
+.account-course-toggle__label {
+  min-width: 4.5em;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.account-course-toggle input:checked ~ .account-course-toggle__label {
+  color: var(--accent-deep);
+}
+
+@media (max-width: 760px) {
+  .account-course-switch {
+    padding: 12px 14px;
+  }
+}
+
 .page-account [hidden] {
   display: none !important;
 }

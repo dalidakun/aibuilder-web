@@ -641,10 +641,26 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       }
     }
     window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
+    function setCourseMenuVisible(open) {
+      var links = document.querySelectorAll('[data-nav-sub="course"]');
+      for (var i = 0; i < links.length; i += 1) links[i].hidden = open !== true;
+    }
+    window.setCourseMenuVisible = setCourseMenuVisible;
     try {
       var img = document.querySelector('.topnav__account img');
       var cached = localStorage.getItem('huideng.trade.avatar');
       if (img && cached) img.src = cached;
+      fetch('{{API_URL}}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer {{API_KEY}}',
+          'x-device-id': 'web'
+        },
+        body: JSON.stringify({ action: 'courseInfo' })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j && j.ok) setCourseMenuVisible(j.registrationOpen === true);
+      }).catch(function () {});
       var token = localStorage.getItem('huideng.trade.token') || '';
       if (!token) { applyAvatarUnreadBadge(0); return; }
       fetch('{{API_URL}}', {
@@ -802,7 +818,8 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     """渲染全站统一的顶部横向菜单。
 
     一级菜单固定三项：模拟练习 / 缠中说禅 / 缠学社区。
-    「缠中说禅」带下拉子菜单：股票108课、选股工具（二级展开四个工具）、网课报名；
+    「缠中说禅」带下拉子菜单：股票108课、选股工具（二级展开四个工具）；
+    网课报名入口默认隐藏，报名开关开启后由脚本显示。
     移动端（≤760px）换成底部导航，点「缠中说禅」从底部弹出同一组入口。
     """
     stock_slugs = {slug for slug, _name, _desc, _href in STOCK_TOOLS}
@@ -869,7 +886,7 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
         course_cls = "topnav__subitem is-on" if course_on else "topnav__subitem"
         sub_parts.append(
             f'<a class="{course_cls}" role="menuitem" href="{rel}pages/index.html"'
-            f' data-nav-sub="course"{course_cur}><strong>网课报名</strong></a>'
+            f' data-nav-sub="course" hidden{course_cur}><strong>网课报名</strong></a>'
         )
 
         caret = (
@@ -925,7 +942,7 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
   <div class="navsheet__panel" data-sheet-panel="main" role="dialog" aria-modal="true" aria-label="缠中说禅">
     <a class="navsheet__item" href="{rel}chan/index.html">股票108课</a>
     <button class="navsheet__item navsheet__item--sub" type="button" data-sheet-open="stocks" aria-haspopup="dialog" aria-controls="sheet-panel-stocks"><span>选股工具</span><svg class="navsheet__subcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-    <a class="navsheet__item" href="{rel}pages/index.html">网课报名</a>
+    <a class="navsheet__item" href="{rel}pages/index.html" data-nav-sub="course" hidden>网课报名</a>
   </div>
   <div class="navsheet__panel navsheet__panel--sub" data-sheet-panel="sub" id="sheet-panel-stocks" role="dialog" aria-modal="true" aria-label="选股工具" hidden><button class="navsheet__back" type="button" data-sheet-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>选股工具</span></button><div class="navsheet__grid" id="sheet-sub-stocks">
     {stock_sheet_items}

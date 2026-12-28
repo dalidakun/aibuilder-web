@@ -1680,6 +1680,11 @@ a:hover {
   display: block;
 }
 
+.topnav__subitem[hidden],
+.navsheet__item[hidden] {
+  display: none !important;
+}
+
 .topnav__subitem {
   display: block;
   padding: 9px 11px;

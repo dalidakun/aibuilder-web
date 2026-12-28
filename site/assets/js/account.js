@@ -17,6 +17,8 @@
     msgs: [],
     msgBusy: false,
     msgSeq: 0,
+    courseSwitchBusy: false,
+    courseSwitchSeq: 0,
     avatarLoaded: false
   };
 
@@ -151,6 +153,60 @@
     $('defaultPwdAlert').hidden = !a.mustChangePassword;
     $('adminLink').hidden = !a.isAdmin;
     if ($('courseAdminLink')) $('courseAdminLink').hidden = !a.isAdmin;
+    if ($('courseSwitchBox')) $('courseSwitchBox').hidden = !a.isAdmin;
+    if (a.isAdmin) loadCourseSwitch();
+  }
+
+  function applyCourseSwitch(open, busy) {
+    var checkbox = $('courseSwitchToggle');
+    var state = $('courseSwitchState');
+    var label = $('courseSwitchLabel');
+    if (checkbox) {
+      checkbox.checked = open === true;
+      checkbox.disabled = busy === true;
+    }
+    if (state) {
+      state.textContent = open
+        ? '正在报名中，学员可以通过菜单进入网课报名。'
+        : '报名还未开启，网课报名菜单已隐藏。';
+    }
+    if (label) label.textContent = open ? '正在报名中' : '报名还未开启';
+    if (window.setCourseMenuVisible) window.setCourseMenuVisible(open === true);
+  }
+
+  function loadCourseSwitch() {
+    if (!S.account || !S.account.isAdmin) return;
+    var seq = ++S.courseSwitchSeq;
+    var checkbox = $('courseSwitchToggle');
+    if (checkbox) checkbox.disabled = true;
+    if ($('courseSwitchState')) $('courseSwitchState').textContent = '正在读取报名状态…';
+    if ($('courseSwitchLabel')) $('courseSwitchLabel').textContent = '读取中';
+    C.api('courseInfo').then(function (j) {
+      if (seq !== S.courseSwitchSeq || !S.account || !S.account.isAdmin) return;
+      applyCourseSwitch(j.registrationOpen === true, false);
+    }).catch(function () {
+      if (seq !== S.courseSwitchSeq) return;
+      if ($('courseSwitchState')) $('courseSwitchState').textContent = '读取报名状态失败，请稍后重试。';
+      if ($('courseSwitchLabel')) $('courseSwitchLabel').textContent = '读取失败';
+    });
+  }
+
+  function onCourseSwitchChange() {
+    var checkbox = $('courseSwitchToggle');
+    if (!checkbox || !S.account || !S.account.isAdmin || S.courseSwitchBusy) return;
+    var next = checkbox.checked === true;
+    var previous = !next;
+    S.courseSwitchBusy = true;
+    applyCourseSwitch(next, true);
+    C.api('tradeCourseAdminRegistration', { open: next }).then(function (j) {
+      S.courseSwitchBusy = false;
+      applyCourseSwitch(j.registrationOpen === true, false);
+      C.toast(j.registrationOpen === true ? '已开启网课报名' : '已关闭网课报名');
+    }).catch(function (e) {
+      S.courseSwitchBusy = false;
+      applyCourseSwitch(previous, false);
+      C.toast('报名开关保存失败：' + C.msgOf(e && e.code));
+    });
   }
 
   function loadAccount() {
@@ -746,6 +802,7 @@
     });
 
     on('emailSend', 'click', sendEmailCode);
+    on('courseSwitchToggle', 'change', onCourseSwitchChange);
 
     on('pwdResetLink', 'click', function () {
       doLogout('reset');
