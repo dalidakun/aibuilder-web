@@ -44,7 +44,7 @@
 
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
-  var PANELS = ['profile', 'security', 'email', 'messages', 'install'];
+  var PANELS = ['coach', 'profile', 'security', 'email', 'messages', 'install'];
 
   function panelFromHash() {
     var h = '';

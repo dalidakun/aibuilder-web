@@ -1441,3 +1441,20 @@
   }
 
 }
+
+/* 申请教练：占位页，功能设计中。 */
+.account-coming {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  margin-top: 12px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--tint-bg);
+  color: var(--text-sec);
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}

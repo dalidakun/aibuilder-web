@@ -96,6 +96,7 @@
           </div>
           <nav class="account-nav__list" aria-label="个人账户子菜单">
             <p class="account-nav__group">账户</p>
+            <a class="account-nav__item" href="#coach" data-panel-link="coach">申请教练</a>
             <a class="account-nav__item" href="#profile" data-panel-link="profile">个人资料</a>
             <a class="account-nav__item" href="#security" data-panel-link="security">登录密码</a>
             <a class="account-nav__item" href="#email" data-panel-link="email">绑定邮箱</a>
@@ -116,6 +117,12 @@
             <span>默认密码是手机号后六位。请尽快修改密码，改完后其它设备需要重新登录。</span>
             <button type="button" class="acc-linkbtn" data-goto-panel="security">去修改 →</button>
           </div>
+
+          <!-- 申请教练 -->
+          <section class="account-card acct-panel" data-panel="coach" hidden aria-labelledby="coachTitle">
+            <h2 class="account-card__title" id="coachTitle">申请教练</h2>
+            <div class="account-coming" role="status">正在设计中</div>
+          </section>
 
           <!-- 个人资料 -->
           <section class="account-card acct-panel" data-panel="profile" hidden aria-labelledby="profTitle">
