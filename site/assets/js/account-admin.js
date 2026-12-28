@@ -143,19 +143,26 @@
     return span;
   }
 
-  function serviceDayInfo(dateKey) {
+  function serviceDayInfo(startKey, dateKey) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
-    if (!m) return { text: '未设置', cls: 'is-none', title: '未设置服务期限' };
+    if (!m) {
+      return {
+        text: '未设置',
+        cls: 'is-none',
+        title: startKey ? '服务期限起始 ' + startKey + '，截止日期未设置' : '未设置服务期限'
+      };
+    }
+    var rangeText = (startKey ? '服务期限：' + startKey + ' 至 ' : '服务期限至 ') + dateKey;
     var now = new Date();
     var start = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     var end = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     var days = Math.round((end - start) / 86400000);
-    if (days < 0) return { text: '已过期', cls: 'is-expired', title: '服务期限至 ' + dateKey };
-    if (days === 0) return { text: '今天到期', cls: 'is-soon', title: '服务期限至 ' + dateKey };
+    if (days < 0) return { text: '已过期', cls: 'is-expired', title: rangeText };
+    if (days === 0) return { text: '今天到期', cls: 'is-soon', title: rangeText };
     return {
       text: '剩余 ' + days + ' 天',
       cls: days <= 7 ? 'is-soon' : '',
-      title: '服务期限至 ' + dateKey
+      title: rangeText
     };
   }
 
@@ -183,10 +190,9 @@
     form.appendChild(field('手机号', 'phone', m.phone, {
       type: 'tel', inputmode: 'numeric', maxlength: 13, placeholder: '11 位手机号'
     }));
-    var serviceField = field('服务期限', 'serviceExpiresOn', m.serviceExpiresOn || '', { type: 'date' });
-    serviceField.style.gridColumn = '1 / -1';
-    form.appendChild(serviceField);
-    var serviceHint = h('p', 'account-card__lead', '服务期限默认从标记为已付费起一年，可在这里手动调整；留空表示未设置。');
+    form.appendChild(field('服务期限起始', 'serviceStartedOn', m.serviceStartedOn || '', { type: 'date' }));
+    form.appendChild(field('服务期限截止', 'serviceExpiresOn', m.serviceExpiresOn || '', { type: 'date' }));
+    var serviceHint = h('p', 'account-card__lead', '服务期限默认从标记为已付费起一年，起止日期都可在这里手动调整；留空表示未设置。');
     serviceHint.style.gridColumn = '1 / -1';
     serviceHint.style.marginTop = '0';
     form.appendChild(serviceHint);
@@ -252,7 +258,7 @@
     }
     head.appendChild(select);
     head.appendChild(h('span', 'admin-member__name', m.username || '（未命名）'));
-    var dayInfo = serviceDayInfo(m.serviceExpiresOn);
+    var dayInfo = serviceDayInfo(m.serviceStartedOn, m.serviceExpiresOn);
     var days = h('span', 'admin-member__days' + (dayInfo.cls ? ' ' + dayInfo.cls : ''), dayInfo.text);
     days.title = dayInfo.title;
     head.appendChild(days);
@@ -297,6 +303,9 @@
     meta.appendChild(metaItem('手机', m.phone));
     meta.appendChild(metaItem('添加', C.fmtDate(m.createdAt)));
     meta.appendChild(metaItem('最近登录', m.lastLoginAt ? C.fmtDate(m.lastLoginAt) : '从未登录'));
+    if (m.serviceStartedOn || m.serviceExpiresOn) {
+      meta.appendChild(metaItem('服务期限', (m.serviceStartedOn || '—') + ' 至 ' + (m.serviceExpiresOn || '—')));
+    }
     card.appendChild(meta);
 
     if (S.editing === m.uid) {
@@ -427,17 +436,23 @@
   function saveEdit(m, form, saveBtn, err) {
     var username = String(form.querySelector('input[name="username"]').value || '').trim();
     var phone = String(form.querySelector('input[name="phone"]').value || '').replace(/[\s\-()（）]/g, '');
+    var serviceStartedOn = String(form.querySelector('input[name="serviceStartedOn"]').value || '').trim();
     var serviceExpiresOn = String(form.querySelector('input[name="serviceExpiresOn"]').value || '').trim();
     var admin = !!form.querySelector('input[name="admin"]').checked;
     err.textContent = '';
     if (!username) { err.textContent = '请填写姓名（用户名）'; return; }
     if (!/^1[3-9]\d{9}$/.test(phone)) { err.textContent = '请填写正确的 11 位手机号'; return; }
+    if (serviceStartedOn && serviceExpiresOn && serviceExpiresOn < serviceStartedOn) {
+      err.textContent = '服务期限的截止日期不能早于起始日期';
+      return;
+    }
     saveBtn.disabled = true;
     saveBtn.textContent = '保存中…';
     C.api('tradeAdminMemberUpdate', {
       uid: m.uid,
       username: username,
       phone: phone,
+      serviceStartedOn: serviceStartedOn,
       serviceExpiresOn: serviceExpiresOn,
       admin: admin
     }).then(function (j) {

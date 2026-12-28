@@ -258,12 +258,25 @@ async function main() {
   const membersAfterPaid = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
   const paidMember = membersAfterPaid.members.find((m) => m.uid === memberUid);
   assert.ok(paidMember && /^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceExpiresOn), "已付费后自动写入服务期限");
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceStartedOn), "已付费后自动写入服务期限起始日");
   const customExpiry = expectOk(
     await call("tradeAdminMemberUpdate", {
       token: ownerToken, uid: memberUid, serviceExpiresOn: "2030-01-02",
     })
   );
   assert.strictEqual(customExpiry.member.serviceExpiresOn, "2030-01-02", "管理员可以手动设置服务期限");
+  expectFail(
+    await call("tradeAdminMemberUpdate", {
+      token: ownerToken, uid: memberUid, serviceStartedOn: "2030-01-03",
+    }),
+    "invalid_service_range"
+  );
+  const customRange = expectOk(
+    await call("tradeAdminMemberUpdate", {
+      token: ownerToken, uid: memberUid, serviceStartedOn: "2029-12-31",
+    })
+  );
+  assert.strictEqual(customRange.member.serviceStartedOn, "2029-12-31", "管理员可以手动设置服务期限起始日");
   expectFail(
     await call("tradeAdminMemberUpdate", {
       token: ownerToken, uid: memberUid, serviceExpiresOn: "2030-02-31",

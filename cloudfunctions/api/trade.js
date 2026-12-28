@@ -1452,6 +1452,7 @@ module.exports = function createTrade(deps) {
         String(acc.username || "").toLowerCase() === "randeng",
       createdAt: Number(acc.createdAt) || 0,
       lastLoginAt: Number(acc.lastLoginAt) || 0,
+      serviceStartedOn: String(acc.serviceStartedOn || ""),
       serviceExpiresOn: String(acc.serviceExpiresOn || ""),
     };
   }
@@ -1471,6 +1472,7 @@ module.exports = function createTrade(deps) {
       isAdmin: await isMemberAdmin(uid),
       createdAt: Number(acc.createdAt) || 0,
       lastLoginAt: Number(acc.lastLoginAt) || 0,
+      serviceStartedOn: String(acc.serviceStartedOn || ""),
       serviceExpiresOn: String(acc.serviceExpiresOn || ""),
     };
   }
@@ -1705,6 +1707,32 @@ module.exports = function createTrade(deps) {
       }
     }
 
+    let nextServiceStartedOn = String(acc.serviceStartedOn || "");
+    let nextServiceExpiresOn = String(acc.serviceExpiresOn || "");
+    if (event.serviceStartedOn !== undefined) {
+      const serviceStartedOn = String(event.serviceStartedOn || "").trim();
+      if (serviceStartedOn && !isDateKey(serviceStartedOn)) {
+        return fail("invalid_service_expiry");
+      }
+      nextServiceStartedOn = serviceStartedOn;
+      patch.serviceStartedOn = serviceStartedOn;
+    }
+    if (event.serviceExpiresOn !== undefined) {
+      const serviceExpiresOn = String(event.serviceExpiresOn || "").trim();
+      if (serviceExpiresOn && !isDateKey(serviceExpiresOn)) {
+        return fail("invalid_service_expiry");
+      }
+      nextServiceExpiresOn = serviceExpiresOn;
+      patch.serviceExpiresOn = serviceExpiresOn;
+    }
+    if (
+      nextServiceStartedOn &&
+      nextServiceExpiresOn &&
+      nextServiceExpiresOn < nextServiceStartedOn
+    ) {
+      return fail("invalid_service_range");
+    }
+
     if (event.admin === true || event.admin === false) {
       const wantAdmin = event.admin === true;
       if (!wantAdmin && uid === me) return fail("cannot_remove_self_admin");
@@ -1724,14 +1752,6 @@ module.exports = function createTrade(deps) {
       } catch (e) {
         return fail("admin_update_failed");
       }
-    }
-
-    if (event.serviceExpiresOn !== undefined) {
-      const serviceExpiresOn = String(event.serviceExpiresOn || "").trim();
-      if (serviceExpiresOn && !isDateKey(serviceExpiresOn)) {
-        return fail("invalid_service_expiry");
-      }
-      patch.serviceExpiresOn = serviceExpiresOn;
     }
 
     if (Object.keys(patch).length) {
