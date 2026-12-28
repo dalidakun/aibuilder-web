@@ -270,6 +270,30 @@ async function main() {
     }),
     "invalid_service_expiry"
   );
+  const batchExpiry = expectOk(
+    await call("tradeAdminMembersBatch", {
+      token: ownerToken, uids: [memberUid, longAdded.member.uid], serviceExpiresOn: "2031-05-06",
+    })
+  );
+  assert.strictEqual(batchExpiry.updated, 2);
+  const batchList = expectOk(await call("tradeAdminMembers", { token: ownerToken })).members;
+  assert.strictEqual(batchList.filter((m) => m.serviceExpiresOn === "2031-05-06").length, 2, "批量设置服务期限");
+  expectOk(await call("tradeAdminMembersBatch", {
+    token: ownerToken, uids: [memberUid], disabled: true,
+  }));
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken })).members.find((m) => m.uid === memberUid).disabled,
+    true,
+    "批量停用"
+  );
+  expectOk(await call("tradeAdminMembersBatch", {
+    token: ownerToken, uids: [memberUid], disabled: false,
+  }));
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken })).members.find((m) => m.uid === memberUid).disabled,
+    false,
+    "批量启用"
+  );
 
   // 默认密码：手机号后六位 138000
   expectFail(await call("tradeLogin", { username: "张三", password: "138001" }), "wrong_password");

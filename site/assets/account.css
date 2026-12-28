@@ -1488,3 +1488,87 @@
   letter-spacing: 0.08em;
   text-align: center;
 }
+
+/* 成员列表顶部的批量操作栏。 */
+.admin-bulk {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--tint-bg);
+}
+
+.admin-bulk__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.admin-bulk__title {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-bulk__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.admin-bulk__all input,
+.admin-member__select {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.admin-bulk__count {
+  color: var(--text-hint);
+  font-size: 12px;
+}
+
+.admin-bulk__spacer {
+  flex: 1 1 auto;
+}
+
+.admin-bulk__date {
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.admin-bulk input[type="date"] {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  background: #FBF7EC;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.admin-bulk input[type="date"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+}
+
+.admin-member__select {
+  flex: 0 0 auto;
+  margin-right: 2px;
+}
+
+.admin-member__select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

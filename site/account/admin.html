@@ -60,6 +60,21 @@
           <input type="search" id="memberSearch" placeholder="搜索姓名或手机号" autocomplete="off" aria-label="搜索成员">
         </div>
         <div class="admin-stats" id="adminStats"></div>
+        <div class="admin-bulk" id="adminBulk">
+          <div class="admin-bulk__row">
+            <strong class="admin-bulk__title">批量操作</strong>
+            <label class="admin-bulk__all"><input type="checkbox" id="memberCheckAll"> <span>全选</span></label>
+            <span class="admin-bulk__count" id="memberSelectedCount">已选 0 人</span>
+            <span class="admin-bulk__spacer"></span>
+            <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="bulkEnableBtn" disabled>批量启用</button>
+            <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="bulkDisableBtn" disabled>批量停用</button>
+          </div>
+          <div class="admin-bulk__row">
+            <label class="admin-bulk__date" for="bulkExpiryDate">批量设置服务期限</label>
+            <input type="date" id="bulkExpiryDate" aria-label="批量服务期限">
+            <button type="button" class="acc-btn acc-btn--small acc-btn--primary" id="bulkExpiryBtn" disabled>设置期限</button>
+          </div>
+        </div>
         <div class="admin-list" id="memberList"></div>
       </section>
     </div>

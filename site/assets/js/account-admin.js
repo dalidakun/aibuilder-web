@@ -14,7 +14,9 @@
     q: '',
     editing: '',
     searchTimer: 0,
-    loadSeq: 0
+    loadSeq: 0,
+    selected: {},
+    bulkBusy: false
   };
 
   function h(tag, cls, text) {
@@ -94,6 +96,9 @@
       if (seq !== S.loadSeq) return;
       S.members = j.members || [];
       S.total = Number(j.total) || 0;
+      var kept = {};
+      S.members.forEach(function (m) { if (S.selected[m.uid]) kept[m.uid] = true; });
+      S.selected = kept;
       renderStats();
       renderList();
     }).catch(function (e) {
@@ -235,6 +240,17 @@
     card.setAttribute('data-uid', m.uid);
 
     var head = h('div', 'admin-member__head');
+    var select = document.createElement('input');
+    select.type = 'checkbox';
+    select.className = 'admin-member__select';
+    select.checked = !!S.selected[m.uid];
+    select.setAttribute('data-select-uid', m.uid);
+    select.setAttribute('aria-label', '选择 ' + (m.username || '成员'));
+    if (S.me && m.uid === S.me.uid) {
+      select.disabled = true;
+      select.title = '不能选择自己';
+    }
+    head.appendChild(select);
     head.appendChild(h('span', 'admin-member__name', m.username || '（未命名）'));
     var dayInfo = serviceDayInfo(m.serviceExpiresOn);
     var days = h('span', 'admin-member__days' + (dayInfo.cls ? ' ' + dayInfo.cls : ''), dayInfo.text);
@@ -298,13 +314,112 @@
       list.appendChild(h('p', 'admin-empty', S.q
         ? '没有找到匹配的成员。'
         : '还没有成员，先在上方添加第一位成员吧。'));
+      updateBulkUI();
       return;
     }
     S.members.forEach(function (m) { list.appendChild(memberNode(m)); });
+    updateBulkUI();
     if (S.editing) {
       var input = list.querySelector('.admin-member__edit input[name="username"]');
       if (input) input.focus();
     }
+  }
+
+  function selectableMembers() {
+    return S.members.filter(function (m) {
+      return !(S.me && m.uid === S.me.uid);
+    });
+  }
+
+  function selectedUids() {
+    return selectableMembers().filter(function (m) {
+      return !!S.selected[m.uid];
+    }).map(function (m) { return m.uid; });
+  }
+
+  function updateBulkUI() {
+    var selectable = selectableMembers();
+    var count = selectedUids().length;
+    var all = $('memberCheckAll');
+    if (all) {
+      all.disabled = S.bulkBusy || selectable.length === 0;
+      all.checked = selectable.length > 0 && count === selectable.length;
+      all.indeterminate = count > 0 && count < selectable.length;
+    }
+    if ($('memberSelectedCount')) $('memberSelectedCount').textContent = '已选 ' + count + ' 人';
+    ['bulkEnableBtn', 'bulkDisableBtn', 'bulkExpiryBtn'].forEach(function (id) {
+      var btn = $(id);
+      if (btn) btn.disabled = count === 0 || S.bulkBusy;
+    });
+    if ($('bulkExpiryDate')) $('bulkExpiryDate').disabled = S.bulkBusy;
+  }
+
+  function memberSelectChanged(e) {
+    var cb = e.target && e.target.closest ? e.target.closest('.admin-member__select') : null;
+    if (!cb) return;
+    var uid = cb.getAttribute('data-select-uid') || '';
+    if (!uid) return;
+    if (cb.checked) S.selected[uid] = true;
+    else delete S.selected[uid];
+    updateBulkUI();
+  }
+
+  function toggleSelectAll() {
+    var all = $('memberCheckAll');
+    if (!all || S.bulkBusy) return;
+    var want = all.checked === true;
+    selectableMembers().forEach(function (m) {
+      if (want) S.selected[m.uid] = true;
+      else delete S.selected[m.uid];
+    });
+    renderList();
+  }
+
+  function runBatch(payload, successText) {
+    var uids = selectedUids();
+    if (!uids.length || S.bulkBusy) return;
+    S.bulkBusy = true;
+    updateBulkUI();
+    C.api('tradeAdminMembersBatch', Object.assign({ uids: uids }, payload)).then(function (j) {
+      S.bulkBusy = false;
+      S.selected = {};
+      S.editing = '';
+      var updated = Number(j.updated) || 0;
+      var missing = Number(j.missing) || 0;
+      C.toast(successText(updated) + (missing ? '，跳过 ' + missing + ' 位' : ''));
+      if (payload.serviceExpiresOn !== undefined && $('bulkExpiryDate')) {
+        $('bulkExpiryDate').value = '';
+      }
+      return loadMembers();
+    }).catch(function (e) {
+      S.bulkBusy = false;
+      updateBulkUI();
+      C.toast(C.msgOf(e && e.code));
+    });
+  }
+
+  function bulkSetDisabled(disabled) {
+    var n = selectedUids().length;
+    if (!n) return;
+    if (disabled && !window.confirm(
+      '确定停用选中的 ' + n + ' 位成员吗？\n停用后他们将无法登录，所有设备上的登录都会失效。'
+    )) return;
+    runBatch({ disabled: disabled }, function (updated) {
+      return (disabled ? '已停用 ' : '已启用 ') + updated + ' 位成员';
+    });
+  }
+
+  function bulkSetExpiry() {
+    var input = $('bulkExpiryDate');
+    var date = input ? String(input.value || '').trim() : '';
+    if (!date) {
+      C.toast('请先选择服务期限');
+      if (input) input.focus();
+      return;
+    }
+    runBatch({ serviceExpiresOn: date }, function (updated) {
+      return '已为 ' + updated + ' 位成员设置服务期限';
+    });
   }
 
   // ---------------------------------------------------------------- 操作
@@ -396,6 +511,11 @@
   function bind() {
     on('addForm', 'submit', addSubmit);
     on('reloadBtn', 'click', function () { loadMembers(); });
+    on('memberCheckAll', 'change', toggleSelectAll);
+    on('memberList', 'change', memberSelectChanged);
+    on('bulkEnableBtn', 'click', function () { bulkSetDisabled(false); });
+    on('bulkDisableBtn', 'click', function () { bulkSetDisabled(true); });
+    on('bulkExpiryBtn', 'click', bulkSetExpiry);
     on('memberSearch', 'input', function () {
       clearTimeout(S.searchTimer);
       S.searchTimer = setTimeout(function () {

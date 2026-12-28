@@ -1768,6 +1768,45 @@ module.exports = function createTrade(deps) {
     return ok({ reset: true, passwordHint: "手机号后六位" });
   }
 
+  async function adminBatchMembers(event, me) {
+    const uids = Array.from(new Set(
+      (Array.isArray(event.uids) ? event.uids : []).map((v) => String(v || "").trim()).filter(Boolean)
+    ));
+    if (!uids.length || uids.length > 500) return fail("bad_request");
+    const hasExpiry = event.serviceExpiresOn !== undefined;
+    const hasDisabled = event.disabled === true || event.disabled === false;
+    if (!hasExpiry && !hasDisabled) return fail("bad_request");
+
+    const patch = {};
+    if (hasExpiry) {
+      const serviceExpiresOn = String(event.serviceExpiresOn || "").trim();
+      if (serviceExpiresOn && !isDateKey(serviceExpiresOn)) {
+        return fail("invalid_service_expiry");
+      }
+      patch.serviceExpiresOn = serviceExpiresOn;
+    }
+    if (hasDisabled) {
+      const disabled = event.disabled === true;
+      if (disabled && uids.indexOf(me) >= 0) return fail("cannot_disable_self");
+      patch.disabled = disabled;
+    }
+
+    const ts = Date.now();
+    let updated = 0;
+    let missing = 0;
+    for (const uid of uids) {
+      const acc = await findAccountByUid(uid);
+      if (!acc || acc.member !== true) {
+        missing += 1;
+        continue;
+      }
+      await db.collection("userAccounts").doc(acc._id).update({ ...patch, updatedAt: ts });
+      if (patch.disabled === true) await revokeSessions(uid);
+      updated += 1;
+    }
+    return ok({ updated, missing });
+  }
+
   async function adminSetMemberDisabled(event, me) {
     const uid = String(event.uid || "").trim();
     if (!uid) return fail("bad_request");
@@ -1994,6 +2033,7 @@ module.exports = function createTrade(deps) {
         if (action === "tradeAdminMembers") return await adminListMembers(event);
         if (action === "tradeAdminMemberAdd") return await adminAddMember(event, me);
         if (action === "tradeAdminMemberUpdate") return await adminUpdateMember(event, me);
+        if (action === "tradeAdminMembersBatch") return await adminBatchMembers(event, me);
         if (action === "tradeAdminMemberResetPassword") {
           return await adminResetMemberPassword(event);
         }
