@@ -193,6 +193,7 @@ const {
   COURSE_STEP_PEOPLE,
   COURSE_STEP_RATE,
   COURSE_OPEN_THRESHOLD,
+  COURSE_STARTING_PAID,
   coursePriceForCount,
   courseNextThreshold,
 } = require("./course-config");
@@ -5304,13 +5305,14 @@ exports.main = async (event, context) => {
         await ensureCourseCollections();
         const paidRes = await courseSignups.where({ status: "paid" }).count();
         const paid = Number(paidRes.total) || 0;
-        const nextThreshold = courseNextThreshold(paid);
+        const cumulative = COURSE_STARTING_PAID + paid;
+        const nextThreshold = courseNextThreshold(cumulative);
         return ok({
           // 管理员可以在后台打开 / 关闭报名；没有设置时默认开启。
           registrationOpen: await courseRegistrationOpen(),
-          price: coursePriceForCount(paid),
+          price: coursePriceForCount(cumulative),
           paidCount: paid,
-          cumulative: paid,
+          cumulative,
           openThreshold: COURSE_OPEN_THRESHOLD,
           nextThreshold,
           nextPrice: coursePriceForCount(nextThreshold),
@@ -5336,7 +5338,8 @@ exports.main = async (event, context) => {
 
         const paidRes = await courseSignups.where({ status: "paid" }).count();
         const paid = Number(paidRes.total) || 0;
-        const price = coursePriceForCount(paid);
+        const cumulative = COURSE_STARTING_PAID + paid;
+        const price = coursePriceForCount(cumulative);
         await courseSignups.add({
           name,
           phone,
@@ -5344,11 +5347,11 @@ exports.main = async (event, context) => {
           status: "pending",
           createdAt: now(),
         });
-        const nextThreshold = courseNextThreshold(paid);
+        const nextThreshold = courseNextThreshold(cumulative);
         return ok({
           price,
           paidCount: paid,
-          cumulative: paid,
+          cumulative,
           openThreshold: COURSE_OPEN_THRESHOLD,
           registrationOpen: true,
           nextThreshold,

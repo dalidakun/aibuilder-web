@@ -11,6 +11,7 @@
   var FALLBACK = {
     price: 500,
     paidCount: 0,
+    cumulative: 37,
     openThreshold: 10,
     nextThreshold: 40,
     nextPrice: 600,
@@ -118,10 +119,13 @@
     setText('courseKicker', open ? '正在报名中' : '报名还未开启');
     var kicker = $('courseKicker');
     if (kicker) kicker.classList.toggle('is-closed', !open);
+    var currentCount = $('courseCurrentCount');
+    if (currentCount) currentCount.hidden = !open;
     setText('courseSignupLead', open
       ? '随时可报名，满 ' + (Number(info.openThreshold) || 10) + ' 人即开课。填写姓名和手机号即可提交。'
       : '报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(Number(info.paidCount) || 0));
+    setText('courseCumulative', String(Number(info.cumulative) || 0));
     setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
     setText('courseNextPrice', fmtPrice(info.nextPrice));
     setText('coursePriceNote',

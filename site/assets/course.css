@@ -70,6 +70,30 @@ html.course-page body::-webkit-scrollbar {
   color: var(--text-sec);
 }
 
+.course-current {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-left: 10px;
+  color: var(--text-sec);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: 2px;
+}
+
+.course-current strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.course-current[hidden] {
+  display: none;
+}
+
 .course-price__amount {
   display: flex;
   align-items: baseline;
