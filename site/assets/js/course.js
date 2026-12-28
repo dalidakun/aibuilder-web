@@ -115,14 +115,12 @@
     }
     setText('coursePrice', fmtPrice(info.price));
     var open = info.registrationOpen === true;
-    setText('courseKicker', open
-      ? '随时可报名，满 ' + (Number(info.openThreshold) || 10) + ' 人即开课'
-      : '报名还未开启');
+    setText('courseKicker', open ? '正在报名中' : '报名还未开启');
     var kicker = $('courseKicker');
     if (kicker) kicker.classList.toggle('is-closed', !open);
     setText('courseSignupLead', open
-      ? '长期开放报名，填写姓名和手机号即可提交。'
-      : '当前报名还未开启，请稍后再来。');
+      ? '随时可报名，满 ' + (Number(info.openThreshold) || 10) + ' 人即开课。填写姓名和手机号即可提交。'
+      : '报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(Number(info.paidCount) || 0));
     setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
     setText('courseNextPrice', fmtPrice(info.nextPrice));

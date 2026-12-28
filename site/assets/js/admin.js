@@ -176,10 +176,10 @@
     }
     if (text) {
       text.textContent = open
-        ? '报名已开启，学员可以随时提交报名。'
-        : '报名未开启，学员暂时不能提交报名。';
+        ? '正在报名中，学员可以随时提交报名。'
+        : '报名还未开启，学员暂时不能提交报名。';
     }
-    if (label) label.textContent = open ? '已开启' : '已关闭';
+    if (label) label.textContent = open ? '正在报名中' : '报名还未开启';
   }
 
   function renderStats() {
@@ -383,8 +383,8 @@
       state.registrationOpen = res.registrationOpen === true;
       renderRegistrationSwitch();
       setMsg(state.registrationOpen
-        ? '报名已开启，学员现在可以提交报名。'
-        : '报名已关闭，学员页面将显示「报名还未开启」。', 'ok');
+        ? '已切换为：正在报名中。'
+        : '已切换为：报名还未开启。', 'ok');
     }, function () {
       state.registrationBusy = false;
       state.registrationOpen = previous;
