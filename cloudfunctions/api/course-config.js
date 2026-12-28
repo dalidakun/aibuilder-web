@@ -4,8 +4,7 @@ const COURSE_BASE_PRICE = 500;
 const COURSE_FIRST_THRESHOLD = 40;
 const COURSE_STEP_PEOPLE = 20;
 const COURSE_STEP_RATE = 1.2;
-// 历史已付费学员继续计入累计人数（原第 1 期的 37 位）。
-const COURSE_STARTING_PAID = 37;
+const COURSE_OPEN_THRESHOLD = 10;
 
 function coursePriceForCount(count) {
   const n = Math.max(0, Number(count) || 0);
@@ -26,7 +25,7 @@ module.exports = {
   COURSE_FIRST_THRESHOLD,
   COURSE_STEP_PEOPLE,
   COURSE_STEP_RATE,
-  COURSE_STARTING_PAID,
+  COURSE_OPEN_THRESHOLD,
   coursePriceForCount,
   courseNextThreshold,
 };

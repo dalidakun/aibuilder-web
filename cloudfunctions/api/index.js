@@ -192,7 +192,7 @@ const {
   COURSE_FIRST_THRESHOLD,
   COURSE_STEP_PEOPLE,
   COURSE_STEP_RATE,
-  COURSE_STARTING_PAID,
+  COURSE_OPEN_THRESHOLD,
   coursePriceForCount,
   courseNextThreshold,
 } = require("./course-config");
@@ -5288,14 +5288,14 @@ exports.main = async (event, context) => {
         await ensureCourseCollections();
         const paidRes = await courseSignups.where({ status: "paid" }).count();
         const paid = Number(paidRes.total) || 0;
-        const cumulative = COURSE_STARTING_PAID + paid;
-        const nextThreshold = courseNextThreshold(cumulative);
+        const nextThreshold = courseNextThreshold(paid);
         return ok({
           // 旧缓存页面还认这个字段；现在报名始终开放。
           registrationOpen: true,
-          price: coursePriceForCount(cumulative),
+          price: coursePriceForCount(paid),
           paidCount: paid,
-          cumulative,
+          cumulative: paid,
+          openThreshold: COURSE_OPEN_THRESHOLD,
           nextThreshold,
           nextPrice: coursePriceForCount(nextThreshold),
           basePrice: COURSE_BASE_PRICE,
@@ -5319,8 +5319,7 @@ exports.main = async (event, context) => {
 
         const paidRes = await courseSignups.where({ status: "paid" }).count();
         const paid = Number(paidRes.total) || 0;
-        const cumulative = COURSE_STARTING_PAID + paid;
-        const price = coursePriceForCount(cumulative);
+        const price = coursePriceForCount(paid);
         await courseSignups.add({
           name,
           phone,
@@ -5328,11 +5327,12 @@ exports.main = async (event, context) => {
           status: "pending",
           createdAt: now(),
         });
-        const nextThreshold = courseNextThreshold(cumulative);
+        const nextThreshold = courseNextThreshold(paid);
         return ok({
           price,
           paidCount: paid,
-          cumulative,
+          cumulative: paid,
+          openThreshold: COURSE_OPEN_THRESHOLD,
           nextThreshold,
           nextPrice: coursePriceForCount(nextThreshold),
         });

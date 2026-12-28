@@ -11,7 +11,7 @@
   var FALLBACK = {
     price: 500,
     paidCount: 0,
-    cumulative: 37,
+    openThreshold: 10,
     nextThreshold: 40,
     nextPrice: 600,
     basePrice: 500,
@@ -112,7 +112,8 @@
       });
     }
     setText('coursePrice', fmtPrice(info.price));
-    setText('courseCumulative', String(Number(info.cumulative) || 0));
+    setText('courseKicker', '随时可报名，满 ' + (Number(info.openThreshold) || 10) + ' 人即开课');
+    setText('coursePaidCount', String(Number(info.paidCount) || 0));
     setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
     setText('courseNextPrice', fmtPrice(info.nextPrice));
     setText('coursePriceNote',
