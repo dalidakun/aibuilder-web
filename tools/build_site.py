@@ -552,27 +552,33 @@ SIDE_ICONS = {
     ),
 }
 
+# 不是线条 SVG、而是用原图 alpha 做成的「可换色」图标：
+# HTML 里只放一个 <span>，CSS 用 mask-image 显示形状、background-color: currentColor 上色，
+# 这样默认 / 悬停 / 当前页 / 手机底部导航选中时都会跟着菜单文字一起变色。
+ICON_MASKS = {
+    "community": "assets/community-icon.png",
+}
+
 SIDE_LINKS = (
     ("trade", "index.html", "模拟练习", ""),
     ("chan", "chan/index.html", "缠中说禅", ""),
-    ("app", "index.html#app", "大正藏经", ""),
+    ("community", "questions/index.html", "缠学社区", ""),
 )
 
-# 选股工具的四个入口：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力。
-STOCK_TOOL_MENU = (
+# 选股工具挂在「缠中说禅」二级菜单里；移动端从底部面板进入。
+STOCK_TOOLS = (
     ("short", "短线走势类型", "筛选分钟级别的短线机会", "stocks/short/index.html"),
     ("mid", "中线临界点", "寻找中长线即将启动的股票", "stocks/compare/#mid"),
     ("stock", "个股性价比", "同一板块个股性价比比较", "stocks/compare/#stock"),
     ("sector", "板块潜力", "找到有潜力的活跃板块", "stocks/compare/#sector"),
 )
 
-# 每个入口：(slug, 名称, 说明, 链接[, 下一级菜单])。
-# 缠中说禅 = 股票108课 + 选股工具（四个工具）+ 网课报名。
+# 每个一级菜单的子菜单：link = 普通子项；group = 再展开一层的分组。
 SIDE_SUBMENUS = {
     "chan": (
-        ("lessons", "股票108课", "", "chan/index.html"),
-        ("stocks", "选股工具", "", "stocks/index.html", STOCK_TOOL_MENU),
-        ("course", "网课报名", "", "pages/index.html"),
+        {"kind": "link", "slug": "lessons", "name": "股票108课", "href": "chan/index.html", "view": "chan"},
+        {"kind": "group", "slug": "stocks", "name": "选股工具", "items": STOCK_TOOLS},
+        {"kind": "link", "slug": "course", "name": "网课报名", "href": "pages/index.html"},
     ),
 }
 
@@ -583,141 +589,289 @@ NAV_CURRENT = {
     "index.html": "trade",
     "review/index.html": "trade",
     "chan/index.html": "chan",
+    "pages/index.html": "chan",
+    "pages/admin.html": "chan",
     "stocks/index.html": "chan",
     "stocks/short/index.html": "chan",
     "stocks/compare/index.html": "chan",
     "stocks/sector/index.html": "chan",
-    "pages/index.html": "chan",
-    "app/index.html": "app",
+    "questions/index.html": "community",
+    "questions/detail.html": "community",
 }
 
-# 子菜单静态高亮（选股工具页会在加载后由 stocks.js 按当前 tab 再标一次）。
-NAV_CURRENT_SUB = {
+# 子菜单里哪一项高亮（选股工具的四个子项 / 股票108课 / 网课报名）。
+NAV_SUB = {
     "chan/index.html": "lessons",
-    "stocks/index.html": "stocks",
-    "stocks/short/index.html": "short",
-    "stocks/compare/index.html": "stocks",
-    "stocks/sector/index.html": "sector",
     "pages/index.html": "course",
+    "pages/admin.html": "course",
+    "stocks/short/index.html": "short",
+    "stocks/compare/index.html": "mid",
+    "stocks/sector/index.html": "sector",
 }
 
-# 模拟练习页把账户菜单挪进侧边栏底部，登录 / 换头像 / 换邮箱都还在。
-# 同步交易记录 / 一键清仓 / 重置资金 已挪到「交易复盘」页顶部，做成三个按钮。
-TRADE_ACCOUNT_SIDE = """<div class="topnav__account">
-      <button type="button" class="avatar-btn" id="btnMenu" aria-label="账户菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu">
-        <img src="{rel}assets/icon.png" alt="">
-        <span class="avatar-badge" id="menuAvatarBadge" hidden></span>
-      </button>
-      <div class="acct-menu" id="acctMenu" role="menu" aria-label="账户" hidden>
-        <div class="acct-menu__who" id="menuWho">未登录 · 本机账户</div>
-        <button type="button" role="menuitem" data-act="messages" id="menuMessages" hidden>查看消息<span class="acct-menu__msg-badge" id="menuMessagesBadge" hidden></span></button>
-        <button type="button" role="menuitem" data-act="account" id="menuAccount" aria-expanded="false" aria-controls="accountSub">我的账户</button>
-        <div class="acct-menu__sub" id="accountSub" hidden>
-          <button type="button" role="menuitem" data-act="name" id="menuName">我的名字</button>
-          <button type="button" role="menuitem" data-act="avatar" id="menuAvatar" hidden>更换头像</button>
-          <button type="button" role="menuitem" data-act="email" id="menuEmail" hidden>绑定邮箱</button>
-          <a href="pages/admin.html" role="menuitem" id="menuCourseAdmin" hidden>报名管理</a>
-        </div>
-        <button type="button" role="menuitem" data-act="login" id="menuLogin">登录 / 注册</button>
-        <button type="button" role="menuitem" data-act="logout" id="menuLogout" hidden>退出登录</button>
-        <button type="button" role="menuitem" data-act="install" id="menuInstall" class="acct-menu__install">安装到桌面</button>
-      </div>
-    </div>"""
+# 右上角头像 = 个人账户入口：不再在头像里展开菜单，账户 / 登录 / 换头像 /
+# 绑定邮箱 / 消息 / 退出 / 安装到桌面全部在 /account/ 这个页面里。
+# 头像先用浏览器缓存里的那张（换过头像的用户，切页不会闪回默认图标）。
+ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}account/index.html" aria-label="个人账户" title="个人账户">
+      <img src="{rel}assets/icon.png" alt="">
+      <span class="topnav__account-badge" id="navAvatarBadge" hidden></span>
+    </a>"""
 
-# 静态页的右上角账户菜单：头像悬停/点击展开，和首页同一套菜单结构；
-# 「报名管理」只在 randeng 账号下显示。
-STATIC_ACCOUNT_MENU = """<div class="topnav__account topnav__account--static" data-static-account>
-      <button type="button" class="avatar-btn" id="btnMenu" aria-label="账户菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu">
-        <img src="{rel}assets/icon.png" alt="">
-      </button>
-      <div class="acct-menu" id="acctMenu" role="menu" aria-label="账户" hidden>
-        <div class="acct-menu__who" id="menuWho">未登录 · 本机账户</div>
-        <a href="{rel}index.html?messages=1" role="menuitem" id="menuMessages" hidden>查看消息</a>
-        <button type="button" role="menuitem" id="menuAccount" aria-expanded="false" aria-controls="accountSub">我的账户</button>
-        <div class="acct-menu__sub" id="accountSub" hidden>
-          <a href="{rel}index.html?account=1" role="menuitem" id="menuName">我的名字</a>
-          <a href="{rel}index.html?account=1" role="menuitem" id="menuAvatar">更换头像</a>
-          <a href="{rel}index.html?account=1" role="menuitem" id="menuEmail">绑定邮箱</a>
-          <a href="{rel}pages/admin.html" role="menuitem" id="menuCourseAdmin" hidden>报名管理</a>
-        </div>
-        <a href="{rel}index.html?login=1" role="menuitem" id="menuLogin">登录 / 注册</a>
-        <button type="button" role="menuitem" id="menuLogout" hidden>退出登录</button>
-        <button type="button" role="menuitem" id="menuInstall" class="acct-menu__install">安装到桌面</button>
-      </div>
-    </div>"""
+ACCOUNT_AVATAR_SCRIPT = """<script>
+  (function () {
+    function applyAvatarUnreadBadge(count) {
+      var badge = document.getElementById('navAvatarBadge');
+      var link = document.querySelector('.topnav__account--link');
+      if (!badge) return;
+      var n = Math.max(0, Number(count) || 0);
+      if (!n) {
+        badge.hidden = true;
+        badge.textContent = '';
+        if (link) {
+          link.setAttribute('aria-label', '个人账户');
+          link.title = '个人账户';
+        }
+        return;
+      }
+      badge.hidden = false;
+      badge.textContent = n > 99 ? '99+' : String(n);
+      if (link) {
+        link.setAttribute('aria-label', '个人账户，' + n + ' 条未读消息');
+        link.title = '个人账户 · ' + n + ' 条未读消息';
+      }
+    }
+    window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
+    try {
+      var img = document.querySelector('.topnav__account img');
+      var cached = localStorage.getItem('huideng.trade.avatar');
+      if (img && cached) img.src = cached;
+      var token = localStorage.getItem('huideng.trade.token') || '';
+      if (!token) { applyAvatarUnreadBadge(0); return; }
+      fetch('{{API_URL}}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer {{API_KEY}}',
+          'x-device-id': 'web'
+        },
+        body: JSON.stringify({ action: 'qaUnread', token: token })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j && j.ok && !window.__avatarBadgeFromAccount) applyAvatarUnreadBadge(j.count);
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+</script>"""
 
 
-def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False,
-                current_sub: str = "") -> str:
+TOPNAV_SCRIPT = """<script>
+  (function () {
+    var g = document.querySelector('[data-nav-group="chan"]');
+    if (!g) return;
+    var trigger = g.querySelector('[data-nav-toggle]');
+    var subtoggles = g.querySelectorAll('[data-nav-subtoggle]');
+    function setSub(btn, open) {
+      var sg = btn.closest('[data-nav-subgroup]');
+      if (!sg) return;
+      sg.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function closeSubs() {
+      Array.prototype.forEach.call(subtoggles, function (b) { setSub(b, false); });
+    }
+    // 右侧放不下就翻到左侧，避免二级菜单被视口裁掉。
+    function placeSub(btn) {
+      var sg = btn.closest('[data-nav-subgroup]');
+      if (!sg) return;
+      sg.classList.remove('is-left');
+      var rect = sg.getBoundingClientRect();
+      var need = 318;
+      var spaceRight = window.innerWidth - rect.right;
+      var spaceLeft = rect.left;
+      if (spaceRight < need && spaceLeft > spaceRight) sg.classList.add('is-left');
+    }
+    function set(open) {
+      g.classList.toggle('is-open', open);
+      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) closeSubs();
+    }
+    // 选股工具是二级菜单：鼠标移上去才在右侧展开四个工具；触屏点一下也能展开。
+    Array.prototype.forEach.call(subtoggles, function (b) {
+      b.addEventListener('mouseenter', function () { placeSub(b); });
+      b.addEventListener('focus', function () { placeSub(b); });
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        placeSub(b);
+        var sg = b.closest('[data-nav-subgroup]');
+        setSub(b, !(sg && sg.classList.contains('is-open')));
+      });
+    });
+    if (trigger) {
+      // 点「缠中说禅」默认等同于点「股票108课」：首页切到缠论 pane，其它页跳到 108 课。
+      trigger.addEventListener('click', function () {
+        set(false);
+        // 鼠标还停在触发项上时，先压住 :hover 展开，移开后再恢复。
+        g.classList.add('is-dismissed');
+      });
+      trigger.addEventListener('focus', function () {
+        trigger.setAttribute('aria-expanded', 'true');
+      });
+      trigger.addEventListener('blur', function () {
+        if (!g.contains(document.activeElement)) set(false);
+      });
+      g.addEventListener('mouseenter', function () {
+        trigger.setAttribute('aria-expanded', 'true');
+      });
+      g.addEventListener('mouseleave', function () {
+        g.classList.remove('is-dismissed');
+        if (!g.classList.contains('is-open') && !g.contains(document.activeElement)) {
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+    document.addEventListener('click', function (e) {
+      if (g.contains(e.target)) return;
+      if (g.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
+      set(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (g.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
+      set(false);
+    });
+  })();
+</script>"""
+
+NAVSHEET_SCRIPT = """<script>
+  (function () {
+    var sheet = document.getElementById('chanSheet');
+    var trigger = document.querySelector('.bottomnav [data-nav-sheet]');
+    if (!sheet || !trigger) return;
+    function resetPanels() {
+      var main = sheet.querySelector('[data-sheet-panel="main"]');
+      if (main) main.hidden = false;
+      Array.prototype.forEach.call(sheet.querySelectorAll('[data-sheet-panel="sub"]'), function (p) {
+        p.hidden = true;
+      });
+    }
+    function setSheet(open) {
+      sheet.hidden = !open;
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.documentElement.classList.toggle('navsheet-open', open);
+      if (!open) resetPanels();
+    }
+    trigger.addEventListener('click', function (e) {
+      // 手机端不跳走：直接往上弹「缠中说禅」的三个入口
+      e.preventDefault();
+      setSheet(true);
+    });
+    sheet.addEventListener('click', function (e) {
+      var openBtn = e.target.closest('[data-sheet-open]');
+      if (openBtn) {
+        e.preventDefault();
+        var slug = openBtn.getAttribute('data-sheet-open');
+        var panel = sheet.querySelector('#sheet-panel-' + slug);
+        var main = sheet.querySelector('[data-sheet-panel="main"]');
+        if (panel && main) {
+          main.hidden = true;
+          panel.hidden = false;
+        }
+        return;
+      }
+      var back = e.target.closest('[data-sheet-back]');
+      if (back) {
+        e.preventDefault();
+        resetPanels();
+        return;
+      }
+      if (e.target.closest('[data-sheet-close]') || e.target.closest('.navsheet__item')) {
+        setSheet(false);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !sheet.hidden) setSheet(false);
+    });
+    window.addEventListener('resize', function () {
+      if (!sheet.hidden && window.innerWidth > 760) setSheet(false);
+    });
+  })();
+</script>"""
+
+
+def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "") -> str:
     """渲染全站统一的顶部横向菜单。
 
-    current 决定哪一项高亮；current_sub 决定子菜单里哪一项高亮；
-    左侧固定是站点 logo，extra 是右侧那块
-    （交易练习页放账户头像，选股工具页放可展开账户菜单，其它页面为空）；
-    views=True 是交易练习页（单页四条轨道），站内轨道页都带 data-view。
-    「缠中说禅」带三级入口：股票108课 / 选股工具（四个工具）/ 网课报名：
-    桌面悬停展开；点「缠中说禅」本身只展开子菜单，不再直接跳转。
+    一级菜单固定三项：模拟练习 / 缠中说禅 / 缠学社区。
+    「缠中说禅」带下拉子菜单：股票108课、选股工具（二级展开四个工具）、网课报名；
+    移动端（≤760px）换成底部导航，点「缠中说禅」从底部弹出同一组入口。
     """
+    stock_slugs = {slug for slug, _name, _desc, _href in STOCK_TOOLS}
+    stock_page = sub in stock_slugs
+
     items = []
     for key, href, label, extra_attrs in SIDE_LINKS:
         on = key == current
         attrs = f' data-nav="{key}"' + extra_attrs
-        # 首页四个内嵌视图都带 data-view；stocks 现在也是其中之一。
-        if views and key in {"trade", "chan", "stocks", "app"}:
+        if views and key in {"trade", "chan"}:
             attrs += f' data-view="{key}"'
         if on:
             attrs += ' aria-current="page"'
         cls = "topnav__item is-on" if on else "topnav__item"
-        icon = (
-            f'<svg class="topnav__ico" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
-            f' stroke="currentColor" stroke-width="1.7" stroke-linecap="round"'
-            f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
-        )
-        subs = SIDE_SUBMENUS.get(key)
-        if not subs:
+        if key in ICON_MASKS:
+            icon = f'<span class="topnav__ico topnav__ico--{key}" aria-hidden="true"></span>'
+        else:
+            icon = (
+                f'<svg class="topnav__ico" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
+                f' stroke="currentColor" stroke-width="1.7" stroke-linecap="round"'
+                f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
+            )
+        if key != "chan":
             items.append(
                 f'<a class="{cls}" href="{rel}{href}"{attrs} aria-label="{label}">'
                 f'{icon}<span>{label}</span></a>'
             )
             continue
 
-        def sub_view_attr(slug: str) -> str:
-            # 首页：股票108课切到内嵌的缠论 pane；四个工具仍打开各自独立页。
-            return ' data-view="chan"' if views and slug == "lessons" else ""
-
-        def sub_link(slug: str, name: str, desc: str, sub_href: str) -> str:
-            on_sub = slug == current_sub
-            sub_cls = "topnav__subitem is-on" if on_sub else "topnav__subitem"
-            cur = ' aria-current="page"' if on_sub else ""
-            desc_html = f'<small>{desc}</small>' if desc else ""
-            return (
-                f'<a class="{sub_cls}" role="menuitem" href="{rel}{sub_href}"'
-                f' data-nav-sub="{slug}"{sub_view_attr(slug)}{cur}>'
-                f'<strong>{name}</strong>{desc_html}</a>'
-            )
-
         sub_parts = []
-        for sub in subs:
-            slug, name, desc, sub_href = sub[:4]
-            nested = sub[4] if len(sub) > 4 else ()
-            if nested:
-                tools = "".join(sub_link(*tool) for tool in nested)
-                group_cls = "topnav__subgroup is-on" if slug == current_sub else "topnav__subgroup"
-                head_desc = f'<small>{desc}</small>' if desc else ""
-                sub_parts.append(
-                    f'<div class="{group_cls}" data-nav-subgroup="{slug}">'
-                    f'<button class="topnav__subhead" type="button" aria-haspopup="menu"'
-                    f' aria-expanded="false" aria-controls="nav-sub-{slug}" data-nav-subtoggle>'
-                    f'<strong>{name}</strong>{head_desc}'
-                    f'<svg class="topnav__subcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
-                    f' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-                    f'<path d="m6 9 6 6 6-6"/></svg></button>'
-                    f'<div class="topnav__subtools" id="nav-sub-{slug}" role="group"'
-                    f' aria-label="{name}">{tools}</div></div>'
-                )
-            else:
-                sub_parts.append(sub_link(slug, name, desc, sub_href))
-        sub_items = "".join(sub_parts)
+        lessons_on = sub == "lessons"
+        lessons_view = ' data-view="chan"' if views else ""
+        lessons_cur = ' aria-current="page"' if lessons_on else ""
+        lessons_cls = "topnav__subitem is-on" if lessons_on else "topnav__subitem"
+        sub_parts.append(
+            f'<a class="{lessons_cls}" role="menuitem" href="{rel}chan/index.html"'
+            f' data-nav-sub="lessons"{lessons_view}{lessons_cur}><strong>股票108课</strong></a>'
+        )
+
+        subgroup_cls = "topnav__subgroup is-on" if stock_page else "topnav__subgroup"
+        sub_parts.append(
+            f'<div class="{subgroup_cls}" data-nav-subgroup="stocks">'
+            '<button class="topnav__subhead" type="button" aria-haspopup="menu"'
+            ' aria-expanded="false" aria-controls="nav-sub-stocks" data-nav-subtoggle>'
+            '<strong>选股工具</strong>'
+            '<svg class="topnav__subcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+            ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<path d="m6 9 6 6 6-6"/></svg></button>'
+            '<div class="topnav__subtools" id="nav-sub-stocks" role="group" aria-label="选股工具">'
+        )
+        for slug, name, desc, sub_href in STOCK_TOOLS:
+            active = sub == slug
+            tool_cls = "topnav__subitem is-on" if active else "topnav__subitem"
+            tool_cur = ' aria-current="page"' if active else ""
+            sub_parts.append(
+                f'<a class="{tool_cls}" role="menuitem" href="{rel}{sub_href}"'
+                f' data-nav-sub="{slug}"{tool_cur}><strong>{name}</strong>'
+                f'<small>{desc}</small></a>'
+            )
+        sub_parts.append('</div></div>')
+
+        course_on = sub == "course"
+        course_cur = ' aria-current="page"' if course_on else ""
+        course_cls = "topnav__subitem is-on" if course_on else "topnav__subitem"
+        sub_parts.append(
+            f'<a class="{course_cls}" role="menuitem" href="{rel}pages/index.html"'
+            f' data-nav-sub="course"{course_cur}><strong>网课报名</strong></a>'
+        )
+
         caret = (
             '<svg class="topnav__caret" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
             ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -728,26 +882,29 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
             f'<a class="{cls} topnav__item--group" href="{rel}{href}"{attrs} data-nav-toggle'
             f' aria-haspopup="menu" aria-expanded="false" aria-label="{label}">'
             f'{icon}<span>{label}</span>{caret}</a>'
-            f'<div class="topnav__sub" role="menu" aria-label="{label}子菜单">{sub_items}</div>'
-            f'</div>'
+            f'<div class="topnav__sub" role="menu" aria-label="{label}子菜单">'
+            + "".join(sub_parts) + '</div></div>'
         )
     menu = "\n      ".join(items)
-    # 手机端底部 App 式导航：和顶部同样的三个入口，固定在屏幕底部
+
+    # 手机端底部 App 式导航：三个入口，和顶部菜单一致
     bnav = []
     for key, href, label, extra_attrs in SIDE_LINKS:
         on = key == current
         attrs = f' data-nav="{key}"'
-        if views and key in {"trade", "chan", "app"}:
+        if views and key in {"trade", "chan"}:
             attrs += f' data-view="{key}"'
         if on:
             attrs += ' aria-current="page"'
         bcls = "bottomnav__item is-on" if on else "bottomnav__item"
-        bicon = (
-            f'<svg class="bottomnav__ico" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
-            f' stroke="currentColor" stroke-width="1.8" stroke-linecap="round"'
-            f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
-        )
-        # 手机端「缠中说禅」不跳走：点一下从底部往上弹出股票108课 / 选股工具 / 网课报名
+        if key in ICON_MASKS:
+            bicon = f'<span class="bottomnav__ico bottomnav__ico--{key}" aria-hidden="true"></span>'
+        else:
+            bicon = (
+                f'<svg class="bottomnav__ico" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
+                f' stroke="currentColor" stroke-width="1.8" stroke-linecap="round"'
+                f' stroke-linejoin="round">{SIDE_ICONS[key]}</svg>'
+            )
         sheet_attr = " data-nav-sheet" if key == "chan" else ""
         bnav.append(
             f'<a class="{bcls}" href="{rel}{href}"{attrs}{sheet_attr}>'
@@ -758,76 +915,35 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
         + "\n  ".join(bnav)
         + '\n</nav>'
     )
-    # 手机端点底部「缠中说禅」时从下面弹出的入口；选股工具的四个工具在单独一层面板里
-    chan_sheet_main = []
-    chan_sheet_subs = []
-    for sub in SIDE_SUBMENUS["chan"]:
-        slug, name, desc, sub_href = sub[:4]
-        nested = sub[4] if len(sub) > 4 else ()
-        if nested:
-            tools = "".join(
-                f'<a class="navsheet__item navsheet__item--tool" href="{rel}{tool_href}">{tool_name}</a>'
-                for _ts, tool_name, _td, tool_href in nested
-            )
-            chan_sheet_main.append(
-                f'<button class="navsheet__item navsheet__item--sub" type="button"'
-                f' data-sheet-open="{slug}" aria-haspopup="dialog" aria-controls="sheet-panel-{slug}">'
-                f'<span>{name}</span>'
-                f'<svg class="navsheet__subcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
-                f' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-                f'<path d="m9 6 6 6-6 6"/></svg></button>'
-            )
-            chan_sheet_subs.append(
-                f'<div class="navsheet__panel navsheet__panel--sub" data-sheet-panel="sub"'
-                f' id="sheet-panel-{slug}" role="dialog" aria-modal="true" aria-label="{name}" hidden>'
-                f'<button class="navsheet__back" type="button" data-sheet-back>'
-                f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"'
-                f' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-                f'<path d="m15 6-6 6 6 6"/></svg><span>{name}</span></button>'
-                f'<div class="navsheet__grid" id="sheet-sub-{slug}">{tools}</div></div>'
-            )
-        else:
-            chan_sheet_main.append(
-                f'<a class="navsheet__item" href="{rel}{sub_href}">{name}</a>'
-            )
-    chan_sheet_main_items = "\n    ".join(chan_sheet_main)
-    chan_sheet_sub_panels = "\n  ".join(chan_sheet_subs)
-    chan_sheet = f"""<div class="navsheet" id="chanSheet" hidden>
+
+    stock_sheet_items = "\n    ".join(
+        f'<a class="navsheet__item navsheet__item--tool" href="{rel}{sub_href}">{name}</a>'
+        for slug, name, desc, sub_href in STOCK_TOOLS
+    )
+    nav_sheet = f"""<div class="navsheet" id="chanSheet" hidden>
   <div class="navsheet__backdrop" data-sheet-close></div>
   <div class="navsheet__panel" data-sheet-panel="main" role="dialog" aria-modal="true" aria-label="缠中说禅">
-    {chan_sheet_main_items}
+    <a class="navsheet__item" href="{rel}chan/index.html">股票108课</a>
+    <button class="navsheet__item navsheet__item--sub" type="button" data-sheet-open="stocks" aria-haspopup="dialog" aria-controls="sheet-panel-stocks"><span>选股工具</span><svg class="navsheet__subcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <a class="navsheet__item" href="{rel}pages/index.html">网课报名</a>
   </div>
-  {chan_sheet_sub_panels}
+  <div class="navsheet__panel navsheet__panel--sub" data-sheet-panel="sub" id="sheet-panel-stocks" role="dialog" aria-modal="true" aria-label="选股工具" hidden><button class="navsheet__back" type="button" data-sheet-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>选股工具</span></button><div class="navsheet__grid" id="sheet-sub-stocks">
+    {stock_sheet_items}
+  </div></div>
 </div>"""
-    # 非首页：所有静态页都用同一套账户菜单（头像悬停 / 点击展开，不直接跳回首页）。
+
     brand = (
         f'<a class="topnav__brand topnav__brand--site" href="{rel}index.html" '
         f'aria-label="返回首页" title="缠学社">'
         f'<img class="topnav__logo" src="{rel}assets/site-logo.png?v={common.get("SITE_LOGO_VER", "")}" '
         f'alt="缠学社"></a>'
     )
+    # 所有页面（含首页、选股工具、读书会、协议页…）右上角都只留一个头像链接，
+    # 点进去就是个人账户页面。
     if not extra:
-        extra = STATIC_ACCOUNT_MENU.format(rel=rel)
+        extra = ACCOUNT_LINK.format(rel=rel)
 
-    # 静态页的账户菜单要取首页同款头像：把 CloudBase 函数地址和 key
-    # 作为一个只读配置交给静态页，不引入整个 trade.js。
-    api_script = ""
-    if not views:
-        api_script = (
-            "<script>window.__SITE_TRADE_API="
-            + json.dumps({
-                "url": common.get("API_URL", ""),
-                "key": common.get("API_KEY", ""),
-            })
-            + ";</script>"
-        )
-    account_script = ""
-    if not views:
-        account_script = (
-            f'<script src="{rel}assets/js/account-menu.js?v={common.get("ASSET_VER", "")}" defer></script>'
-        )
-
-    return f"""<header class="topnav">
+    header = f"""<header class="topnav">
   <div class="topnav__inner">
     {brand}
     <nav class="topnav__menu" aria-label="主导航">
@@ -835,143 +951,17 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     </nav>
     {extra}
   </div>
-  {api_script}
-  <script>
-  (function () {{
-    var g = document.querySelector('[data-nav-group="chan"]');
-    if (!g) return;
-    var trigger = g.querySelector('[data-nav-toggle]');
-    var subtoggles = g.querySelectorAll('[data-nav-subtoggle]');
-    function setSub(btn, open) {{
-      var sg = btn.closest('[data-nav-subgroup]');
-      if (!sg) return;
-      sg.classList.toggle('is-open', open);
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    }}
-    function closeSubs() {{
-      Array.prototype.forEach.call(subtoggles, function (b) {{ setSub(b, false); }});
-    }}
-    // 右侧放不下就翻到左侧，避免二级菜单被视口裁掉。
-    function placeSub(btn) {{
-      var sg = btn.closest('[data-nav-subgroup]');
-      if (!sg) return;
-      sg.classList.remove('is-left');
-      var rect = sg.getBoundingClientRect();
-      var need = 318;
-      var spaceRight = window.innerWidth - rect.right;
-      var spaceLeft = rect.left;
-      if (spaceRight < need && spaceLeft > spaceRight) sg.classList.add('is-left');
-    }}
-    function set(open) {{
-      g.classList.toggle('is-open', open);
-      if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (!open) closeSubs();
-    }}
-    // 选股工具是二级菜单：鼠标移上去才在右侧展开四个工具；触屏点一下也能展开。
-    Array.prototype.forEach.call(subtoggles, function (b) {{
-      b.addEventListener('mouseenter', function () {{ placeSub(b); }});
-      b.addEventListener('focus', function () {{ placeSub(b); }});
-      b.addEventListener('click', function (e) {{
-        e.preventDefault();
-        e.stopPropagation();
-        placeSub(b);
-        var sg = b.closest('[data-nav-subgroup]');
-        setSub(b, !(sg && sg.classList.contains('is-open')));
-      }});
-    }});
-    if (trigger) {{
-      // 点「缠中说禅」默认等同于点「股票108课」：首页切到缠论 pane，其它页跳到 108 课。
-      trigger.addEventListener('click', function () {{
-        set(false);
-        // 鼠标还停在触发项上时，先压住 :hover 展开，移开后再恢复。
-        g.classList.add('is-dismissed');
-      }});
-      trigger.addEventListener('focus', function () {{
-        trigger.setAttribute('aria-expanded', 'true');
-      }});
-      trigger.addEventListener('blur', function () {{
-        if (!g.contains(document.activeElement)) set(false);
-      }});
-      g.addEventListener('mouseenter', function () {{
-        trigger.setAttribute('aria-expanded', 'true');
-      }});
-      g.addEventListener('mouseleave', function () {{
-        g.classList.remove('is-dismissed');
-        if (!g.classList.contains('is-open') && !g.contains(document.activeElement)) {{
-          trigger.setAttribute('aria-expanded', 'false');
-        }}
-      }});
-    }}
-    document.addEventListener('click', function (e) {{
-      if (g.contains(e.target)) return;
-      if (g.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
-      set(false);
-    }});
-    document.addEventListener('keydown', function (e) {{
-      if (e.key !== 'Escape') return;
-      if (g.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
-      set(false);
-    }});
-  }})();
-  </script>
+  {ACCOUNT_AVATAR_SCRIPT}
+  {TOPNAV_SCRIPT}
 </header>
 {bottom_nav}
-{chan_sheet}
-{account_script}
-<script>
-  (function () {{
-    var sheet = document.getElementById('chanSheet');
-    var trigger = document.querySelector('.bottomnav [data-nav-sheet]');
-    if (!sheet || !trigger) return;
-    function resetPanels() {{
-      var main = sheet.querySelector('[data-sheet-panel="main"]');
-      if (main) main.hidden = false;
-      Array.prototype.forEach.call(sheet.querySelectorAll('[data-sheet-panel="sub"]'), function (p) {{
-        p.hidden = true;
-      }});
-    }}
-    function setSheet(open) {{
-      sheet.hidden = !open;
-      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-      document.documentElement.classList.toggle('navsheet-open', open);
-      if (!open) resetPanels();
-    }}
-    trigger.addEventListener('click', function (e) {{
-      // 手机端不跳走：直接往上弹「缠中说禅」的三个入口
-      e.preventDefault();
-      setSheet(true);
-    }});
-    sheet.addEventListener('click', function (e) {{
-      var openBtn = e.target.closest('[data-sheet-open]');
-      if (openBtn) {{
-        e.preventDefault();
-        var slug = openBtn.getAttribute('data-sheet-open');
-        var panel = sheet.querySelector('#sheet-panel-' + slug);
-        var main = sheet.querySelector('[data-sheet-panel="main"]');
-        if (panel && main) {{
-          main.hidden = true;
-          panel.hidden = false;
-        }}
-        return;
-      }}
-      var back = e.target.closest('[data-sheet-back]');
-      if (back) {{
-        e.preventDefault();
-        resetPanels();
-        return;
-      }}
-      if (e.target.closest('[data-sheet-close]') || e.target.closest('.navsheet__item')) {{
-        setSheet(false);
-      }}
-    }});
-    document.addEventListener('keydown', function (e) {{
-      if (e.key === 'Escape' && !sheet.hidden) setSheet(false);
-    }});
-    window.addEventListener('resize', function () {{
-      if (!sheet.hidden && window.innerWidth > 760) setSheet(false);
-    }});
-  }})();
-  </script>"""
+{nav_sheet}
+{NAVSHEET_SCRIPT}"""
+    # 下面这个头像未读角标脚本在 SITE_NAV 里，必须在插入页面之前替换掉 API 占位符，
+    # 否则页面循环按 key 替换时 SITE_NAV 还没插入，不会再处理这些占位符。
+    header = header.replace("{{API_URL}}", str(common.get("API_URL", "")))
+    header = header.replace("{{API_KEY}}", str(common.get("API_KEY", "")))
+    return header
 
 
 # --------------------------------------------------------------------------
@@ -1095,7 +1085,7 @@ def build_chan(common: dict) -> int:
         "CHAN_CHARS": f"{chars / 10000:.1f} 万",
         "CHAN_ARTICLES": "\n".join(articles),
         "CHAN_TOC": toc,
-        "SITE_NAV": render_side(common, rel, "chan", current_sub="lessons"),
+        "SITE_NAV": render_side(common, rel, "chan", sub="lessons"),
     }
     out = tpl
     for key, value in values.items():
@@ -1564,11 +1554,11 @@ def build(args: argparse.Namespace) -> pathlib.Path:
         page["APK_HREF"] = rel + apk_href
 
         nav_key = NAV_CURRENT.get(rel_path.as_posix(), "")
-        nav_sub = NAV_CURRENT_SUB.get(rel_path.as_posix(), "")
-        extra = TRADE_ACCOUNT_SIDE.format(rel=rel) if rel_path.as_posix() == "index.html" else ""
+        nav_sub = NAV_SUB.get(rel_path.as_posix(), "")
+        # 右上角统一走 ACCOUNT_LINK（render_side 里按 rel 生成），不再有头像下拉菜单。
+        extra = ""
         page["SITE_NAV"] = render_side(
-            common, rel, nav_key, extra=extra, views=rel_path.as_posix() == "index.html",
-            current_sub=nav_sub,
+            common, rel, nav_key, extra=extra, views=rel_path.as_posix() == "index.html", sub=nav_sub
         )
 
         out = src.read_text(encoding="utf-8")

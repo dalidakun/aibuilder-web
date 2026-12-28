@@ -2,7 +2,7 @@
  *
  * 纯静态页面：所有数据由浏览器直接向数据源请求。
  *   - 同花顺金融数据服务 https://fuyao.aicubes.cn（访问者自己的 API Key）
- *   - 同花顺板块分钟线 / 周线 https://d.10jqka.com.cn（免 Key）
+ *   - 同花顺板块分钟线 / 周线 / 板块日线 https://d.10jqka.com.cn（免 Key；被 Referer 校验挡住时周线 / 板块 K 线回退同花顺日线，需要 Key）
  *   - 腾讯行情 qt.gtimg.cn / ifzq.gtimg.cn（实时快照、60 分钟线、沪深300 K 线）
  *   - 东方财富数据中心 datacenter-web.eastmoney.com（财务、分红）
  *   - 本地 A 股名称 / 拼音首字母索引 assets/data/stock-initials.json（左侧个股搜索）
@@ -410,7 +410,7 @@
     return state.tab === 'stock' ? 'w' : '60';
   }
 
-  /** 板块的日线 / 周线偏离度与走势强度（读当天缓存）。 */
+  /** 板块的日线 / 周线偏离度与走势强度（读当前交易日缓存）。 */
   function shortBoardRow(b) {
     var dRow = state.devBoth.d[b.code] || null;
     var wRow = state.devBoth.w[b.code] || null;
@@ -1430,22 +1430,37 @@
   /* 板块偏离度（按板块按需计算）                                        */
   /* ------------------------------------------------------------------ */
 
-  function startOfLocalDay(ts) {
+  /** 偏离度缓存的「交易日」口径：周六 / 周日沿用周五（周末没有新行情）。 */
+  function devTradeDay(ts) {
     var d = new Date(Number(ts) || 0);
     d.setHours(0, 0, 0, 0);
+    if (d.getDay() === 6) d.setDate(d.getDate() - 1);      // 周六 -> 周五
+    else if (d.getDay() === 0) d.setDate(d.getDate() - 2); // 周日 -> 周五
     return d.getTime();
   }
 
-  function isTodayTs(ts) {
-    return !!ts && startOfLocalDay(ts) === startOfLocalDay(Date.now());
+  /** 当天（周末按周五算）的偏离度缓存仍然有效；到下一个交易日就作废。 */
+  function isFreshDevTs(ts) {
+    return !!ts && devTradeDay(ts) === devTradeDay(Date.now());
+  }
+
+  function isWeekendDay(ts) {
+    var day = new Date(Number(ts) || 0).getDay();
+    return day === 0 || day === 6;
+  }
+
+  /** 个股强度缓存：交易日当天 30 分钟内有效；周末整天沿用周五，不重新计算。 */
+  function shortCacheFresh(ts) {
+    if (!ts || !isFreshDevTs(ts)) return false;
+    return isWeekendDay(Date.now()) || Date.now() - ts <= STOCK_TTL;
   }
 
   function readDevCache(period) {
     var all = readLS(LS.pool, {});
     var ent = all[period];
     if (!ent || !Array.isArray(ent.rows)) return null;
-    // 偏离度只认当天的计算；过夜后旧数据直接作废
-    if (!isTodayTs(ent.ts)) {
+    // 偏离度认最新交易日：周五算完周六 / 周日继续用，周一开始重新算
+    if (!isFreshDevTs(ent.ts)) {
       delete all[period];
       writeLS(LS.pool, all);
       return null;
@@ -1485,17 +1500,17 @@
     });
   }
 
-  // 页面跨过零点仍开着时，也要把昨天的偏离度清掉，统一显示「暂无」
+  // 页面跨过零点仍开着时，到下一个交易日才清掉上一天的偏离度（周五数据周末保留）
   function clearStaleDevs() {
     var dirty = false;
     SHORT_PERIODS.forEach(function (p) {
-      if (state.devBothTs[p] && !isTodayTs(state.devBothTs[p])) {
+      if (state.devBothTs[p] && !isFreshDevTs(state.devBothTs[p])) {
         state.devBoth[p] = {};
         state.devBothTs[p] = 0;
         dirty = true;
       }
     });
-    if (state.devTs && !isTodayTs(state.devTs)) {
+    if (state.devTs && !isFreshDevTs(state.devTs)) {
       state.devs = {};
       state.devTs = 0;
       dirty = true;
@@ -1518,7 +1533,7 @@
   function saveDev(period, row) {
     var all = readLS(LS.pool, {});
     var ent = all[period];
-    if (!ent || !isTodayTs(ent.ts)) ent = { ts: 0, rows: [] };
+    if (!ent || !isFreshDevTs(ent.ts)) ent = { ts: 0, rows: [] };
     var rows = (ent.rows || []).filter(function (r) { return r.code !== row.code; });
     rows.push(row);
     all[period] = { ts: Date.now(), rows: rows };
@@ -1536,7 +1551,7 @@
     return map;
   }
 
-  /** 该周期还缺当天偏离度的板块：短线走势类型和板块潜力共用一份缓存，
+  /** 该周期还缺当前交易日偏离度的板块：短线走势类型和板块潜力共用一份缓存，
    *  另一个工具已经算过的板块（整轮或单个）直接复用，不再重复请求。 */
   function missingDevBoards(period, boards) {
     var have = cachedDevMap(period);
@@ -1545,7 +1560,7 @@
     });
   }
 
-  /** 把新算出的板块偏离度并进当天缓存：只补没算过的板块，已缓存的原样保留。 */
+  /** 把新算出的板块偏离度并进当前交易日缓存：只补没算过的板块，已缓存的原样保留。 */
   function mergeDevRows(period, rows) {
     var have = cachedDevMap(period);
     var all = readLS(LS.pool, {});
@@ -2836,9 +2851,18 @@
         cache: 'default',
         referrerPolicy: 'strict-origin-when-cross-origin',
       });
-      return parseD10Closes(text);
+      var closes = parseD10Closes(text);
+      if (closes.length >= MA) return closes;
     } catch (e) {
       if (isAbort(e)) throw e;
+    }
+    // 10jqka 静态周线要求同站 Referer，浏览器从本站直连会被 403：
+    // 用同花顺 5 年指数日线聚合成周线兜底（和全量周线偏离同一套）。
+    if (!state.key) return [];
+    try {
+      return weeklyCloses(await fetchDailyBars(code, signal, windowDays('w', MA)));
+    } catch (e2) {
+      if (isAbort(e2)) throw e2;
       return [];
     }
   }
@@ -2866,8 +2890,8 @@
     return out;
   }
 
-  /** 板块指数 K 线：日线走同花顺 API（要 Key），周线走 10jqka 静态文件（免 Key）。 */
-  /** 板块日线：合并最近 12 个年份文件（约 8 年），和「交易练习」页的板块日线同一套数据。 */
+  /** 板块日线：合并最近 12 个年份文件（约 8 年），和「交易练习」页的板块日线同一套数据。
+   *  10jqka 静态文件要求同站 Referer，浏览器直连会 403，取不到时用同花顺指数日线兜底。 */
   var boardDailyCache = {};
   function fetchBoardDailyMerged(code) {
     var hit = boardDailyCache[code];
@@ -2884,16 +2908,51 @@
         cache: y === nowYear ? 'no-store' : 'force-cache',
         referrerPolicy: 'strict-origin-when-cross-origin',
       }).then(parseD10FullBars).catch(function () { return []; });
-    })).then(function (lists) {
+    })).then(async function (lists) {
       var map = {};
       lists.forEach(function (list) {
         list.forEach(function (b) { map[b.t] = b; });
       });
       var bars = Object.keys(map).map(function (k) { return map[k]; })
         .sort(function (a, b) { return a.t - b.t; });
-      if (bars.length) boardDailyCache[code] = { ts: Date.now(), bars: bars };
-      return bars;
+      if (bars.length >= 2) {
+        boardDailyCache[code] = { ts: Date.now(), bars: bars };
+        return bars;
+      }
+      // 10jqka 静态日线取不到（通常是 Referer 校验 403）时，用同花顺指数日线兜底（约 5 年）
+      if (!state.key) return bars;
+      try {
+        var thsBars = await fetchBoardDailyFullBarsThs(code);
+        if (thsBars.length) boardDailyCache[code] = { ts: Date.now(), bars: thsBars };
+        return thsBars.length ? thsBars : bars;
+      } catch (e) {
+        return bars;
+      }
     });
+  }
+
+  /** 同花顺指数日线（带开高低收）：板块走势图在 10jqka 静态日线取不到时兜底。 */
+  async function fetchBoardDailyFullBarsThs(code) {
+    var data = await thsGet('/api/a-share-index/prices/historical-batch', {
+      thscodes: code + '.TI',
+      interval: '1d',
+      start: dayStart(Date.now() - THS_INDEX_MAX_DAYS * 86400000),
+      end: dayStart(Date.now()) + 86399999,
+    }, { timeout: 30000 });
+    var group = (data && data.item ? data.item : [])[0];
+    return (group && group.item ? group.item : []).map(function (x) {
+      return {
+        t: num(x.date_ms),
+        o: num(x.open_price),
+        h: num(x.high_price),
+        l: num(x.low_price),
+        c: num(x.close_price),
+        v: num(x.volume) || 0,
+        amt: num(x.turnover) || 0,
+      };
+    }).filter(function (b) {
+      return isNum(b.t) && isNum(b.o) && isNum(b.h) && isNum(b.l) && isNum(b.c);
+    }).sort(function (a, b) { return a.t - b.t; });
   }
 
   /** 日线合成周线：按周一归组，开=首根开、收=末根收、量额累加（和交易练习页一致）。 */
@@ -2921,8 +2980,9 @@
     return out;
   }
 
-  /** 板块指数 K 线：日线 / 周线都走 10jqka 静态日线（免 Key），周线由日线合成，
-   *  这样和「交易练习」页看到的板块周线完全同源、根数也一致（约 8 年）。 */
+  /** 板块指数 K 线：日线 / 周线优先走 10jqka 静态日线（免 Key），周线由日线合成，
+   *  这样和「交易练习」页看到的板块周线同源、根数也一致（约 8 年）；
+   *  10jqka 被 Referer 校验挡住时，退回同花顺 5 年指数日线（需要 Key）。 */
   async function fetchBoardBars(code, period) {
     var daily = await fetchBoardDailyMerged(code);
     if (!daily.length) return [];
@@ -2968,11 +3028,8 @@
     if (period === '60') {
       closes = await fetchBoard60(code, signal);
     } else if (period === 'w') {
+      // 10jqka 取不到时 fetchBoardWeekly 内部会用同花顺日线聚合成周线
       closes = await fetchBoardWeekly(code, signal);
-      // 10jqka 偶发 502 / 短数据时，用同花顺 5 年日线聚合成周线兜底
-      if (!closes || closes.length < MA) {
-        closes = weeklyCloses(await fetchDailyBars(code, signal, windowDays('w', MA)));
-      }
     } else {
       closes = await fetchDailyBoard(code, signal);
     }
@@ -3053,7 +3110,53 @@
     if (state.key) loadRight(code, name);
   }
 
-  /* 算一个周期的板块偏离度（日线走同花顺批量接口，周线走 10jqka 静态文件）。
+  /**
+   * 全部板块的周线偏离：同花顺指数日线单次最多取近 5 年，按周聚合成约 255 根，
+   * 刚好够 MA250。10jqka 的周线静态文件现在要求同站 Referer，浏览器从本站
+   * 直接请求会 403，所以这里改走同花顺批量日线，和单板块的周线兜底同一套。
+   */
+  async function calcBoardWeeklyRows(boards, signal, onProgress) {
+    var rows = [];
+    var failed = 0;
+    var lastError = null;
+    var done = 0;
+    var total = boards.length;
+    await mapLimit(chunk(boards, 10), 4, async function (batch) {
+      if (signal.aborted) return;
+      try {
+        var data = await thsGet('/api/a-share-index/prices/historical-batch', {
+          thscodes: batch.map(function (b) { return b.code + '.TI'; }).join(','),
+          interval: '1d',
+          start: dayStart(Date.now() - THS_INDEX_MAX_DAYS * 86400000),
+          end: dayStart(Date.now()) + 86399999,
+        }, { signal: signal, timeout: 30000 });
+        var byCode = {};
+        batch.forEach(function (b) { byCode[b.code] = b; });
+        var closesByCode = {};
+        (data && data.item ? data.item : []).forEach(function (group) {
+          var code = String(group.thscode || '').split('.')[0];
+          closesByCode[code] = weeklyCloses((group.item || []).map(function (x) {
+            return { t: num(x.date_ms), c: num(x.close_price) };
+          }).filter(function (b) { return isNum(b.t) && isNum(b.c); }));
+        });
+        batch.forEach(function (b) {
+          var row = calcRow(b, closesByCode[b.code] || [], MA);
+          if (row) rows.push(row);
+          else failed += 1;
+        });
+      } catch (e) {
+        if (isAbort(e)) return;
+        lastError = e;
+        failed += batch.length;
+      } finally {
+        done += batch.length;
+        if (onProgress) onProgress(done, total);
+      }
+    });
+    return { rows: rows, failed: failed, lastError: lastError };
+  }
+
+  /* 算一个周期的板块偏离度（日线 / 周线都走同花顺批量接口）。
    * boardsArg 只传这个周期还没算过的板块，已经算过的由调用方直接复用缓存。 */
   async function calcBoardsForPeriod(period, signal, onProgress, boardsArg) {
     var boards = (boardsArg || state.catalog).slice();
@@ -3091,13 +3194,13 @@
           if (onProgress) onProgress(done, total);
         }
       });
+    } else if (period === 'w') {
+      return calcBoardWeeklyRows(boards, signal, onProgress);
     } else {
       await mapLimit(boards, 4, async function (b) {
         if (signal.aborted) return;
         try {
-          var closes = period === '60'
-            ? await fetchBoard60(b.code, signal)
-            : await fetchBoardWeekly(b.code, signal);
+          var closes = await fetchBoard60(b.code, signal);
           var row = calcRow(b, closes, MA);
           if (row) rows.push(row);
           else failed += 1;
@@ -3119,14 +3222,24 @@
   async function finishBoardCalc(periodArg, work, reused, failed, computedCount) {
     var computedLabels = work.map(function (x) { return periodLabel(x.period); });
     var reusedLabels = reused.map(function (x) { return periodLabel(x.period); });
-    var reuseNote = reusedLabels.length ? reusedLabels.join(' + ') + '沿用今天最新缓存' : '';
+    var reuseNote = reusedLabels.length ? reusedLabels.join(' + ') + '沿用最新缓存' : '';
     var failNote = failed ? '，失败 ' + failed + ' 个' : '';
 
     if (isShortTool() && state.selected && state.key) {
-      toast((computedLabels.length ? '板块偏离度已更新' : '偏离度已是今天最新') +
+      var selCode = state.selected.code;
+      var selName = state.selected.name || selCode;
+      var weekend = isWeekendDay(Date.now());
+      var stockCache = readShortCache(selCode);
+      if (weekend && stockCache && shortCacheFresh(stockCache.ts)) {
+        // 周末没有新行情：个股强度也沿用最新缓存，不再请求
+        toast('周末没有新行情，日线 / 周线偏离与个股强度沿用最新缓存');
+        loadPoolStocks(selCode, state.selected.name, false);
+        return;
+      }
+      toast((computedLabels.length ? '板块偏离度已更新' : '偏离度已是最新') +
         (computedLabels.length && reuseNote ? '（' + reuseNote + '）' : '') +
-        '，正在计算「' + (state.selected.name || state.selected.code) + '」全部个股…');
-      loadPoolStocks(state.selected.code, state.selected.name, true);
+        (weekend ? '，正在加载「' : '，正在计算「') + selName + '」全部个股…');
+      loadPoolStocks(selCode, state.selected.name, !weekend);
       return;
     }
     if (state.tab === 'sector') {
@@ -3155,7 +3268,7 @@
     var periods = needsBothDevs() ? SHORT_PERIODS.slice()
       : (periodArg ? [periodArg] : [state.boardPeriod]);
 
-    /* 日线 / 周线偏离度在短线走势类型和板块潜力之间共用一份当天缓存：
+    /* 日线 / 周线偏离度在短线走势类型和板块潜力之间共用一份当前交易日缓存：
      * 另一个工具已经算过的周期直接用最新数据，只补还没算过的板块，不重复取数。 */
     var plan = periods.map(function (period) {
       return { period: period, todo: missingDevBoards(period, boards) };
@@ -3487,7 +3600,7 @@
     renderMidStocks();
 
     var cached = readShortCache(code);
-    if (cached && !force && Date.now() - cached.ts <= STOCK_TTL) {
+    if (cached && !force && shortCacheFresh(cached.ts)) {
       state.pool.rows = cached.rows;
       state.pool.ts = cached.ts;
       state.pool.loading = false;
@@ -3662,7 +3775,7 @@
         '</tr>';
     }).join('');
     setEmpty('stkRankEmpty', rows.length === 0,
-      filter ? '没有匹配的板块' : '还没有今天的偏离度：点「计算」算全部板块，或直接点一个板块查看它和成分股的强度');
+      filter ? '没有匹配的板块' : '还没有最新交易日的偏离度：点「计算」算全部板块，或直接点一个板块查看它和成分股的强度');
     var meta = $('stkRankMeta');
     if (meta) {
       var c = shortCounts();
@@ -5178,8 +5291,18 @@
     var name = state.selected.name;
     try {
       if (!boardDevReady(code)) await ensureDev(code, name);
-      if (poolLike) await loadPoolStocks(code, name, true);
-      else await loadCompare(code, name, true);
+      if (poolLike) {
+        var weekend = isWeekendDay(Date.now());
+        var stockCache = readShortCache(code);
+        if (weekend && stockCache && shortCacheFresh(stockCache.ts)) {
+          toast('周末没有新行情，日线 / 周线偏离与个股强度沿用最新缓存');
+          await loadPoolStocks(code, name, false);
+        } else {
+          await loadPoolStocks(code, name, true);
+        }
+      } else {
+        await loadCompare(code, name, true);
+      }
     } finally {
       btns.forEach(function (b) {
         b.disabled = false;
@@ -5847,7 +5970,7 @@
 
     // 短线工具算过同一个板块时直接用 30 分钟缓存
     var cached = readShortCache(code);
-    if (cached && Date.now() - cached.ts <= STOCK_TTL) {
+    if (cached && shortCacheFresh(cached.ts)) {
       if (token === state.sector.consToken) renderSectorCons(cached.rows);
       return;
     }
@@ -6448,7 +6571,7 @@
         : state.tab === 'sector' ? '刷新比价曲线' : '刷新当前板块个股数据';
     }
     var shortRefresh = $('stkShortRefresh');
-    if (shortRefresh) shortRefresh.title = '刷新当前板块个股数据（日线 / 周线偏离沿用今天已有数据）';
+    if (shortRefresh) shortRefresh.title = '刷新当前板块个股数据（日线 / 周线偏离沿用最新交易日已有数据）';
     var calc = $('stkCalcBoard');
     if (calc) {
       calc.setAttribute('aria-label', isMidTool()

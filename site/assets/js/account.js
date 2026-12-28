@@ -1,0 +1,789 @@
+/* 个人账户页（/account/）
+ * 登录 / 用绑定手机号重设密码 / 看头像、姓名、手机、邮箱 / 改密码 / 换头像 /
+ * 绑定邮箱 / 读书会消息 / 安装到桌面 / 退出登录。
+ * 这些原来都在右上角头像的下拉菜单里，现在统一收进这一页。
+ * 登录态和首页交易页共用 localStorage 的 huideng.trade.token / .user。 */
+(function () {
+  'use strict';
+
+  var C = window.AccountCommon;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var S = {
+    account: null,
+    next: '',
+    panel: 'profile',
+    email: { id: '', email: '', timer: 0 },
+    msgs: [],
+    msgBusy: false,
+    msgSeq: 0,
+    avatarLoaded: false
+  };
+
+  function h(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function on(id, ev, fn) {
+    var el = $(id);
+    if (el) el.addEventListener(ev, fn);
+  }
+
+  function query(name) {
+    try {
+      return String(new URLSearchParams(window.location.search).get(name) || '');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
+
+  var PANELS = ['profile', 'security', 'email', 'messages', 'install'];
+
+  function panelFromHash() {
+    var h = '';
+    try { h = String(window.location.hash || '').replace(/^#/, ''); } catch (e) {}
+    return PANELS.indexOf(h) >= 0 ? h : '';
+  }
+
+  /**
+   * 切换右侧面板：左侧只高亮当前项，右侧只显示对应 .acct-panel。
+   * 用 location.hash 记住当前面板，刷新 / 从提问页返回时还能停在原来的子菜单。
+   */
+  function showPanel(name) {
+    if (!S.account) return;
+    if (PANELS.indexOf(name) < 0) name = 'profile';
+    S.panel = name;
+
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.account-content .acct-panel'),
+      function (el) {
+        el.hidden = el.getAttribute('data-panel') !== name;
+      }
+    );
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-panel-link]'),
+      function (a) {
+        var on = a.getAttribute('data-panel-link') === name;
+        a.classList.toggle('is-on', on);
+        if (on) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      }
+    );
+
+    if (name === 'email') resetEmailForm();
+    if (name === 'messages') syncMessages();
+
+    try {
+      if (window.history && window.history.replaceState) {
+        if ((window.location.hash || '') !== '#' + name) {
+          window.history.replaceState(null, '', '#' + name);
+        }
+      } else {
+        window.location.hash = name;
+      }
+    } catch (e) {}
+
+    // 切换后如果已经滚过内容区顶部，就把页面带回内容区开头，别停在上一屏的位置。
+    try {
+      var content = document.querySelector('.account-content');
+      if (content) {
+        var top = content.getBoundingClientRect().top + window.pageYOffset - 54;
+        if (window.pageYOffset > top) window.scrollTo(0, Math.max(0, top));
+      }
+    } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------- 登录态切换
+
+  /** 未登录界面：mode = 'login' | 'reset'。 */
+  function showAuth(mode) {
+    var reset = mode === 'reset';
+    $('authView').hidden = false;
+    $('memberView').hidden = true;
+    $('loginForm').hidden = reset;
+    $('resetForm').hidden = !reset;
+    $('loginErr').textContent = '';
+    $('resetErr').textContent = '';
+    $('authTitle').textContent = reset ? '用绑定手机号重设密码' : '登录个人账户';
+    $('authLead').textContent = reset
+      ? '核对管理员登记的姓名和手机号，然后设置一个新的登录密码。'
+      : '账号由管理员统一开通，本站不开放注册。姓名就是你的登录用户名。';
+    syncMessages();
+    window.setTimeout(function () {
+      var el = reset ? $('resetName') : $('loginName');
+      if (el && !el.value) el.focus();
+      else if (!reset && $('loginName').value) $('loginPass').focus();
+    }, 40);
+  }
+
+  function showMember() {
+    $('authView').hidden = true;
+    $('memberView').hidden = false;
+    // 消息卡从游客位置（登录卡下面）挪回右侧「消息」面板的位置。
+    var msgSlot = $('msgSlot');
+    var card = $('msgCard');
+    if (msgSlot && card && card.parentNode !== msgSlot) msgSlot.appendChild(card);
+    showPanel(panelFromHash() || 'profile');
+    if (S.panel !== 'messages') syncMessages();
+  }
+
+  function renderAccount() {
+    var a = S.account;
+    if (!a) return;
+    $('profName').textContent = a.username || '';
+    var role = $('profRole');
+    var roleText = a.isAdmin ? '管理员' : a.member ? '学员账号' : '普通账户';
+    role.textContent = roleText;
+    role.className = 'acc-tag' + (a.isAdmin ? ' acc-tag--admin' : '');
+    if ($('navName')) $('navName').textContent = a.username || '';
+    if ($('navRole')) $('navRole').textContent = roleText;
+    var navImg = $('navAvatar');
+    if (navImg) navImg.src = C.readLS(C.AVATAR_KEY) || fallbackAvatar();
+    $('profPhone').textContent = a.hasPhone ? a.phoneMasked : '未登记手机号';
+    $('profEmail').textContent = a.email ? C.maskEmail(a.email) : '未绑定';
+    $('profEmail').className = a.email ? '' : 'account-muted';
+    $('emailSubmit').textContent = a.email ? '更换' : '绑定';
+    $('defaultPwdAlert').hidden = !a.mustChangePassword;
+    $('adminLink').hidden = !a.isAdmin;
+    if ($('courseAdminLink')) $('courseAdminLink').hidden = !a.isAdmin;
+  }
+
+  function loadAccount() {
+    return C.api('tradeAccountGet').then(function (j) {
+      S.account = j.account || null;
+      if (!S.account) {
+        C.clearLogin();
+        showAuth(query('reset') === '1' ? 'reset' : 'login');
+        return;
+      }
+      C.writeLS(C.USER_KEY, S.account.username || '');
+      renderAccount();
+      showMember();
+      loadAvatar();
+    }).catch(function (e) {
+      if (e && e.code === 'unauthorized') {
+        S.account = null;
+        C.clearLogin();
+        showAuth(query('reset') === '1' ? 'reset' : 'login');
+        return;
+      }
+      S.account = null;
+      C.toast('账户加载失败：' + C.msgOf(e && e.code));
+      showAuth('login');
+      $('loginErr').textContent = '账户信息加载失败，请刷新页面重试';
+    });
+  }
+
+  // ---------------------------------------------------------------- 登录
+
+  function afterLogin(j) {
+    try {
+      if (j && j.username) localStorage.setItem('chan:anno:name', j.username);
+    } catch (e) {}
+    // 不把密码留在页面的输入框里：退出后回到登录表单时是空的。
+    $('loginPass').value = '';
+    if (S.next === 'notes') {
+      window.location.href = (C.CFG.rel || '') + 'notes/index.html';
+      return;
+    }
+    if (S.next === 'admin') {
+      window.location.href = 'admin.html';
+      return;
+    }
+    if (S.next === 'questions' || S.next === 'ask') {
+      window.location.href = (C.CFG.rel || '') + 'questions/index.html' +
+        (S.next === 'ask' ? '#ask' : '');
+      return;
+    }
+    if (S.next === 'question') {
+      var qid = query('qid') || '';
+      var rid = query('reply') || '';
+      window.location.href = /^[A-Za-z0-9_-]{1,64}$/.test(qid)
+        ? (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(qid) +
+          (/^[A-Za-z0-9_-]{1,64}$/.test(rid) ? '&reply=' + encodeURIComponent(rid) : '') +
+          '#replyForm'
+        : (C.CFG.rel || '') + 'questions/index.html';
+      return;
+    }
+    S.next = '';
+    try {
+      // 保留 #security / #messages 这类子页面定位：从登录卡登录后仍停在同一子菜单。
+      history.replaceState(null, '', window.location.pathname + (window.location.hash || ''));
+    } catch (e) {}
+    return loadAccount().then(function () {
+      if (!S.account) return;
+      C.toast(S.account.mustChangePassword
+        ? '登录成功；当前是默认密码，请尽快修改'
+        : '登录成功');
+    });
+  }
+
+  function loginSubmit(e) {
+    e.preventDefault();
+    var name = ($('loginName').value || '').trim();
+    var pwd = $('loginPass').value || '';
+    var box = $('loginErr');
+    box.textContent = '';
+    if (!name) { box.textContent = '请填写姓名（用户名）'; $('loginName').focus(); return; }
+    if (!pwd) { box.textContent = '请填写密码'; $('loginPass').focus(); return; }
+    var btn = $('loginSubmit');
+    btn.disabled = true;
+    btn.textContent = '登录中…';
+    C.api('tradeLogin', { username: name, password: pwd }).then(function (j) {
+      C.writeLS(C.TOKEN_KEY, j.token);
+      C.writeLS(C.USER_KEY, j.username || name);
+      return afterLogin(j);
+    }).catch(function (e) {
+      box.textContent = C.msgOf(e && e.code);
+      if (e && e.code === 'wrong_password') $('loginPass').select();
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '登录';
+    });
+  }
+
+  // ---------------------------------------------------------------- 手机号重设密码
+
+  function resetSubmit(e) {
+    e.preventDefault();
+    var name = ($('resetName').value || '').trim();
+    var phone = String($('resetPhone').value || '').replace(/[\s\-()（）]/g, '');
+    var pwd = $('resetPass').value || '';
+    var pwd2 = $('resetPass2').value || '';
+    var box = $('resetErr');
+    box.textContent = '';
+    if (!name) { box.textContent = '请填写姓名（用户名）'; $('resetName').focus(); return; }
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      box.textContent = '请填写开通时登记的 11 位手机号';
+      $('resetPhone').focus();
+      return;
+    }
+    if (pwd.length < 6 || pwd.length > 64) {
+      box.textContent = '新密码需要 6-64 位';
+      $('resetPass').focus();
+      return;
+    }
+    if (pwd !== pwd2) { box.textContent = '两次输入的新密码不一致'; $('resetPass2').focus(); return; }
+    var btn = $('resetSubmit');
+    btn.disabled = true;
+    btn.textContent = '重设中…';
+    C.api('tradeResetPasswordByPhone', {
+      username: name,
+      phone: phone,
+      newPassword: pwd
+    }).then(function (j) {
+      C.toast('密码已重设，请用新密码登录');
+      $('resetPass').value = '';
+      $('resetPass2').value = '';
+      $('resetPhone').value = '';
+      $('loginName').value = j.username || name;
+      $('loginPass').value = '';
+      showAuth('login');
+      $('loginPass').focus();
+    }).catch(function (err) {
+      box.textContent = C.msgOf(err && err.code);
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '重设密码';
+    });
+  }
+
+  // ---------------------------------------------------------------- 头像
+
+  function fallbackAvatar() {
+    return (C.CFG.rel || '') + 'assets/icon.png';
+  }
+
+  function applyAvatar(src) {
+    var img = $('accountAvatar');
+    if (img) img.src = src || fallbackAvatar();
+    var navImg = $('navAvatar');
+    if (navImg) navImg.src = src || fallbackAvatar();
+    C.setAvatarCached(src || '');
+  }
+
+  function loadAvatar() {
+    var cached = C.readLS(C.AVATAR_KEY) || '';
+    applyAvatar(cached);
+    C.api('tradeAvatarGet').then(function (j) {
+      // 云端没有头像就清掉本地缓存，避免换账号后还显示上一个人的头像
+      applyAvatar((j && j.avatar) || '');
+    }).catch(function () {});
+  }
+
+  function compressAvatar(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || '')) {
+        reject(C.err('bad_image'));
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        reject(C.err('too_large'));
+        return;
+      }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        try {
+          var size = 96;
+          var c = document.createElement('canvas');
+          c.width = size;
+          c.height = size;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, size, size);
+          var scale = Math.max(size / img.width, size / img.height);
+          var w = img.width * scale;
+          var h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.82));
+        } catch (e) {
+          reject(C.err('bad_image'));
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(C.err('bad_image'));
+      };
+      img.src = url;
+    });
+  }
+
+  function changeAvatar(file) {
+    compressAvatar(file).then(function (dataUrl) {
+      if (dataUrl.length > 60000) throw C.err('too_large');
+      return C.api('tradeAvatarSet', { avatar: dataUrl }).then(function () {
+        applyAvatar(dataUrl);
+        C.toast('头像已更新');
+      });
+    }).catch(function (e) {
+      C.toast(C.msgOf(e && e.code));
+    });
+  }
+
+  // ---------------------------------------------------------------- 修改密码
+
+  function changePassword(e) {
+    e.preventDefault();
+    var oldPwd = $('oldPass').value || '';
+    var np = $('newPass').value || '';
+    var np2 = $('newPass2').value || '';
+    var box = $('pwdErr');
+    box.textContent = '';
+    if (!oldPwd) { box.textContent = '请填写原密码'; $('oldPass').focus(); return; }
+    if (np.length < 6 || np.length > 64) {
+      box.textContent = '新密码需要 6-64 位';
+      $('newPass').focus();
+      return;
+    }
+    if (np !== np2) { box.textContent = '两次输入的新密码不一致'; $('newPass2').focus(); return; }
+    if (np === oldPwd) { box.textContent = '新密码不能和原密码相同'; $('newPass').focus(); return; }
+    var btn = $('pwdSubmit');
+    btn.disabled = true;
+    btn.textContent = '修改中…';
+    C.api('tradePasswordChange', { oldPassword: oldPwd, newPassword: np }).then(function () {
+      $('oldPass').value = '';
+      $('newPass').value = '';
+      $('newPass2').value = '';
+      if (S.account) S.account.mustChangePassword = false;
+      $('defaultPwdAlert').hidden = true;
+      C.toast('密码已修改，其它设备需要重新登录');
+    }).catch(function (err) {
+      box.textContent = C.msgOf(err && err.code);
+      if (err && err.code === 'wrong_password') $('oldPass').select();
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '修改密码';
+    });
+  }
+
+  // ---------------------------------------------------------------- 绑定邮箱
+
+  /** 进入「绑定邮箱」面板时重置表单（邮箱输入、验证码、倒计时、错误提示）。 */
+  function resetEmailForm() {
+    $('emailErr').textContent = '';
+    $('emailInput').value = '';
+    $('emailCode').value = '';
+    $('emailCode').placeholder = '收到的验证码';
+    if (S.email.timer) { clearInterval(S.email.timer); S.email.timer = 0; }
+    $('emailSend').disabled = false;
+    $('emailSend').textContent = '获取验证码';
+    $('emailSubmit').textContent = S.account && S.account.email ? '更换' : '绑定';
+  }
+
+  function emailValue() {
+    return String($('emailInput').value || '').trim().toLowerCase();
+  }
+
+  function sendEmailCode() {
+    var email = emailValue();
+    var box = $('emailErr');
+    box.textContent = '';
+    if (!C.isEmail(email)) { box.textContent = '请填正确的邮箱'; $('emailInput').focus(); return; }
+    var btn = $('emailSend');
+    btn.disabled = true;
+    btn.textContent = '发送中…';
+    C.api('tradeEmailCode', { email: email, scene: 'bind' }).then(function (j) {
+      S.email.id = j.id || email;
+      S.email.email = email;
+      C.toast('验证码已发到 ' + (j.display || C.maskEmail(email)));
+      var left = 60;
+      btn.textContent = left + 's';
+      if (S.email.timer) clearInterval(S.email.timer);
+      S.email.timer = setInterval(function () {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(S.email.timer);
+          S.email.timer = 0;
+          btn.disabled = false;
+          btn.textContent = '重新获取';
+        } else {
+          btn.textContent = left + 's';
+        }
+      }, 1000);
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = '获取验证码';
+      box.textContent = C.msgOf(e && e.code);
+    });
+  }
+
+  function submitEmail(e) {
+    e.preventDefault();
+    var email = emailValue();
+    var code = String($('emailCode').value || '').trim();
+    var box = $('emailErr');
+    box.textContent = '';
+    if (!C.isEmail(email)) { box.textContent = '请填正确的邮箱'; return; }
+    if (!S.email.id || S.email.email !== email) {
+      box.textContent = '请先点「获取验证码」';
+      return;
+    }
+    if (!/^\d{4,8}$/.test(code)) { box.textContent = '请填收到的验证码'; return; }
+    var btn = $('emailSubmit');
+    btn.disabled = true;
+    btn.textContent = '提交中…';
+    C.api('tradeEmailConfirm', { id: S.email.id, code: code, scene: 'bind' }).then(function (j) {
+      if (S.account) S.account.email = j.email || email;
+      var oldTimer = S.email.timer;
+      S.email = { id: '', email: '', timer: 0 };
+      if (oldTimer) clearInterval(oldTimer);
+      resetEmailForm();
+      renderAccount();
+      C.toast('邮箱已绑定：' + C.maskEmail(j.email || email));
+    }).catch(function (err) {
+      box.textContent = C.msgOf(err && err.code);
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = S.account && S.account.email ? '更换' : '绑定';
+    });
+  }
+
+  // ---------------------------------------------------------------- 读书会消息
+
+  function chanCreds() {
+    var id = C.readLS('chan:anno:id');
+    var secret = C.readLS('chan:anno:secret');
+    return id && secret ? { clientId: id, clientSecret: secret } : null;
+  }
+
+  function emptyHint(html) {
+    var p = h('p', 'acc-msg-empty');
+    p.innerHTML = html;
+    return p;
+  }
+
+  function renderMessages() {
+    var list = $('msgList');
+    if (!list) return;
+    updateMsgBadge();
+    list.innerHTML = '';
+    if (!S.msgs.length) {
+      list.appendChild(h('p', 'acc-msg-empty', S.account ? '暂无消息' : '暂无待处理消息'));
+      return;
+    }
+    S.msgs.forEach(function (item) {
+      var isCommunity = item.source === 'community';
+      var card = h('article', 'acc-msg-item');
+      var head = h('div', 'acc-msg-head');
+      var whoName = '';
+      var user = null;
+      if (isCommunity) {
+        user = C.userMeta(item.actorUid, item.actorName, item.actorRole);
+        whoName = user.name;
+        var av = document.createElement('img');
+        av.className = 'acc-msg-avatar acc-msg-avatar--img';
+        av.src = item.actorAvatar || (C.CFG.rel || '') + 'assets/icon.png';
+        av.alt = '';
+        head.appendChild(av);
+      } else {
+        whoName = String(item.name || '匿名读者').replace(/^@+/, '');
+        head.appendChild(h('span', 'acc-msg-avatar', whoName.charAt(0) || '匿'));
+      }
+      var meta = h('div', 'acc-msg-meta');
+      var nameRow = h('div', 'acc-msg-name');
+      nameRow.appendChild(h('b', '', whoName));
+      if (isCommunity && user) {
+        nameRow.appendChild(h('span', 'acc-msg-role acc-msg-role--' + user.role, user.label));
+      }
+      meta.appendChild(nameRow);
+      meta.appendChild(h('span', '', (isCommunity ? '缠学社区' : '第 ' + item.lessonNo + ' 课') + ' · ' + C.fmtDate(item.createdAt)));
+      head.appendChild(meta);
+      card.appendChild(head);
+      if (isCommunity) {
+        card.appendChild(h('p', 'acc-msg-replyto', item.parentId ? '回复了你的回复' : '回复了你的帖子'));
+      } else if (item.replyToName) {
+        card.appendChild(h('p', 'acc-msg-replyto', '回复 ' + String(item.replyToName).replace(/^@+/, '')));
+      }
+      if (item.content) card.appendChild(h('p', 'acc-msg-body', item.content));
+      if (isCommunity) {
+        if (Number(item.imageCount) > 0) {
+          card.appendChild(h('p', 'acc-msg-note', '含 ' + item.imageCount + ' 张图片，查看原文可见'));
+        }
+      } else if (item.images && item.images.length) {
+        card.appendChild(h('p', 'acc-msg-note', '含 ' + item.images.length + ' 张图片，查看原文可见'));
+      } else if (item.imagesHidden) {
+        card.appendChild(h('p', 'acc-msg-note', '还有图片，查看原文可见'));
+      }
+      var acts = h('div', 'acc-msg-acts');
+      var mark = h('button', '', '标记已读');
+      mark.type = 'button';
+      mark.addEventListener('click', function () { markMsgRead(item, mark); });
+      var open = h('button', 'is-primary', '查看原文');
+      open.type = 'button';
+      open.addEventListener('click', function () { openOriginal(item); });
+      acts.appendChild(mark);
+      acts.appendChild(open);
+      card.appendChild(acts);
+      list.appendChild(card);
+    });
+  }
+
+  function loadMessages() {
+    var list = $('msgList');
+    if (!list) return;
+    var creds = chanCreds();
+    var logged = !!S.account;
+    $('msgRefresh').hidden = !(creds || logged);
+    if (!creds && !logged) {
+      S.msgSeq += 1;
+      S.msgs = [];
+      renderMessages();
+      return;
+    }
+    S.msgSeq += 1;
+    var seq = S.msgSeq;
+    if (!S.msgs.length) {
+      list.innerHTML = '';
+      list.appendChild(h('p', 'acc-msg-empty', '正在加载消息…'));
+    }
+    var chanPromise = creds ? C.api('getChanMessageInbox', creds).then(function (j) {
+      return ((j && j.items) || []).map(function (x) {
+        x.source = 'chan';
+        return x;
+      });
+    }).catch(function () { return null; }) : Promise.resolve([]);
+    var qaPromise = logged ? C.api('qaInbox').then(function (j) {
+      return ((j && j.items) || []).map(function (x) {
+        x.source = 'community';
+        return x;
+      });
+    }).catch(function () { return null; }) : Promise.resolve([]);
+    Promise.all([chanPromise, qaPromise]).then(function (res) {
+      if (seq !== S.msgSeq) return;
+      if (res[0] === null && res[1] === null) {
+        list.innerHTML = '';
+        list.appendChild(h('p', 'acc-msg-empty', '消息加载失败，稍后再试'));
+        return;
+      }
+      S.msgs = (res[0] || []).concat(res[1] || []).sort(function (a, b) {
+        return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+      });
+      renderMessages();
+    });
+  }
+
+  function updateMsgBadge() {
+    var b = $('navMsgBadge');
+    var n = S.msgs.length;
+    if (b) {
+      b.textContent = n > 99 ? '99+' : String(n);
+      b.hidden = n <= 0;
+    }
+    window.__avatarBadgeFromAccount = true;
+    if (window.setAvatarUnreadBadge) window.setAvatarUnreadBadge(n);
+  }
+
+  /**
+   * 消息卡的位置 / 显隐：
+   *  - 已登录：它属于右侧「消息」面板，显隐交给 showPanel；先拉一次消息给左侧菜单显示未读数。
+   *  - 未登录但本机有读书会身份：挪到登录卡下面显示（和以前一样能看读书会回复消息）。
+   *  - 未登录且没有读书会身份：隐藏。
+   */
+  function syncMessages() {
+    var card = $('msgCard');
+    if (!card) return;
+    var has = C.hasChanIdentity();
+    if (!S.account) {
+      var guestSlot = $('guestMsgSlot');
+      if (guestSlot && card.parentNode !== guestSlot) guestSlot.appendChild(card);
+      if (!has) {
+        S.msgSeq += 1;
+        S.msgs = [];
+        renderMessages();
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      loadMessages();
+      return;
+    }
+    var slot = $('msgSlot');
+    if (slot && card.parentNode !== slot) slot.appendChild(card);
+    if (S.panel === 'messages' || has || S.account) loadMessages();
+    else renderMessages();
+  }
+
+  function markMsgRead(item, btn) {
+    if (!item) return;
+    var creds = chanCreds();
+    btn.disabled = true;
+    btn.textContent = '标记中…';
+    function done() {
+      S.msgs = S.msgs.filter(function (x) { return x.id !== item.id; });
+      renderMessages();
+      C.toast('已标记已读');
+    }
+    function failed() {
+      btn.disabled = false;
+      btn.textContent = '标记已读';
+      C.toast('标记失败，请稍后再试');
+    }
+    if (item.source === 'community') {
+      C.api('qaInboxRead', { id: item.id }).then(done).catch(failed);
+      return;
+    }
+    if (!creds) { failed(); return; }
+    C.api('markChanInboxRead', {
+      clientId: creds.clientId,
+      clientSecret: creds.clientSecret,
+      messageId: item.id
+    }).then(done).catch(failed);
+  }
+
+  /** 交给首页：它已经有一套「切到缠论 + 打开对应课 / 楼层」的逻辑。 */
+  function openOriginal(item) {
+    if (!item) return;
+    if (item.source === 'community') {
+      var url = (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(item.questionId || '');
+      if (item.replyId) url += '#reply-' + encodeURIComponent(item.replyId);
+      window.location.href = url;
+      return;
+    }
+    try {
+      sessionStorage.setItem('huideng.pendingChanMsg', JSON.stringify(item));
+    } catch (e) {}
+    window.location.href = (C.CFG.rel || '') + 'index.html#chan';
+  }
+
+  // ---------------------------------------------------------------- 退出登录
+
+  function doLogout(nextMode) {
+    var req = C.api('tradeLogout').catch(function () {});
+    return req.then(function () {
+      C.clearLogin();
+      S.account = null;
+      S.panel = 'profile';
+      S.msgs = [];
+      S.msgSeq += 1;
+      try {
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } catch (e) {}
+      showAuth(nextMode === 'reset' ? 'reset' : 'login');
+      if (nextMode === 'reset') {
+        C.toast('已退出登录，可用绑定手机号重设密码');
+      } else {
+        C.toast('已退出登录');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- 事件
+
+  function bind() {
+    on('loginForm', 'submit', loginSubmit);
+    on('resetForm', 'submit', resetSubmit);
+    on('pwdForm', 'submit', changePassword);
+    on('emailForm', 'submit', submitEmail);
+
+    on('toReset', 'click', function () {
+      $('resetName').value = ($('loginName').value || '').trim();
+      showAuth('reset');
+    });
+    on('resetBack', 'click', function () {
+      var name = ($('resetName').value || '').trim();
+      showAuth('login');
+      if (name) $('loginName').value = name;
+      $('loginPass').focus();
+    });
+
+    on('avatarPick', 'click', function () {
+      var input = $('avatarFile');
+      input.value = '';
+      input.click();
+    });
+    on('avatarFile', 'change', function () {
+      var input = $('avatarFile');
+      changeAvatar(input.files && input.files[0]);
+    });
+
+    on('emailSend', 'click', sendEmailCode);
+
+    on('pwdResetLink', 'click', function () {
+      doLogout('reset');
+    });
+
+    on('msgRefresh', 'click', function () {
+      if (!C.hasChanIdentity() && !S.account) return;
+      S.msgs = [];
+      loadMessages();
+    });
+
+    on('logoutBtn', 'click', function () { doLogout('login'); });
+
+    on('installBtn', 'click', function () {
+      if (window.PWA && typeof window.PWA.install === 'function') window.PWA.install();
+      else C.toast('当前浏览器不支持安装，请用 Chrome / Edge 打开');
+    });
+
+    // 左侧子菜单用 #profile / #security… 记录位置；通知按钮等也可以 data-goto-panel 切过去。
+    window.addEventListener('hashchange', function () {
+      if (S.account) showPanel(panelFromHash() || 'profile');
+    });
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-goto-panel]') : null;
+      if (!t) return;
+      e.preventDefault();
+      showPanel(t.getAttribute('data-goto-panel'));
+    });
+  }
+
+  function init() {
+    S.next = query('next');
+    bind();
+    C.bindEyes(document);
+    if (C.readLS(C.TOKEN_KEY)) loadAccount();
+    else showAuth(query('reset') === '1' ? 'reset' : 'login');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

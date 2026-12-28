@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人账户 · {{SITE_NAME}}</title>
+<meta name="description" content="个人账户：个人资料、登录密码、绑定邮箱、消息与安装到桌面。">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#E9DFC7">
+<link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
+</head>
+<body class="page-account page-account-self">
+<a class="skip-link" href="#accountMain">跳到主要内容</a>
+
+{{SITE_NAV}}
+
+<main class="account-main" id="accountMain">
+  <div class="account-wrap">
+    <header class="account-head">
+      <p class="account-eyebrow">ACCOUNT</p>
+      <h1>个人账户</h1>
+      <p>管理你的个人资料、登录密码、绑定邮箱与消息。</p>
+    </header>
+
+    <!-- 未登录：登录 / 手机号重设密码。网站不开放注册。 -->
+    <section class="account-auth" id="authView" hidden aria-labelledby="authTitle">
+      <div class="account-auth__mark" aria-hidden="true">账</div>
+      <h2 id="authTitle">登录个人账户</h2>
+      <p class="account-auth__lead" id="authLead">账号由管理员统一开通，本站不开放注册。姓名就是你的登录用户名。</p>
+
+      <form class="account-form" id="loginForm" novalidate>
+        <label class="acc-field">
+          <span>姓名（用户名）</span>
+          <input type="text" id="loginName" name="username" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="输入管理员登记的姓名">
+        </label>
+        <label class="acc-field">
+          <span>密码</span>
+          <span class="acc-pwd">
+            <input type="password" id="loginPass" name="password" maxlength="64" autocomplete="current-password" placeholder="首次登录为手机号后六位">
+            <button type="button" class="acc-pwd__eye" data-eye="loginPass" aria-label="显示密码">显示</button>
+          </span>
+        </label>
+        <p class="acc-error" id="loginErr" role="alert"></p>
+        <button type="submit" class="acc-btn acc-btn--primary acc-btn--block" id="loginSubmit">登录</button>
+        <div class="account-auth__links">
+          <button type="button" class="acc-linkbtn" id="toReset">忘记密码？用绑定手机号重设</button>
+        </div>
+      </form>
+
+      <form class="account-form" id="resetForm" novalidate hidden>
+        <p class="account-form__notice">仅限管理员已登记手机号的账户。核对姓名与绑定手机号后设置新密码；重设成功后，所有设备上的登录都会失效。</p>
+        <label class="acc-field">
+          <span>姓名（用户名）</span>
+          <input type="text" id="resetName" name="username" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="管理员登记的姓名">
+        </label>
+        <label class="acc-field">
+          <span>绑定的手机号</span>
+          <input type="tel" id="resetPhone" name="phone" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="开通账号时登记的手机号">
+        </label>
+        <label class="acc-field">
+          <span>新密码</span>
+          <span class="acc-pwd">
+            <input type="password" id="resetPass" name="new-password" maxlength="64" autocomplete="new-password" placeholder="至少 6 位，不能是手机号后六位">
+            <button type="button" class="acc-pwd__eye" data-eye="resetPass" aria-label="显示密码">显示</button>
+          </span>
+        </label>
+        <label class="acc-field">
+          <span>确认新密码</span>
+          <input type="password" id="resetPass2" name="confirm-password" maxlength="64" autocomplete="new-password" placeholder="再输入一次新密码">
+        </label>
+        <p class="acc-error" id="resetErr" role="alert"></p>
+        <button type="submit" class="acc-btn acc-btn--primary acc-btn--block" id="resetSubmit">重设密码</button>
+        <div class="account-auth__links">
+          <button type="button" class="acc-linkbtn" id="resetBack">← 返回登录</button>
+        </div>
+      </form>
+
+      <p class="account-auth__foot">默认密码是绑定手机号的后六位，首次登录后请及时修改。</p>
+    </section>
+
+    <!-- 未登录、但本机有读书会身份时，消息卡放在登录卡下面（和以前一样能看回复消息）。 -->
+    <div class="guest-msg-slot" id="guestMsgSlot"></div>
+
+    <!-- 已登录：左侧子菜单，右侧只显示当前子菜单的内容。 -->
+    <div id="memberView" hidden>
+      <div class="account-shell">
+        <aside class="account-nav" aria-label="个人账户菜单">
+          <div class="account-nav__user">
+            <img id="navAvatar" alt="">
+            <div class="account-nav__who">
+              <b id="navName"></b>
+              <span id="navRole"></span>
+            </div>
+          </div>
+          <nav class="account-nav__list" aria-label="个人账户子菜单">
+            <p class="account-nav__group">账户</p>
+            <a class="account-nav__item" href="#profile" data-panel-link="profile">个人资料</a>
+            <a class="account-nav__item" href="#security" data-panel-link="security">登录密码</a>
+            <a class="account-nav__item" href="#email" data-panel-link="email">绑定邮箱</a>
+            <p class="account-nav__group">互动</p>
+            <a class="account-nav__item" href="#messages" data-panel-link="messages">消息<span class="account-nav__badge" id="navMsgBadge" hidden></span></a>
+            <p class="account-nav__group">更多</p>
+            <a class="account-nav__item" href="#install" data-panel-link="install">安装到桌面</a>
+            <a class="account-nav__item" id="adminLink" href="admin.html" hidden>成员管理</a>
+            <a class="account-nav__item" id="courseAdminLink" href="../pages/admin.html" hidden>报名管理</a>
+            <a class="account-nav__item" id="scripturesLink" href="{{REL}}app/index.html">大正藏经</a>
+            <button type="button" class="account-nav__item account-nav__item--danger" id="logoutBtn">退出登录</button>
+          </nav>
+        </aside>
+
+        <div class="account-content">
+          <div class="account-alert" id="defaultPwdAlert" role="status" hidden>
+            <strong>你正在使用默认密码</strong>
+            <span>默认密码是手机号后六位。请尽快修改密码，改完后其它设备需要重新登录。</span>
+            <button type="button" class="acc-linkbtn" data-goto-panel="security">去修改 →</button>
+          </div>
+
+          <!-- 个人资料 -->
+          <section class="account-card acct-panel" data-panel="profile" hidden aria-labelledby="profTitle">
+            <h2 class="account-card__title" id="profTitle">个人资料</h2>
+            <p class="account-card__lead">姓名就是登录用户名，和绑定手机号一起由管理员登记，不能自行修改。</p>
+            <div class="account-profile__row">
+              <div class="account-avatar">
+                <img id="accountAvatar" alt="我的头像" width="88" height="88">
+                <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="avatarPick">更换头像</button>
+                <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/webp" hidden>
+              </div>
+              <dl class="account-facts">
+                <div>
+                  <dt>姓名（用户名）</dt>
+                  <dd><b id="profName"></b><span class="acc-tag" id="profRole"></span></dd>
+                </div>
+                <div>
+                  <dt>绑定手机</dt>
+                  <dd id="profPhone"></dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <!-- 登录密码 -->
+          <section class="account-card acct-panel" data-panel="security" hidden aria-labelledby="securityTitle">
+            <h2 class="account-card__title" id="securityTitle">登录密码</h2>
+            <p class="account-card__lead">修改后当前浏览器保持登录，其它设备上的登录会失效。</p>
+            <form class="account-form account-form--grid" id="pwdForm" novalidate>
+              <label class="acc-field">
+                <span>原密码</span>
+                <input type="password" id="oldPass" maxlength="64" autocomplete="current-password" placeholder="当前使用的密码">
+              </label>
+              <label class="acc-field">
+                <span>新密码</span>
+                <input type="password" id="newPass" maxlength="64" autocomplete="new-password" placeholder="至少 6 位，不能是手机号后六位">
+              </label>
+              <label class="acc-field">
+                <span>确认新密码</span>
+                <input type="password" id="newPass2" maxlength="64" autocomplete="new-password" placeholder="再输入一次新密码">
+              </label>
+              <p class="acc-error" id="pwdErr" role="alert"></p>
+              <div class="account-form__actions">
+                <button type="submit" class="acc-btn acc-btn--primary" id="pwdSubmit">修改密码</button>
+                <button type="button" class="acc-linkbtn" id="pwdResetLink">忘记原密码？用绑定手机号重设 →</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 绑定邮箱 -->
+          <section class="account-card acct-panel" data-panel="email" hidden aria-labelledby="emailTitle">
+            <h2 class="account-card__title" id="emailTitle">绑定邮箱</h2>
+            <p class="account-card__lead">绑定邮箱后可用于找回密码，手机号仍是你的主要登录凭证。</p>
+            <div class="account-currentemail">
+              <span>当前绑定邮箱</span>
+              <b id="profEmail"></b>
+            </div>
+            <form class="account-email" id="emailForm" novalidate>
+              <div class="account-email__row">
+                <label class="acc-field">
+                  <span>新邮箱</span>
+                  <input type="email" id="emailInput" maxlength="120" autocomplete="email" placeholder="you@example.com">
+                </label>
+                <label class="acc-field">
+                  <span>邮箱验证码</span>
+                  <span class="acc-code">
+                    <input type="text" id="emailCode" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="收到的验证码">
+                    <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="emailSend">获取验证码</button>
+                  </span>
+                </label>
+              </div>
+              <p class="acc-error" id="emailErr" role="alert"></p>
+              <div class="account-email__actions">
+                <button type="submit" class="acc-btn acc-btn--small acc-btn--primary" id="emailSubmit">绑定</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- 读书会消息：放在右侧内容区，和面板一起切换；游客时 JS 会把它挪到登录卡下面 -->
+          <div id="msgSlot">
+            <section class="account-card account-messages acct-panel" id="msgCard" data-panel="messages" hidden aria-labelledby="msgTitle">
+              <div class="account-card__head">
+                <h2 class="account-card__title" id="msgTitle">消息</h2>
+                <button type="button" class="acc-linkbtn" id="msgRefresh">刷新</button>
+              </div>
+              <div class="acc-msg-list" id="msgList"></div>
+            </section>
+          </div>
+
+          <!-- 安装到桌面 -->
+          <section class="account-card acct-panel" data-panel="install" hidden aria-labelledby="installTitle">
+            <h2 class="account-card__title" id="installTitle">安装到桌面</h2>
+            <p class="account-card__lead">把「缠学社」装到电脑桌面或手机主屏幕，打开时是自己的独立窗口，不再显示地址栏，用起来像 App。</p>
+            <p class="account-install__actions"><button type="button" class="acc-btn acc-btn--primary" id="installBtn">安装到桌面</button></p>
+            <p class="account-card__lead">如果当前浏览器不支持一键安装，会按你的设备显示对应的操作步骤。</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
+
+<script>
+  window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
+</script>
+<script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/account.js?v={{ASSET_VER}}"></script>
+</body>
+</html>

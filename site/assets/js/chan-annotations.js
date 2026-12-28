@@ -108,10 +108,11 @@
   }
 
   function savedName() {
-    return load(LS_NAME) || load(TRADE_USER_KEY) || "";
+    // 登录用户的署名以账户姓名为准（姓名就是用户名）；没登录才用本机旧署名。
+    return load(TRADE_USER_KEY) || load(LS_NAME) || "";
   }
 
-  // 注释署名：自动取「我的名字」（头像菜单里设置），没设置就退回账户名 / 匿名
+  // 注释署名：自动取账户姓名（登录名），没登录就退回本机署名 / 匿名
   function displayName() {
     var n = String(savedName() || "")
       .replace(/^@+/, "")

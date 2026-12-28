@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-chart-bg="paper">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -15,10 +15,19 @@
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
 <link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
 <link rel="canonical" href="{{BASE_URL}}/index.html">
+<script>
+  // 走势图背景：样式生效前先读本地偏好，刷新时不会先闪一下默认底色
+  try {
+    var __chartBg = localStorage.getItem('huideng.trade.chartbg');
+    if (__chartBg === 'white' || __chartBg === 'dark' || __chartBg === 'paper') {
+      document.documentElement.setAttribute('data-chart-bg', __chartBg);
+    }
+  } catch (e) {}
+</script>
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/trade.css?v={{ASSET_VER}}">
 </head>
-<body class="page-trade">
+<body class="page-trade" data-pane="trade">
 <a class="skip-link" href="#main">跳到主要内容</a>
 
 {{SITE_NAV}}
@@ -112,6 +121,9 @@
                 </button>
                 <button type="button" class="toolbtn" id="btnShot" title="截图当前走势图（含画线和交易记录）">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3l1.4-2h8.2l1.4 2h3v10h-17z"/><circle cx="12" cy="13" r="3.2"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnBg" aria-haspopup="true" aria-expanded="false" aria-controls="bgPop" aria-label="走势图背景" title="走势图背景：素白 / 墨黑 / 米黄">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>
                 </button>
               </div>
             </div>
@@ -375,6 +387,8 @@
 <div class="ctx line-ctx" id="lineMenu" hidden></div>
 <!-- 力度对比：趋势力度（面积）/ 平均力度 -->
 <div class="ctx force-pop" id="forcePop" hidden></div>
+<!-- 走势图背景：素白 / 墨黑 / 米黄 -->
+<div class="ctx bg-pop" id="bgPop" role="menu" aria-label="走势图背景" hidden></div>
 
 <!-- 直线的价位 / 可见周期 -->
 <div class="modal" id="lineDlg" hidden>
@@ -414,55 +428,23 @@
   </div>
 </div>
 
-<!-- 消息汇总：在交易练习页内弹出，不切到缠论菜单；点「查看原文」才跳转定位 -->
-<section class="msg-panel" id="msgPanel" hidden>
-  <div class="msg-panel__backdrop" id="msgPanelBackdrop"></div>
-  <div class="msg-panel__box" role="dialog" aria-modal="true" aria-labelledby="msgPanelTitle">
-    <div class="msg-panel__head">
-      <h2 id="msgPanelTitle">消息汇总</h2>
-      <button type="button" class="msg-panel__close" id="msgPanelClose" aria-label="关闭消息">×</button>
-    </div>
-    <div class="msg-panel__list" id="msgPanelList"></div>
-  </div>
-</section>
-
-<!-- 登录 / 注册 -->
-<input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp" hidden>
-
+<!-- 登录：账号由管理员统一开通，这里只有登录，不提供注册。
+     点右上角头像进入「个人账户」页，登录 / 改密码 / 换头像 / 绑定邮箱 / 消息都在那里。 -->
 <div class="modal" id="authModal" hidden>
   <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <h2 id="authTitle">同步模拟账户</h2>
-    <p>用燃灯 App 的账号登录，手机和电脑上的模拟账户就是同一份。还没有账号可以直接在这里注册，注册的账号在 App 里也能登录。</p>
-
-    <div class="seg" id="authSeg">
-      <button type="button" data-mode="login" class="is-on">登录</button>
-      <button type="button" data-mode="register">注册</button>
-    </div>
+    <h2 id="authTitle">登录账户</h2>
+    <p>用管理员为你开通的姓名和密码登录，手机和电脑上的模拟账户就是同一份。账号由管理员统一开通，本站不开放注册。</p>
 
     <div class="order" style="padding:14px 0 0">
-      <div class="regOnly" id="regOnly" hidden>
-        <label class="field">
-          <span>邮箱 <em>用来找回密码</em></span>
-          <input type="email" id="aEmail" placeholder="you@example.com" autocomplete="email" maxlength="120">
-        </label>
-        <div class="field">
-          <span>邮箱验证码 <em id="aHint">先填邮箱</em></span>
-          <div class="codeRow">
-            <input type="text" inputmode="numeric" id="aCode" placeholder="6 位验证码" autocomplete="one-time-code" maxlength="8">
-            <button type="button" class="btn btn--ghost btn--code" id="aSend">获取验证码</button>
-          </div>
-        </div>
-      </div>
-
       <label class="field">
-        <span>账号 / 邮箱</span>
-        <input type="text" id="aUser" placeholder="AI 账号名或注册邮箱" autocomplete="username">
+        <span>姓名（用户名）</span>
+        <input type="text" id="aUser" placeholder="管理员登记的姓名" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20">
       </label>
       <label class="field">
         <span>密码</span>
-        <input type="password" id="aPass" placeholder="至少 6 位" autocomplete="current-password">
+        <input type="password" id="aPass" placeholder="首次登录为手机号后六位" autocomplete="current-password" maxlength="64">
       </label>
-      <button type="button" class="linkbtn linkbtn--left" id="btnForgot">忘记密码？</button>
+      <button type="button" class="linkbtn linkbtn--left" id="btnForgot">忘记密码？去个人账户用绑定手机号重设</button>
       <div class="modal__err" id="authErr"></div>
     </div>
 

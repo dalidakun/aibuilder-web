@@ -51,6 +51,7 @@ const COLLECTIONS = [
   "tradeNotes",
   "tradeProfiles",
   "userAccounts",
+  "admins",
 ];
 
 function round(n, digits) {
@@ -1297,13 +1298,18 @@ module.exports = function createTrade(deps) {
     const password = String(event.password || "");
     if (!username) return fail("bad_request");
     if (rateLimited("login")) return fail("rate_limited");
-    // 账号名或邮箱都能登录：App 注册的账号只有 emailKey，网页老账号可能只有 email。
+    // 姓名（用户名）/ 手机号 / 邮箱都能登录：
+    // App 注册的账号只有 emailKey，网页老账号可能只有 email。
     let acc = null;
     if (username.includes("@")) {
       acc = await findAccountByEmail(username);
     }
     if (!acc) acc = await findAccount(username);
+    if (!acc && /^1[3-9]\d{9}$/.test(username)) {
+      acc = await findAccountByPhone(username);
+    }
     if (!acc) return fail("account_not_found");
+    if (acc.disabled === true) return fail("account_disabled");
     if (acc.email && !acc.emailKey) {
       try {
         await bindEmailToAccount(acc, acc.email, acc.uid);
@@ -1313,7 +1319,415 @@ module.exports = function createTrade(deps) {
     if (!checkPassword(acc, password)) return fail("wrong_password");
     const token = await createSession(acc.uid);
     await getOrCreateAccount(acc.uid);
-    return ok({ token, uid: acc.uid, username: acc.username || username });
+    try {
+      await db
+        .collection("userAccounts")
+        .doc(acc._id)
+        .update({ lastLoginAt: Date.now() });
+    } catch (e) {}
+    return ok({
+      token,
+      uid: acc.uid,
+      username: acc.username || username,
+      mustChangePassword: acc.mustChangePassword === true,
+    });
+  }
+
+  // ==================== 个人账户（管理员开通） ====================
+  //
+  // 网站不开放注册：账号由管理员在「成员管理」里添加，
+  // 姓名即用户名，初始密码为绑定手机号的后六位。
+  // 登录后可以用原密码改密码；忘记密码时用「姓名 + 绑定手机号」重设。
+  // 手机号是账号的归属凭证，一个号码只能对应一个账号；密码只存 scrypt 哈希。
+
+  /** 手机号归一化：去空格 / 横线 / +86，必须是大陆 11 位手机号。 */
+  function normalizePhone(raw) {
+    let s = String(raw == null ? "" : raw).replace(/[\s\-()（）]/g, "");
+    if (s.indexOf("+86") === 0) s = s.slice(3);
+    else if (s.indexOf("86") === 0 && s.length === 13) s = s.slice(2);
+    if (!/^1[3-9]\d{9}$/.test(s)) return "";
+    return s;
+  }
+
+  function maskPhone(phone) {
+    const s = String(phone || "");
+    if (s.length < 7) return s;
+    return s.slice(0, 3) + "****" + s.slice(-4);
+  }
+
+  async function findAccountByPhone(phone) {
+    const key = normalizePhone(phone);
+    if (!key) return null;
+    try {
+      const { data } = await db
+        .collection("userAccounts")
+        .where({ phoneKey: key })
+        .limit(1)
+        .get();
+      return data && data[0] ? data[0] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * 成员管理员：admins 集合里登记的 uid，或账号名为 randeng 的第一管理员。
+   * 和 App 的管理员体系共用同一张 admins 表。
+   */
+  async function isMemberAdmin(uid) {
+    if (!uid) return false;
+    try {
+      const { data } = await db
+        .collection("admins")
+        .where({ uid })
+        .limit(1)
+        .get();
+      if (data && data.length) return true;
+    } catch (e) {}
+    try {
+      const acc = await findAccountByUid(uid);
+      return !!(
+        acc && String(acc.username || "").toLowerCase() === "randeng"
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function adminUidMap() {
+    const map = {};
+    try {
+      const { data } = await db.collection("admins").limit(1000).get();
+      for (const a of data || []) {
+        if (a && a.uid) map[a.uid] = true;
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  /** 改密 / 重设 / 停用后让旧会话失效；keepToken 留给「改密后当前设备继续用」。 */
+  async function revokeSessions(uid, keepToken) {
+    try {
+      const { data } = await sessions().where({ uid }).limit(1000).get();
+      for (const s of data || []) {
+        if (keepToken && s._id === keepToken) continue;
+        try {
+          await sessions().doc(s._id).remove();
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function memberView(acc, adminMap) {
+    return {
+      uid: acc.uid || "",
+      username: acc.username || "",
+      phone: String(acc.phone || ""),
+      mustChangePassword: acc.mustChangePassword === true,
+      disabled: acc.disabled === true,
+      isAdmin:
+        !!(adminMap && adminMap[acc.uid]) ||
+        String(acc.username || "").toLowerCase() === "randeng",
+      createdAt: Number(acc.createdAt) || 0,
+      lastLoginAt: Number(acc.lastLoginAt) || 0,
+    };
+  }
+
+  /** 当前登录者看到的「我的账户」概要（不含密码哈希等敏感字段）。 */
+  async function accountView(uid) {
+    const acc = await findAccountByUid(uid);
+    if (!acc) return null;
+    return {
+      uid: acc.uid,
+      username: acc.username || "",
+      phoneMasked: acc.phone ? maskPhone(acc.phone) : "",
+      hasPhone: !!acc.phone,
+      email: acc.email || "",
+      mustChangePassword: acc.mustChangePassword === true,
+      member: acc.member === true,
+      isAdmin: await isMemberAdmin(uid),
+      createdAt: Number(acc.createdAt) || 0,
+      lastLoginAt: Number(acc.lastLoginAt) || 0,
+    };
+  }
+
+  /** 登录状态下修改密码：必须知道原密码，改完保留当前会话、踢掉其它设备。 */
+  async function changePassword(me, token, event) {
+    const oldPassword = String(event.oldPassword || "");
+    const newPassword = String(event.newPassword || "");
+    if (!oldPassword) return fail("bad_request");
+    if (newPassword.length < 6 || newPassword.length > 64) {
+      return fail("invalid_password");
+    }
+    if (rateLimited("pwdchange")) return fail("rate_limited");
+    const acc = await findAccountByUid(me);
+    if (!acc) return fail("account_not_found");
+    if (!checkPassword(acc, oldPassword)) return fail("wrong_password");
+    if (oldPassword === newPassword) return fail("password_unchanged");
+    if (acc.phone && newPassword === String(acc.phone).slice(-6)) {
+      return fail("password_is_default");
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    const ts = Date.now();
+    await db
+      .collection("userAccounts")
+      .doc(acc._id)
+      .update({
+        salt,
+        passwordHash: deps.hashPassword(newPassword, salt),
+        hasPassword: true,
+        mustChangePassword: false,
+        passwordChangedAt: ts,
+        updatedAt: ts,
+      });
+    await revokeSessions(me, token);
+    return ok({ changed: true });
+  }
+
+  /**
+   * 未登录时用「姓名 + 绑定手机号」重设密码。
+   *
+   * 云开发的默认短信验证码通道已于 2026-11-13 下线（见 README），目前没有可用的
+   * 短信服务商，所以这里用「登记在账号上的完整手机号」核对身份，不发送验证码。
+   * 连续输错会短暂锁定，避免被逐个号码试探。
+   */
+  async function resetPasswordByPhone(event) {
+    const username = String(event.username || "").trim().toLowerCase();
+    const phone = normalizePhone(event.phone);
+    const newPassword = String(event.newPassword || "");
+    if (!username || !phone) return fail("bad_request");
+    if (newPassword.length < 6 || newPassword.length > 64) {
+      return fail("invalid_password");
+    }
+    if (rateLimited("pwreset")) return fail("rate_limited");
+
+    const acc = await findAccount(username);
+    if (!acc || !acc.phone) return fail("reset_mismatch");
+    if (acc.disabled === true) return fail("account_disabled");
+
+    const ts = Date.now();
+    const recentFail = ts - (Number(acc.resetFailAt) || 0) < 10 * 60 * 1000;
+    const fails = recentFail ? Number(acc.resetFails) || 0 : 0;
+    if (fails >= 5) return fail("too_many");
+    if (String(acc.phone) !== phone) {
+      try {
+        await db
+          .collection("userAccounts")
+          .doc(acc._id)
+          .update({ resetFails: fails + 1, resetFailAt: ts });
+      } catch (e) {}
+      return fail("reset_mismatch");
+    }
+    if (newPassword === phone.slice(-6)) return fail("password_is_default");
+    if (checkPassword(acc, newPassword)) return fail("password_unchanged");
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    await db
+      .collection("userAccounts")
+      .doc(acc._id)
+      .update({
+        salt,
+        passwordHash: deps.hashPassword(newPassword, salt),
+        hasPassword: true,
+        mustChangePassword: false,
+        passwordChangedAt: ts,
+        resetFails: 0,
+        resetFailAt: 0,
+        updatedAt: ts,
+      });
+    // 密码换了，旧设备上的登录全部作废。
+    await revokeSessions(acc.uid);
+    return ok({ username: acc.username || "", reset: true });
+  }
+
+  // ---------------- 管理员：成员管理 ----------------
+
+  async function adminListMembers(event) {
+    let rows = [];
+    try {
+      const { data } = await db
+        .collection("userAccounts")
+        .where({ member: true })
+        .limit(1000)
+        .get();
+      rows = data || [];
+    } catch (e) {
+      return fail("load_failed");
+    }
+    const q = String(event.q || "").trim().toLowerCase();
+    if (q) {
+      rows = rows.filter(
+        (a) =>
+          String(a.username || "").toLowerCase().includes(q) ||
+          String(a.phone || "").includes(q)
+      );
+    }
+    rows.sort(
+      (a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
+    );
+    const uidMap = await adminUidMap();
+    return ok({
+      members: rows
+        .slice(0, 500)
+        .map((a) => memberView(a, uidMap)),
+      total: rows.length,
+    });
+  }
+
+  async function adminAddMember(event, me) {
+    const username = deps.normalizeUsername(event.username);
+    if (!username) return fail("invalid_username");
+    const phone = normalizePhone(event.phone);
+    if (!phone) return fail("invalid_phone");
+    if (rateLimited("adminadd")) return fail("rate_limited");
+    if (await findAccount(username.toLowerCase())) {
+      return fail("username_taken");
+    }
+    if (await findAccountByPhone(phone)) return fail("phone_taken");
+
+    const newUid = "web_" + crypto.randomBytes(14).toString("hex");
+    const salt = crypto.randomBytes(16).toString("hex");
+    const ts = Date.now();
+    const doc = {
+      username,
+      usernameKey: username.toLowerCase(),
+      uid: newUid,
+      phone,
+      phoneKey: phone,
+      phoneBoundAt: ts,
+      salt,
+      passwordHash: deps.hashPassword(phone.slice(-6), salt),
+      hasPassword: true,
+      member: true,
+      mustChangePassword: true,
+      createdByAdmin: true,
+      createdBy: me,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    await db.collection("userAccounts").add(doc);
+    if (event.admin === true) {
+      try {
+        await db
+          .collection("admins")
+          .add({ uid: newUid, createdBy: me, createdAt: ts });
+      } catch (e) {}
+    }
+    try {
+      await getOrCreateAccount(newUid);
+    } catch (e) {}
+    return ok({
+      member: memberView({ ...doc, uid: newUid }, await adminUidMap()),
+      passwordHint: "手机号后六位",
+    });
+  }
+
+  async function adminUpdateMember(event, me) {
+    const uid = String(event.uid || "").trim();
+    if (!uid) return fail("bad_request");
+    const acc = await findAccountByUid(uid);
+    if (!acc || acc.member !== true) return fail("member_not_found");
+    const patch = {};
+    const ts = Date.now();
+
+    if (event.username !== undefined) {
+      const username = deps.normalizeUsername(event.username);
+      if (!username) return fail("invalid_username");
+      if (username.toLowerCase() !== acc.usernameKey) {
+        const taken = await findAccount(username.toLowerCase());
+        if (taken && taken.uid !== uid) return fail("username_taken");
+        patch.username = username;
+        patch.usernameKey = username.toLowerCase();
+      }
+    }
+
+    if (event.phone !== undefined) {
+      const phone = normalizePhone(event.phone);
+      if (!phone) return fail("invalid_phone");
+      if (phone !== acc.phone) {
+        const taken = await findAccountByPhone(phone);
+        if (taken && taken.uid !== uid) return fail("phone_taken");
+        patch.phone = phone;
+        patch.phoneKey = phone;
+        patch.phoneBoundAt = ts;
+        // 还在用默认密码的账号：换手机号后默认密码跟着变成新号码后六位。
+        // 已经自己改过密码的账号保留原密码，不因为管理员改登记手机号就被重置。
+        if (acc.mustChangePassword === true) {
+          const salt = crypto.randomBytes(16).toString("hex");
+          patch.salt = salt;
+          patch.passwordHash = deps.hashPassword(phone.slice(-6), salt);
+        }
+      }
+    }
+
+    if (event.admin === true || event.admin === false) {
+      const wantAdmin = event.admin === true;
+      if (!wantAdmin && uid === me) return fail("cannot_remove_self_admin");
+      try {
+        const { data } = await db
+          .collection("admins")
+          .where({ uid })
+          .limit(1)
+          .get();
+        if (wantAdmin && !(data && data.length)) {
+          await db
+            .collection("admins")
+            .add({ uid, createdBy: me, createdAt: ts });
+        } else if (!wantAdmin && data && data.length) {
+          await db.collection("admins").where({ uid }).remove();
+        }
+      } catch (e) {
+        return fail("admin_update_failed");
+      }
+    }
+
+    if (Object.keys(patch).length) {
+      patch.updatedAt = ts;
+      await db.collection("userAccounts").doc(acc._id).update(patch);
+      // 默认密码跟着新手机号变了：让旧设备上的登录失效，用新默认密码重新登录。
+      if (patch.passwordHash) await revokeSessions(uid);
+    }
+    const merged = { ...acc, ...patch };
+    return ok({ member: memberView(merged, await adminUidMap()) });
+  }
+
+  async function adminResetMemberPassword(event) {
+    const uid = String(event.uid || "").trim();
+    if (!uid) return fail("bad_request");
+    const acc = await findAccountByUid(uid);
+    if (!acc || acc.member !== true) return fail("member_not_found");
+    if (!acc.phone) return fail("phone_not_bound");
+    const salt = crypto.randomBytes(16).toString("hex");
+    await db
+      .collection("userAccounts")
+      .doc(acc._id)
+      .update({
+        salt,
+        passwordHash: deps.hashPassword(String(acc.phone).slice(-6), salt),
+        hasPassword: true,
+        mustChangePassword: true,
+        passwordChangedAt: 0,
+        resetFails: 0,
+        resetFailAt: 0,
+        updatedAt: Date.now(),
+      });
+    await revokeSessions(uid);
+    return ok({ reset: true, passwordHint: "手机号后六位" });
+  }
+
+  async function adminSetMemberDisabled(event, me) {
+    const uid = String(event.uid || "").trim();
+    if (!uid) return fail("bad_request");
+    const disabled = event.disabled === true;
+    if (disabled && uid === me) return fail("cannot_disable_self");
+    const acc = await findAccountByUid(uid);
+    if (!acc || acc.member !== true) return fail("member_not_found");
+    await db
+      .collection("userAccounts")
+      .doc(acc._id)
+      .update({ disabled, updatedAt: Date.now() });
+    if (disabled) await revokeSessions(uid);
+    return ok({ disabled });
   }
 
   // ---------------- 入口 ----------------
@@ -1467,12 +1881,18 @@ module.exports = function createTrade(deps) {
       // 分享出去的笔记页是公开的：只认 shareId，先于会话校验。
       if (action === "tradeNotePublicGet") return await publicNoteGet(event);
 
-      if (action === "tradeRegister") return await register(event, uid);
+      // 网站不开放注册：账号只能由管理员在「成员管理」里添加。
+      // （App 的 registerWithAccount 是 App 自己的注册入口，不经过这里。）
+      if (action === "tradeRegister") return fail("registration_disabled");
       if (action === "tradeLogin") return await login(event);
+      if (action === "tradeResetPasswordByPhone") {
+        return await resetPasswordByPhone(event);
+      }
 
       // 找回密码时用户还没登录，所以邮箱相关动作先于会话校验；
       // 只有「绑定邮箱」这一路需要登录态。
       if (action === "tradeEmailCode" || action === "tradeEmailConfirm") {
+        if (event.scene === "register") return fail("registration_disabled");
         const needLogin = event.scene !== "reset" && event.scene !== "register";
         const session = needLogin ? await resolveSession(event.token) : null;
         if (action === "tradeEmailCode") return await emailCode(event, session && session.uid);
@@ -1482,6 +1902,15 @@ module.exports = function createTrade(deps) {
       const session = await resolveSession(event.token);
       if (!session) return fail("unauthorized");
       const me = session.uid;
+      const token = String(event.token || "");
+
+      if (action === "tradeLogout") {
+        try {
+          await sessions().doc(token).remove();
+        } catch (e) {}
+        return ok({ loggedOut: true });
+      }
+
       await getOrCreateAccount(me);
 
       // ==================== 网课报名管理（仅管理员） ====================
@@ -1606,6 +2035,30 @@ module.exports = function createTrade(deps) {
         await db.collection("courseSignups").doc(id).remove();
         const referrer = await refreshCourseReferrer(row.referrerPhone);
         return ok({ id, referrer });
+      }
+
+      if (action === "tradeAccountGet") {
+        const account = await accountView(me);
+        if (!account) return fail("account_not_found");
+        return ok({ account });
+      }
+
+      if (action === "tradePasswordChange") {
+        return await changePassword(me, token, event);
+      }
+
+      if (action.indexOf("tradeAdmin") === 0) {
+        if (!(await isMemberAdmin(me))) return fail("forbidden");
+        if (action === "tradeAdminMembers") return await adminListMembers(event);
+        if (action === "tradeAdminMemberAdd") return await adminAddMember(event, me);
+        if (action === "tradeAdminMemberUpdate") return await adminUpdateMember(event, me);
+        if (action === "tradeAdminMemberResetPassword") {
+          return await adminResetMemberPassword(event);
+        }
+        if (action === "tradeAdminMemberSetDisabled") {
+          return await adminSetMemberDisabled(event, me);
+        }
+        return fail("unknown_action");
       }
 
       if (action === "tradeState") {

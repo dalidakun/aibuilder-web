@@ -1,0 +1,929 @@
+/**
+ * 缠学社区（网页社区，原学习提问）。
+ *
+ * - 所有访客都能看帖子 / 提问列表和详情（公开只读）。
+ * - 只有用网页账号会话（tradeSessions 的 token）登录、且是管理员开通的学员
+ *   （userAccounts.member === true）或管理员，才能发提问 / 帖子、回复、点赞。
+ * - 账号 randeng（uid 2083489432081543168）在社区里显示为「李艳坤」+ 角色标签「老师」；
+ *   其他登录账号暂时都是「学员」。byAdmin 仍按原逻辑落库（兼容旧数据），不再作为显示名。
+ * - 内容按 blocks 顺序保存图文混排：text 块是纯文本（前端 textContent 渲染，不解析
+ *   HTML），image 块是浏览器压缩后的 data URL（最多 3 张 / 帖）。content 仍是所有
+ *   text 块拼起来的纯文本（标签筛选 / 热榜 / 摘要用），images 仍是图片顺序数组
+ *   （兼容旧客户端）。旧数据没有 blocks 时按「正文 + 图片」还原。
+ * - qaQuestions 既是提问也是帖子：kind = "question" | "post"（旧数据没有 kind 时
+ *   一律当提问）。帖子 / 提问下面挂 qaReplies，parentId 指向被回复的回复 id
+ *   （空串 = 直接回复主帖），据此组成回复链（参考 App 菩提空间）。
+ * - 列表支持两种排序（qaList 的 sort）：
+ *       latest = 按主帖 createdAt 倒序（最新发布在前，可能还没有回复）
+ *       hot    = 按 replyCount 倒序（回复越多越热；同回复数按 createdAt 倒序）
+ *   热门话题 / 股票榜沿用 App 的累计热度公式：
+ *       score = (4 + viewCount + likeCount*3 + replyCount*5) * (1 + 6/(ageHours+2))
+ *   每个帖子里的每个标签只计一次；话题不含数字、长度最多 24；$股票也最多 24 字，
+ *   且 $ 前一个字符不能是汉字 / 字母 / 数字（和 App 的经文引用边界一致）。
+ *
+ * 动作（都以 qa 开头，交给 index.js 的 qaHandle）：
+ *   qaList   {offset?, limit?, topic?, stock?, sort?} 公开；最新 / 最热 + 回复链
+ *   qaGet    {id}                                     公开
+ *   qaHot    {}                                       公开；热门 $股票 / #话题
+ *   qaView   {id}                                     公开；浏览数 +1
+ *   qaAsk    {token, content, images?, kind?}         学员 / 管理员
+ *   qaReply  {token, questionId, content, images?, parentId?} 学员 / 管理员
+ *   qaLike   {token, id}                              学员 / 管理员；点赞 / 取消（页面不再显示）
+ *   qaInbox  {token}                                  已登录；收到的帖子回复消息
+ *   qaInboxRead {token, id}                           已登录；把一条回复消息标记已读
+ */
+const COLLECTIONS = ["qaQuestions", "qaReplies", "qaQuestionLikes", "qaNotifications"];
+
+const MAX_CONTENT = 2000;
+const MAX_IMAGES = 3;
+const MAX_IMAGE_CHARS = 280000; // 和前端压缩上限对齐（前端 26 万字符 / 张）
+const MAX_TOTAL_IMAGE_CHARS = 820000;
+const MAX_TAG_LEN = 24;
+const MAX_BLOCKS = 30;
+const TEACHER_UID = "2083489432081543168";
+
+let collectionsEnsured = false;
+
+function normalizeKind(raw) {
+  return raw === "post" ? "post" : "question";
+}
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** 社区显示身份：randeng（李艳坤）是老师，其他账号目前都是学员。 */
+function authorRoleFor(uid, name) {
+  if (String(uid || "") === TEACHER_UID) return "teacher";
+  if (String(name || "").trim().toLowerCase() === "randeng") return "teacher";
+  return "student";
+}
+
+// 话题：与 App / 前端高亮规则一致；只从正文取，标题（网页没有标题）不参与。
+const TOPIC_RE = /#([^\s#，。！？,;:!?（）()]+)/g;
+// 股票引用：$股票名；#、$、标点、括号都是边界。
+const STOCK_RE = /\$([^\s#$，。！？,;:!?（）()@\[\]]+)/g;
+// App 的 $经名 引用规则：标记前不能紧贴汉字 / 字母 / 数字（避免把长词误当引用）。
+const BEFORE_RE = /[0-9A-Za-z\u4e00-\u9fa5]/;
+
+/** 正文里所有 #话题（原样：可能含数字、可能超过 24 字；热榜会再过滤）。 */
+function topicTokens(text) {
+  const out = [];
+  const s = String(text || "");
+  const re = new RegExp(TOPIC_RE.source, "g");
+  let m;
+  while ((m = re.exec(s)) !== null) out.push(m[1]);
+  return out;
+}
+
+/** 正文里所有合法的 $股票（与热榜 / 筛选口径一致）。 */
+function stockTokens(text) {
+  const out = [];
+  const s = String(text || "");
+  const re = new RegExp(STOCK_RE.source, "g");
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const before = m.index > 0 ? s.charAt(m.index - 1) : "";
+    if (before && BEFORE_RE.test(before)) continue;
+    out.push(m[1]);
+  }
+  return out;
+}
+
+function hotTagOk(name, isStock) {
+  if (!name || name.length > MAX_TAG_LEN) return false;
+  if (!isStock && /\d/.test(name)) return false; // 数字开头的话题不入榜（同 App）
+  return true;
+}
+
+/** 标签累计热度（与 App 菩提空间 getHotDiscussions 的公式一致）。 */
+function tagHeat(q, now) {
+  const ageHours = Math.max(0, (now - (num(q.createdAt) || now)) / 3600000);
+  const engagement =
+    4 + num(q.viewCount) + num(q.likeCount) * 3 + num(q.replyCount) * 5;
+  return engagement * (1 + 6 / (ageHours + 2));
+}
+
+module.exports = function createQuestions(deps) {
+  const db = deps.db;
+  const ok = deps.ok;
+  const fail = deps.fail;
+
+  const questions = () => db.collection("qaQuestions");
+  const replies = () => db.collection("qaReplies");
+  const likes = () => db.collection("qaQuestionLikes");
+  const notifications = () => db.collection("qaNotifications");
+  const sessions = () => db.collection("tradeSessions");
+
+  async function ensureCollections() {
+    if (collectionsEnsured) return;
+    for (const name of COLLECTIONS) {
+      try {
+        await db.createCollection(name);
+      } catch (e) {
+        // 已存在或无权限都继续，后面真实读写会暴露问题。
+      }
+    }
+    collectionsEnsured = true;
+  }
+
+  // ---------------- 会话 / 账号 ----------------
+
+  /** tradeSessions 是网页登录的会话表（_id = token），和 trade.js 共用。 */
+  async function resolveSession(token) {
+    if (!token || typeof token !== "string" || token.length < 20) return null;
+    try {
+      const { data } = await sessions().doc(token).get();
+      const s = data && data[0];
+      if (!s) return null;
+      if (Number(s.expiresAt) < Date.now()) {
+        try {
+          await sessions().doc(token).remove();
+        } catch (e) {}
+        return null;
+      }
+      return s;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function optionalUid(event) {
+    if (!event || !event.token) return "";
+    const s = await resolveSession(event.token);
+    return s ? String(s.uid || "") : "";
+  }
+
+  async function findAccount(uid) {
+    if (!uid) return null;
+    try {
+      const { data } = await db
+        .collection("userAccounts")
+        .where({ uid })
+        .limit(1)
+        .get();
+      return data && data[0] ? data[0] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** 管理员：admins 集合登记的 uid，或账号名 randeng（和 trade.js / App 一致）。 */
+  async function isAdminUid(uid) {
+    if (!uid) return false;
+    try {
+      const { data } = await db
+        .collection("admins")
+        .where({ uid })
+        .limit(1)
+        .get();
+      if (data && data.length) return true;
+    } catch (e) {}
+    const acc = await findAccount(uid);
+    return !!(acc && String(acc.username || "").toLowerCase() === "randeng");
+  }
+
+  function canParticipate(acc, admin) {
+    return admin === true || !!(acc && acc.member === true);
+  }
+
+  // ---------------- 校验 / 频率 ----------------
+
+  function cleanContent(raw) {
+    const content = String(raw == null ? "" : raw)
+      .replace(/\r\n?/g, "\n")
+      .trim();
+    if (content.length > MAX_CONTENT) return { error: "too_long" };
+    return { content };
+  }
+
+  function cleanImages(raw) {
+    if (raw == null) return { images: [] };
+    if (!Array.isArray(raw)) return { error: "bad_image" };
+    if (raw.length > MAX_IMAGES) return { error: "too_many_images" };
+    const images = [];
+    let total = 0;
+    for (const it of raw) {
+      const s = String(it == null ? "" : it);
+      if (!/^data:image\/(jpeg|png|webp);base64,/i.test(s)) {
+        return { error: "bad_image" };
+      }
+      if (s.length > MAX_IMAGE_CHARS) return { error: "image_too_large" };
+      total += s.length;
+      if (total > MAX_TOTAL_IMAGE_CHARS) return { error: "image_too_large" };
+      images.push(s);
+    }
+    return { images };
+  }
+
+  /**
+   * 图文混排的 blocks：text / image 按前端编辑器里的顺序。校验规则和旧字段一致
+   * （所有 text 合计 ≤2000 字，image ≤3 张、单张 / 合计上限同 cleanImages）。
+   */
+  function cleanBlocks(raw) {
+    if (!Array.isArray(raw)) return { error: "bad_block" };
+    if (raw.length > MAX_BLOCKS) return { error: "too_long" };
+    const blocks = [];
+    let textTotal = 0;
+    let imageTotal = 0;
+    let imageCount = 0;
+    for (const it of raw) {
+      if (!it || typeof it !== "object") return { error: "bad_block" };
+      if (it.type === "text") {
+        const text = String(it.text == null ? "" : it.text)
+          .replace(/\r\n?/g, "\n")
+          .trim();
+        if (!text) continue;
+        textTotal += text.length;
+        if (textTotal > MAX_CONTENT) return { error: "too_long" };
+        blocks.push({ type: "text", text });
+      } else if (it.type === "image") {
+        const src = String(it.src == null ? "" : it.src);
+        if (!/^data:image\/(jpeg|png|webp);base64,/i.test(src)) {
+          return { error: "bad_image" };
+        }
+        imageCount += 1;
+        if (imageCount > MAX_IMAGES) return { error: "too_many_images" };
+        if (src.length > MAX_IMAGE_CHARS) return { error: "image_too_large" };
+        imageTotal += src.length;
+        if (imageTotal > MAX_TOTAL_IMAGE_CHARS) return { error: "image_too_large" };
+        blocks.push({ type: "image", src });
+      } else {
+        return { error: "bad_block" };
+      }
+    }
+    if (!blocks.length) return { error: "empty_content" };
+    const textBlocks = blocks.filter((b) => b.type === "text").map((b) => b.text);
+    const imageBlocks = blocks.filter((b) => b.type === "image").map((b) => b.src);
+    return {
+      blocks,
+      content: textBlocks.join("\n"),
+      images: imageBlocks,
+    };
+  }
+
+  /** 新客户端传 blocks；旧客户端仍传 content + images，统一转成 blocks 保存。 */
+  function parseContentPayload(event) {
+    if (Array.isArray(event.blocks)) return cleanBlocks(event.blocks);
+    const c = cleanContent(event.content);
+    if (c.error) return { error: c.error };
+    const img = cleanImages(event.images);
+    if (img.error) return { error: img.error };
+    if (!c.content && !img.images.length) return { error: "empty_content" };
+    const blocks = [];
+    if (c.content) blocks.push({ type: "text", text: c.content });
+    for (const src of img.images) blocks.push({ type: "image", src });
+    return { blocks, content: c.content, images: img.images };
+  }
+
+  // 进程内频控，和 trade.js 的做法一致（冷启动会清零，配合云函数配额够用）。
+  const buckets = new Map();
+  function rateLimited(key, max, windowMs) {
+    const now = Date.now();
+    let list = buckets.get(key);
+    if (!list) {
+      list = [];
+      buckets.set(key, list);
+    }
+    while (list.length && now - list[list.length - 1] > windowMs) list.pop();
+    if (buckets.size > 5000) buckets.clear();
+    if (list.length >= max) return true;
+    list.unshift(now);
+    return false;
+  }
+
+  // ---------------- 读全量（社区内容量小，内存里做热度排序 / 标签聚合） ----------------
+
+  async function loadAll(factory) {
+    let all = [];
+    let skip = 0;
+    while (all.length < 20000) {
+      let batch = [];
+      try {
+        const r = await factory().orderBy("createdAt", "desc").skip(skip).limit(1000).get();
+        batch = r.data || [];
+      } catch (e) {
+        try {
+          const r = await factory().skip(skip).limit(1000).get();
+          batch = r.data || [];
+        } catch (e2) {
+          if (skip === 0) throw e2;
+          break;
+        }
+      }
+      all = all.concat(batch);
+      if (batch.length < 1000) break;
+      skip += 1000;
+    }
+    return all;
+  }
+
+  async function loadQuestions() {
+    const rows = await loadAll(questions);
+    return rows.filter((q) => q && q.deleted !== true);
+  }
+
+  async function loadReplies() {
+    try {
+      const rows = await loadAll(replies);
+      return rows.filter((r) => r && r.deleted !== true);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** 帖子 / 回复里显示用户本人的头像（tradeProfiles 文档 _id = uid，avatar 是 data URL）。 */
+  async function loadAvatars(uids) {
+    const unique = [];
+    const seen = new Set();
+    for (const raw of uids || []) {
+      const uid = String(raw || "");
+      if (!uid || seen.has(uid)) continue;
+      seen.add(uid);
+      unique.push(uid);
+    }
+    const map = {};
+    await Promise.all(unique.map(async (uid) => {
+      try {
+        const d = await db.collection("tradeProfiles").doc(uid).get();
+        const rec = d.data && d.data[0];
+        if (rec && rec.avatar) map[uid] = String(rec.avatar);
+      } catch (e) {}
+    }));
+    return map;
+  }
+
+  // ---------------- 返回结构 ----------------
+
+  function excerptOf(content) {
+    const s = String(content || "");
+    return s.length > 220 ? s.slice(0, 220) + "…" : s;
+  }
+
+  /** 存库的 blocks；旧数据没有 blocks 时按旧布局「正文在前、图片在后」还原。 */
+  function storedBlocks(row) {
+    let list = [];
+    if (Array.isArray(row.blocks) && row.blocks.length) {
+      list = row.blocks;
+    } else {
+      if (row.content) list.push({ type: "text", text: String(row.content) });
+      for (const src of row.images || []) list.push({ type: "image", src: String(src) });
+    }
+    const out = [];
+    for (const b of list) {
+      if (!b || typeof b !== "object") continue;
+      if (b.type === "image") {
+        if (b.src) out.push({ type: "image", src: String(b.src) });
+      } else if (b.type === "text" || b.text != null) {
+        const text = String(b.text == null ? "" : b.text);
+        if (text) out.push({ type: "text", text });
+      }
+    }
+    return out;
+  }
+
+  function questionSummary(q, extra) {
+    extra = extra || {};
+    const content = String(q.content || "");
+    return Object.assign(
+      {
+        id: q._id,
+        kind: normalizeKind(q.kind),
+        authorUid: q.authorUid || "",
+        authorName: q.authorName || "",
+        authorRole: authorRoleFor(q.authorUid, q.authorName),
+        authorAvatar: "",
+        content,
+        excerpt: excerptOf(content),
+        blocks: storedBlocks(q),
+        imageCount: Array.isArray(q.images) ? q.images.length : 0,
+        replyCount: num(q.replyCount),
+        coachReplied: q.coachReplied === true,
+        likeCount: num(q.likeCount),
+        viewCount: num(q.viewCount),
+        liked: extra.liked === true,
+        createdAt: num(q.createdAt),
+        lastReplyAt: num(q.lastReplyAt),
+      },
+      extra
+    );
+  }
+
+  /** 列表里用的回复（不带图片 data URL，只给数量）；详情用 full=true。 */
+  function replyView(r, opts) {
+    opts = opts || {};
+    if (opts.full) {
+      return {
+        id: r._id,
+        authorUid: r.authorUid || "",
+        authorName: r.authorName || "",
+        authorRole: authorRoleFor(r.authorUid, r.authorName),
+        authorAvatar: "",
+        byAdmin: r.byAdmin === true,
+        content: r.content || "",
+        blocks: storedBlocks(r),
+        images: Array.isArray(r.images) ? r.images : [],
+        imageCount: Array.isArray(r.images) ? r.images.length : 0,
+        parentId: String(r.parentId || ""),
+        createdAt: num(r.createdAt),
+      };
+    }
+    return {
+      id: r._id,
+      authorUid: r.authorUid || "",
+      authorName: r.authorName || "",
+      authorRole: authorRoleFor(r.authorUid, r.authorName),
+      byAdmin: r.byAdmin === true,
+      content: r.content || "",
+      blocks: storedBlocks(r),
+      imageCount: Array.isArray(r.images) ? r.images.length : 0,
+      parentId: String(r.parentId || ""),
+      createdAt: num(r.createdAt),
+    };
+  }
+
+  function sortRepliesAsc(rows) {
+    return rows.slice().sort((a, b) => {
+      const d = num(a.createdAt) - num(b.createdAt);
+      return d !== 0 ? d : String(a._id || "").localeCompare(String(b._id || ""));
+    });
+  }
+
+  // ---------------- 动作 ----------------
+
+  function requestedFilter(event) {
+    const topic = String(event.topic || "").trim().slice(0, 50);
+    const stock = String(event.stock || "").trim().slice(0, 50);
+    if (topic) return { type: "topic", name: topic };
+    if (stock) return { type: "stock", name: stock };
+    return null;
+  }
+
+  function hasFilterTag(q, filter, childReplies) {
+    if (!filter) return true;
+    const texts = [String(q.content || "")];
+    for (const r of childReplies || []) texts.push(String(r.content || ""));
+    const content = texts.join("\n");
+    if (filter.type === "topic") {
+      return topicTokens(content).indexOf(filter.name) >= 0;
+    }
+    return stockTokens(content).indexOf(filter.name) >= 0;
+  }
+
+  async function likedSetFor(uid) {
+    if (!uid) return new Set();
+    try {
+      const res = await likes().where({ uid }).limit(1000).get();
+      return new Set((res.data || []).map((x) => String(x.questionId || "")));
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  async function listQuestions(event) {
+    const filter = requestedFilter(event);
+    let rows = await loadQuestions();
+    // 回复里的 #话题 / $股票 也算这条内容的相关讨论（和热榜聚合口径一致）。
+    const allReplies = await loadReplies();
+    const byQuestion = new Map();
+    for (const r of allReplies) {
+      const qid = String(r.questionId || "");
+      if (!byQuestion.has(qid)) byQuestion.set(qid, []);
+      byQuestion.get(qid).push(r);
+    }
+    rows = rows.filter((q) =>
+      hasFilterTag(q, filter, byQuestion.get(String(q._id || "")) || [])
+    );
+
+    const sort = event.sort === "hot" ? "hot" : (event.sort === "all" ? "all" : "latest");
+    rows.sort((a, b) => {
+      if (sort === "hot") {
+        // 最热 = 回复次数多的在前；回复数相同再按发布 / 最后回复的新旧。
+        const r = num(b.replyCount) - num(a.replyCount);
+        if (r !== 0) return r;
+        const lr = num(b.lastReplyAt) - num(a.lastReplyAt);
+        if (lr !== 0) return lr;
+      }
+      if (sort === "all") {
+        // 全部：最近有动静（新发布或新回复）的排前面。
+        const ta = Math.max(num(a.createdAt), num(a.lastReplyAt));
+        const tb = Math.max(num(b.createdAt), num(b.lastReplyAt));
+        if (tb !== ta) return tb - ta;
+      }
+      // 最新 = 只看主帖原始发布时间（不是最后回复时间）；未回复的新帖也在最上面。
+      const t = num(b.createdAt) - num(a.createdAt);
+      return t !== 0 ? t : String(b._id || "").localeCompare(String(a._id || ""));
+    });
+
+    const total = rows.length;
+    const offset = Math.max(0, Math.floor(Number(event.offset) || 0));
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(event.limit) || 20)));
+    const pageRows = rows.slice(offset, offset + limit);
+
+    const uid = await optionalUid(event);
+    const liked = await likedSetFor(uid);
+
+    const items = pageRows.map((q) => {
+      const out = questionSummary(q, { liked: liked.has(String(q._id || "")) });
+      out.replies = sortRepliesAsc(byQuestion.get(String(q._id || "")) || []).map((r) => replyView(r));
+      return out;
+    });
+    const avatarIds = [];
+    for (const it of items) {
+      avatarIds.push(it.authorUid);
+      for (const r of it.replies || []) avatarIds.push(r.authorUid);
+    }
+    const avatars = await loadAvatars(avatarIds);
+    for (const it of items) {
+      it.authorAvatar = avatars[it.authorUid] || "";
+      for (const r of it.replies || []) r.authorAvatar = avatars[r.authorUid] || "";
+    }
+
+    return ok({
+      items,
+      total,
+      hasMore: offset + items.length < total,
+      sort,
+      filter: filter ? { type: filter.type, name: filter.name } : null,
+    });
+  }
+
+  async function getQuestion(event) {
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("question_not_found");
+    let q = null;
+    try {
+      const doc = await questions().doc(id).get();
+      q = doc.data && doc.data[0];
+    } catch (e) {
+      return fail("question_not_found");
+    }
+    if (!q || q.deleted === true) return fail("question_not_found");
+
+    let rrows = [];
+    try {
+      const res = await replies().where({ questionId: id }).limit(500).get();
+      rrows = res.data || [];
+    } catch (e) {}
+    rrows = sortRepliesAsc(rrows.filter((r) => r && r.deleted !== true));
+
+    const uid = await optionalUid(event);
+    let liked = false;
+    if (uid) {
+      try {
+        const lr = await likes()
+          .where({ uid, questionId: id })
+          .limit(1)
+          .get();
+        liked = !!(lr.data && lr.data.length);
+      } catch (e) {}
+    }
+
+    const question = Object.assign(questionSummary(q, { liked }), {
+      images: Array.isArray(q.images) ? q.images : [],
+    });
+    const replyViews = rrows.map((r) => replyView(r, { full: true }));
+    const avatarIds = [question.authorUid].concat(replyViews.map((r) => r.authorUid));
+    const avatars = await loadAvatars(avatarIds);
+    question.authorAvatar = avatars[question.authorUid] || "";
+    for (const r of replyViews) r.authorAvatar = avatars[r.authorUid] || "";
+    return ok({ question, replies: replyViews });
+  }
+
+  async function askQuestion(event, uid, acc, admin) {
+    if (!canParticipate(acc, admin)) return fail("not_member");
+    if (!acc) return fail("account_not_found");
+    if (acc.disabled === true) return fail("account_disabled");
+    const c = parseContentPayload(event);
+    if (c.error) return fail(c.error);
+    if (rateLimited("qa-ask:" + uid, 10, 10 * 60 * 1000)) {
+      return fail("rate_limited");
+    }
+    const ts = Date.now();
+    const added = await questions().add({
+      authorUid: uid,
+      authorName: acc.username || "",
+      kind: normalizeKind(event.kind),
+      content: c.content,
+      images: c.images,
+      blocks: c.blocks,
+      createdAt: ts,
+      updatedAt: ts,
+      lastReplyAt: 0,
+      replyCount: 0,
+      coachReplied: false,
+      likeCount: 0,
+      viewCount: 0,
+      deleted: false,
+    });
+    return ok({ id: added.id, createdAt: ts, kind: normalizeKind(event.kind) });
+  }
+
+  async function replyQuestion(event, uid, acc, admin) {
+    if (!canParticipate(acc, admin)) return fail("not_member");
+    if (!acc) return fail("account_not_found");
+    if (acc.disabled === true) return fail("account_disabled");
+    const questionId = String(event.questionId || "").trim();
+    if (!questionId || questionId.length > 128) return fail("bad_request");
+    let q = null;
+    try {
+      const doc = await questions().doc(questionId).get();
+      q = doc.data && doc.data[0];
+    } catch (e) {}
+    if (!q || q.deleted === true) return fail("question_not_found");
+
+    // parentId：回复某一条回复（为空 = 直接回复主帖）。
+    let parentId = String(event.parentId || "").trim();
+    let parentAuthorUid = "";
+    let parentAuthorName = "";
+    if (parentId) {
+      if (parentId.length > 128) return fail("reply_not_found");
+      let parent = null;
+      try {
+        const pd = await replies().doc(parentId).get();
+        parent = pd.data && pd.data[0];
+      } catch (e) {}
+      if (
+        !parent ||
+        parent.deleted === true ||
+        String(parent.questionId || "") !== questionId
+      ) {
+        return fail("reply_not_found");
+      }
+      parentAuthorUid = String(parent.authorUid || "");
+      parentAuthorName = String(parent.authorName || "");
+    }
+
+    const c = parseContentPayload(event);
+    if (c.error) return fail(c.error);
+    if (rateLimited("qa-reply:" + uid, 60, 10 * 60 * 1000)) {
+      return fail("rate_limited");
+    }
+
+    const ts = Date.now();
+    const added = await replies().add({
+      questionId,
+      parentId,
+      authorUid: uid,
+      authorName: acc.username || "",
+      content: c.content,
+      images: c.images,
+      blocks: c.blocks,
+      byAdmin: admin === true,
+      createdAt: ts,
+      deleted: false,
+    });
+    const patch = {
+      replyCount: (num(q.replyCount) || 0) + 1,
+      lastReplyAt: ts,
+      updatedAt: ts,
+    };
+    if (admin === true) patch.coachReplied = true;
+    try {
+      await questions().doc(questionId).update(patch);
+    } catch (e) {
+      console.error("[qa] update replyCount failed:", e && e.message ? e.message : e);
+    }
+
+    // 只给「被回复的那条内容」的作者发回复消息：直接回复主帖 → 主帖作者；回复某条回复 → 那条回复的作者。
+    // 自己回复自己不提醒；coachReplied / byAdmin 仅保留数据，不在用户名后显示任何「已回复」提示。
+    const recipientUid = parentId
+      ? (parentAuthorUid || String(q.authorUid || ""))
+      : String(q.authorUid || "");
+    if (recipientUid && recipientUid !== uid) {
+      try {
+        await notifications().add({
+          recipientUid,
+          actorUid: uid,
+          actorName: acc.username || "",
+          questionId,
+          replyId: added.id,
+          parentId: parentId || "",
+          replyToName: parentId ? parentAuthorName : String(q.authorName || ""),
+          content: c.content ? c.content.slice(0, 180) : (c.images.length ? "[图片]" : ""),
+          imageCount: c.images.length,
+          createdAt: ts,
+          read: false,
+        });
+      } catch (e) {
+        console.error("[qa] create reply notification failed:", e && e.message ? e.message : e);
+      }
+    }
+    return ok({ id: added.id, createdAt: ts, byAdmin: admin === true, parentId });
+  }
+
+  async function viewQuestion(event) {
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("question_not_found");
+    let q = null;
+    try {
+      const doc = await questions().doc(id).get();
+      q = doc.data && doc.data[0];
+    } catch (e) {}
+    if (!q || q.deleted === true) return fail("question_not_found");
+    const next = num(q.viewCount) + 1;
+    try {
+      await questions().doc(id).update({ viewCount: next });
+    } catch (e) {}
+    return ok({ id, viewCount: next });
+  }
+
+  async function likeQuestion(event, uid, acc, admin) {
+    if (!canParticipate(acc, admin)) return fail("not_member");
+    if (!acc) return fail("account_not_found");
+    if (acc.disabled === true) return fail("account_disabled");
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("bad_request");
+    let q = null;
+    try {
+      const doc = await questions().doc(id).get();
+      q = doc.data && doc.data[0];
+    } catch (e) {}
+    if (!q || q.deleted === true) return fail("question_not_found");
+
+    let existing = null;
+    try {
+      const lr = await likes().where({ uid, questionId: id }).limit(1).get();
+      existing = lr.data && lr.data[0];
+    } catch (e) {}
+    let liked;
+    try {
+      if (existing) {
+        if (existing._id) await likes().doc(existing._id).remove();
+        liked = false;
+      } else {
+        await likes().add({ uid, questionId: id, createdAt: Date.now() });
+        liked = true;
+      }
+    } catch (e) {
+      return fail("server_error");
+    }
+    const count = Math.max(0, num(q.likeCount) + (liked ? 1 : -1));
+    try {
+      await questions().doc(id).update({ likeCount: count, updatedAt: Date.now() });
+    } catch (e) {}
+    return ok({ liked, likeCount: count });
+  }
+
+  /** 当前登录账号收到的「回复了我的帖子 / 回复」消息（只给被回复内容的作者）。 */
+  async function inbox(uid) {
+    let rows = [];
+    try {
+      const res = await notifications().where({ recipientUid: uid }).limit(300).get();
+      rows = res.data || [];
+    } catch (e) {
+      return fail("load_failed");
+    }
+    rows = rows
+      .filter((n) => n && String(n.recipientUid || "") === uid && n.read !== true)
+      .sort((a, b) => num(b.createdAt) - num(a.createdAt))
+      .slice(0, 100);
+    const avatars = await loadAvatars(rows.map((n) => n.actorUid));
+    return ok({
+      items: rows.map((n) => ({
+        id: n._id,
+        questionId: n.questionId || "",
+        replyId: n.replyId || "",
+        parentId: n.parentId || "",
+        actorUid: n.actorUid || "",
+        actorName: n.actorName || "",
+        actorRole: authorRoleFor(n.actorUid, n.actorName),
+        actorAvatar: avatars[n.actorUid] || "",
+        content: n.content || "",
+        imageCount: num(n.imageCount),
+        createdAt: num(n.createdAt),
+      })),
+    });
+  }
+
+  async function inboxRead(event, uid) {
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("bad_request");
+    let n = null;
+    try {
+      const d = await notifications().doc(id).get();
+      n = d.data && d.data[0];
+    } catch (e) {}
+    if (!n || String(n.recipientUid || "") !== uid) return fail("not_found");
+    try {
+      await notifications().doc(id).update({ read: true, readAt: Date.now() });
+    } catch (e) {
+      return fail("server_error");
+    }
+    return ok({ id, read: true });
+  }
+
+  /** 右上角头像角标用：只读当前账号未读的社区回复消息条数。 */
+  async function unreadCount(uid) {
+    let rows = [];
+    try {
+      const res = await notifications().where({ recipientUid: uid }).limit(1000).get();
+      rows = res.data || [];
+    } catch (e) {
+      return fail("load_failed");
+    }
+    let count = 0;
+    for (const n of rows) {
+      if (n && String(n.recipientUid || "") === uid && n.read !== true) count += 1;
+    }
+    return ok({ count });
+  }
+
+  async function hotDiscussions() {
+    const now = Date.now();
+    let rows = await loadQuestions();
+    // 话题 / 股票榜也把回复内容算进去（回复是社区讨论的一部分）；每个帖子只计一次。
+    let allReplies = await loadReplies();
+    const repliesByQ = new Map();
+    for (const r of allReplies) {
+      const qid = String(r.questionId || "");
+      if (!repliesByQ.has(qid)) repliesByQ.set(qid, []);
+      repliesByQ.get(qid).push(r);
+    }
+    const topics = new Map();
+    const stocks = new Map();
+
+    function addTag(map, name, score, createdAt) {
+      let cur = map.get(name);
+      if (!cur) {
+        cur = { name, score: 0, posts: 0, last: 0 };
+        map.set(name, cur);
+      }
+      cur.score += score;
+      cur.posts += 1;
+      if (createdAt > cur.last) cur.last = createdAt;
+    }
+
+    for (const q of rows) {
+      if (q.kind === "announcement") continue;
+      const createdAt = num(q.createdAt) || now;
+      const ageHours = Math.max(0, (now - createdAt) / 3600000);
+      const engagement =
+        4 + num(q.viewCount) + num(q.likeCount) * 3 + num(q.replyCount) * 5;
+      const score = engagement * (1 + 6 / (ageHours + 2));
+      // 主帖 + 回复的文本一起参与标签聚合；每个标签在同一帖子内去重。
+      const texts = [String(q.content || "")];
+      for (const r of repliesByQ.get(String(q._id || "")) || []) {
+        texts.push(String(r.content || ""));
+      }
+      const text = texts.join("\n");
+      const seenT = new Set();
+      for (const t of topicTokens(text)) {
+        if (seenT.has(t) || !hotTagOk(t, false)) continue;
+        seenT.add(t);
+        addTag(topics, t, score, createdAt);
+      }
+      const seenS = new Set();
+      for (const s of stockTokens(text)) {
+        if (seenS.has(s) || !hotTagOk(s, true)) continue;
+        seenS.add(s);
+        addTag(stocks, s, score, createdAt);
+      }
+    }
+
+    function top(map) {
+      return [...map.values()]
+        .sort((a, b) => b.score - a.score || b.last - a.last)
+        .map((x) => ({
+          name: x.name,
+          posts: x.posts,
+          score: Math.round(x.score * 10) / 10,
+        }));
+    }
+
+    return ok({ stocks: top(stocks), topics: top(topics), updatedAt: now });
+  }
+
+  /**
+   * 返回 undefined 表示不是 qa* 动作，交给 index.js 原来的 switch。
+   */
+  return async function handle(action, event) {
+    if (typeof action !== "string" || action.indexOf("qa") !== 0) return undefined;
+    try {
+      await ensureCollections();
+      if (action === "qaList") return await listQuestions(event);
+      if (action === "qaGet") return await getQuestion(event);
+      if (action === "qaHot") return await hotDiscussions(event);
+      if (action === "qaView") return await viewQuestion(event);
+
+      const session = await resolveSession(event.token);
+      if (!session) return fail("unauthorized");
+      const uid = String(session.uid || "");
+      if (!uid) return fail("unauthorized");
+      const acc = await findAccount(uid);
+      const admin = await isAdminUid(uid);
+
+      if (action === "qaAsk") return await askQuestion(event, uid, acc, admin);
+      if (action === "qaReply") return await replyQuestion(event, uid, acc, admin);
+      if (action === "qaLike") return await likeQuestion(event, uid, acc, admin);
+      if (action === "qaInbox") return await inbox(uid);
+      if (action === "qaInboxRead") return await inboxRead(event, uid);
+      if (action === "qaUnread") return await unreadCount(uid);
+      return fail("unknown_action");
+    } catch (e) {
+      console.error("[qa] error:", action, e && e.stack ? e.stack : e);
+      return fail("server_error");
+    }
+  };
+};

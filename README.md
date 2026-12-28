@@ -24,6 +24,8 @@
 | `site/chan.template.html` + `site/data/chan-lessons.json` | 缠论读书会（108 课），含右上角整屏教学白板 |
 | `site/legal.template.html` + `site/data/legal/*.md` | 隐私政策 / 用户协议 |
 | `site/site.config.json` | 站点配置：域名、备案号、下载路径、云环境、接口凭证、导航 |
+| `site/account/`、`site/assets/account.css`、`site/assets/js/account*.js` | 个人账户页（`/account/`）：所有页面右上角头像的入口，登录 / 改密 / 换头像 / 绑定邮箱 / 读书会消息 / 退出 / 安装到桌面都在这里；「大正藏经」链接紧挨在「退出登录」上面，点击独立页面打开；「缠学社区」「模拟练习」只在顶部菜单，不在个人账户重复；`/account/admin.html` 是管理员用的「成员管理」。详见 `docs/个人账户.md` |
+| `site/questions/`、`site/assets/qa.css`、`site/assets/js/qa-common.js`、`questions.js`、`question-detail.js` | 缠学社区（`/questions/`，顶部一级菜单第三项，参考 App 菩提空间）：顶部只有一个米白输入框（和主题同色系；添加图片、提示和更小的发布按钮都在框内底行；提示语「请在这里提问或者发帖，擅用$股票和#话题，方便查看」，不区分提问 / 帖子，无外层卡片包裹；图文混排编辑器：图片插在光标处、下方自动出现新文字块可继续写，发布后按同样的图文顺序显示）；列表是紧凑卡片（72px 小图缩略、只预览第一个文字块（最多 2 行）、只显示「回复 / 浏览」两个图标指标，没有点赞和右下角回复 / 查看详情；用户名后有 老师 / 教练 / 学员 身份标签（randeng 显示「李艳坤」+ 老师，其他账号都是学员），头像用用户本人的头像（没有上传过就用默认图标，不再用首字母）；帖子之间只用分割线、详情页无卡片边框；被回复内容的作者会在个人账户「消息」里收到回复消息，点正文进详情）；发帖成功不跳转、不刷新，原地在最新列表顶部显示）；下面三个按钮「全部 / 最新 / 最热」（全部按最近动态，最新按主帖发布时间，最热按回复次数）；顶部介绍、页脚均已去掉；输入框顶部显示按讨论热度排序的全部股票 / 话题胶囊；回复用 `parentId` 串成带连线的多级回复链（默认只显示第一级，点父回复展开下级）；任何访客可看，登录的学员 / 管理员可发帖、回复（点赞接口保留但页面不显示）；用户名后标注 老师 / 教练 / 学员（randeng → 李艳坤 + 老师），被回复者在个人账户「消息」里收到回复消息；输入框支持草稿自动保存 / Ctrl+S（顶部浮出「已保存」）、全屏输入、Ctrl+Z 撤销 / Ctrl+Y 重做、粘贴截图、添加 / 拖入图片，图片点击可放大到原始尺寸。详见 `docs/缠学社区.md` |
 | `site/release.json` | 当前发布的版本信息（版本号 / versionCode / 日期 / 说明 / 包大小与 sha256） |
 | `site/changelog.json` | 更新日志数据源 |
 | `site/dist/` | 构建产物（已 gitignore，部署的就是它） |
@@ -34,7 +36,7 @@
 | `tools/audit_board_dupes.py` | 用同花顺 Key 全量复核：257 个细分板块有没有股票落在多个板块、二级板块是否等于其三级并集 |
 | `tools/update_site.py` | 发版：收 APK → 写版本信息 → 构建 → 部署 → 回源验证 |
 | `tools/extract_chan.py`、`extract_chan_mobi.py` | 从 Word 抽缠论 108 课到 `site/data/` |
-| `tools/site_check.py`、`trade_page_test.js`、`note_api_test.js`、`test-badge-api.js` | 页面 / 接口自检 |
+| `tools/site_check.py`、`trade_page_test.js`、`note_api_test.js`、`test-badge-api.js`、`account_api_test.js`、`qa_api_test.js` | 页面 / 接口自检（`node tools\account_api_test.js` 是个人账户自检，`node tools\qa_api_test.js` 是缠学社区自检，都用内存假数据库） |
 | `docs/` | 官网设计文档 |
 
 ## 常用命令
@@ -42,6 +44,12 @@
 ```powershell
 # 只改网页：重建 site/dist（不部署）
 python tools\build_site.py --sync
+
+# 个人账户云函数自检（内存假数据库，不连云端）
+node tools\account_api_test.js
+
+# 缠学社区云函数自检（内存假数据库，不连云端）
+node tools\qa_api_test.js
 
 # 发新版：App 那边 flutter build apk --release 之后
 python tools\update_site.py --apk ..\5-huideng_apk\build\app\outputs\flutter-apk\app-release.apk --version 3.5.3+39 --notes "修复……"
@@ -55,8 +63,11 @@ python tools\update_site.py --apk <apk> --version 3.5.3+39 --no-deploy
 tcb hosting deploy site/dist -e randeng-d8gs968w22a3d98e8
 tcb hosting deploy site/dist huideng -e randeng-d8gs968w22a3d98e8
 
-# 部署云函数（改完 cloudfunctions/api 之后）
-tcb fn code update api --dir cloudfunctions/api -e randeng-d8gs968w22a3d98e8
+# 部署云函数（改完 cloudfunctions/api 之后；要先进到函数目录，
+# 当前 CLI 3.8.5 在根目录传 --dir 会把整个仓库打包）
+Push-Location cloudfunctions\api
+tcb fn code update api --dir . -e randeng-d8gs968w22a3d98e8
+Pop-Location
 ```
 
 构建需要本机 Python 3，可选 `Pillow`（页面截图转 JPG）和 `segno`（下载二维码）。
@@ -76,10 +87,14 @@ tcb fn code update api --dir cloudfunctions/api -e randeng-d8gs968w22a3d98e8
 - A股比价页（菜单名「选股工具」）：不再有总览页，`site/stocks/index.html` 只做 `/stocks/` → `/stocks/compare/#mid` 跳转；短线走势类型 `site/stocks/short/index.html`；中线临界点 / 个股性价比 / 板块潜力共用 `site/stocks/compare/index.html`（`#mid` / `#stock` / `#sector`）；`site/stocks/sector/index.html` 只做旧地址跳转 + `site/assets/{stocks.css,js/stocks.js,data/stock-boards.json,data/stock-initials.json}`，
   短线走势类型左侧板块显示日线 / 周线偏离与 |日线偏离| × |周线偏离| 强度，右侧列成分股；中线临界点左侧改成按「主板 / 创业板 / 科创板 + 日线 / 周线」分区的股票偏离度（先选分区再选周期，一次只算一份，当天缓存、可暂停 / 断点续算）、右侧是选中个股同周期的 K 线（和双击弹窗同一套），板块潜力仍是板块 ÷ 沪深300 曲线；个股性价比左侧只显示板块名，右侧是财务指标表；板块工具共用 257 个细分板块、固定 MA250；比价表右键置顶/取消置顶/移到底部/移回上方；个股双击看不复权走势（短线走势类型 / 个股性价比都带 5 年指标，默认折叠）；左侧栏可折叠；板块 / 个股都支持名称、代码、拼音首字母搜索，个股首字母索引由 `tools/build_stock_initials.py` 生成；数据源与缓存见 `docs/A股比价网页版.md`
 - 首页左右轨道：`site/index.html` 的 `stocksPane` + `site/assets/js/trade.js` 的 `PANES`（选股工具作为第四页）
-- 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `SIDE_SUBMENUS` / `NAV_CURRENT`（新增页面或子菜单时一起改）；**手机端（≤760px）三个主入口自动变成底部 App 式导航**（`render_side` 生成的 `.bottomnav`，样式在 `site/assets/site.css`），顶部只留 logo 和账户；「缠中说禅」下有三个子菜单：**股票108课** / **选股工具**（二级菜单，内含短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力四个工具，桌面鼠标移入「选股工具」时在右侧单独面板展开）/ **网课报名**（`site/pages/index.html`），桌面鼠标悬停展开（下拉与「缠中说禅」四字左对齐），点「缠中说禅」默认和点「股票108课」一样跳到 108 课；**手机端点底部「缠中说禅」会从底部往上弹出这三个入口（`.navsheet`，点「选股工具」进入单独的工具面板），点名字直接进对应页面**；左侧 logo 是 `site/assets/site-logo.png`（手机只露左边圆形标），账户头像在右侧边缘
+- 个人账户：所有页面右上角头像都直接链到 `/account/index.html`（有未读回复时头像右上角显示数字角标）（`tools/build_site.py` 的 `ACCOUNT_LINK` / `ACCOUNT_AVATAR_SCRIPT`），**没有头像下拉菜单**；原来的登录 / 我的账户 / 绑定邮箱 / 消息 / 安装到桌面 / 退出登录都搬进了 `site/account/` 这一页。登录后是**左侧子菜单 + 右侧只显示对应内容**的两栏布局（`#profile` / `#security` / `#email` / `#messages` / `#install`，窄屏变横向标签条；成员管理仅管理员可见）。网站不开放注册：管理员在 `/account/admin.html` 添加成员（姓名 = 用户名，初始密码 = 手机号后六位），成员登录后可用原密码改密，或用「姓名 + 绑定手机号」重设密码。云函数动作在 `cloudfunctions/api/trade.js` 的「个人账户（管理员开通）」一段，详见 `docs/个人账户.md`；管理员 = `admins` 集合里的 uid，或账号名 `randeng`（线上已有）
+- 缠学社区（原「学习提问」）：`/questions/index.html` 是**顶部一级菜单第三项**（手机底部导航第三项），参考 App 菩提空间 —— **不显示 App 的「话题 / 推荐 / 关注」栏目，也不显示顶部标题 / 介绍 / 返回个人账户和页脚**；输入框顶部有按讨论热度排序的全部股票 / 话题胶囊；页面滚动后右上角有回到顶部的悬浮箭头。下面是**米白输入框**（和整体米黄同色系；添加图片、提示和更小的发布按钮都在框内底行；提示语「请在这里提问或者发帖，擅用$股票和#话题，方便查看」，不区分提问 / 帖子、无外层卡片包裹），是**图文混排编辑器**（图片插在光标处、下方自动出现新文字块可继续写），直接发布；发布后详情页按 `blocks` 的文字 → 图片 → 文字原顺序显示全文与大图；下面是**全部帖子**（微信 / 推特式紧凑卡片：72px 小图缩略、只预览第一个文字块（最多 2 行）、只显示「回复 / 浏览」两个图标指标，没有点赞和右下角回复 / 查看详情；用户名后有 老师 / 教练 / 学员 身份标签（randeng 显示「李艳坤」+ 老师，其他账号都是学员），头像用用户本人的头像（没有上传过就用默认图标，不再用首字母）；帖子之间只用分割线、详情页无卡片边框；被回复内容的作者会在个人账户「消息」里收到回复消息，点正文即进详情）；发帖成功不跳转、不刷新，原地在最新列表顶部显示并清空输入框，可切换 **最新**（主帖 `createdAt` 新的在前，哪怕还没人回复）/ **最热**（`replyCount` 回复次数多的在前），另有刷新图标 / 加载更多。正文里的 `$股票` / `#话题` 仍可点击按标签筛选（筛选页顶部输入框提示语为「请在这里输入内容」，发布时自动在正文前补当前 `$股票` / `#话题` 标识，已有同名标签不重复）；每条内容下方是回复链：`.qa-node__rail::after` 画头像竖线，`parentId` 指向被回复的回复、显示「回复 @某人」；详情页桌面端左栏显示原帖、右栏上面是回复输入框、下面是多级回复链（第一级默认显示，点父回复展开下级；两栏更宽、各自可独立滚动，左栏滚动条到右栏的间距已收紧；窄屏上下排列），可以回复主帖或点某条回复进行回复。任何访客可看，登录的学员 / 管理员可发帖、回复（点赞接口保留但页面不显示）；用户名后标注 老师 / 教练 / 学员（randeng → 李艳坤 + 老师），被回复者在个人账户「消息」里收到回复消息。输入框支持草稿自动保存 / Ctrl+S（顶部浮出「已保存」）、全屏输入、Ctrl+Z 撤销 / Ctrl+Y 重做；共用 `site/assets/js/qa-common.js` 的 composer：粘贴截图 / 添加图片 / 拖入图片（最多 3 张，长边 1800px 压缩），点击图片打开 `#qaViewer` 可放大到原始尺寸；`qaHot` 接口和聚合逻辑仍保留但首页不显示热门块；云函数在 `cloudfunctions/api/questions.js`（`qa*` 动作），详见 `docs/缠学社区.md`
+- 大正藏经：不再占主菜单；个人账户左侧「退出登录」上面有「大正藏经」链接，点击**直接跳独立页面** `/app/index.html`（不再是右侧 iframe / 面板）。`/app/index.html` 现在可以直接独立打开（不再跳回首页）；旧的 `/index.html#app` 链接会跳到 `/app/index.html`。个人账户里不再放「缠学社区」「模拟练习」入口（和顶部菜单重复）
+- 首页走势图背景：右上角截图按钮后面的半圆按钮可选素白 / 墨黑 / 米黄（默认，没选过就是米黄），存 `localStorage["huideng.trade.chartbg"]`；顶部菜单栏、浮在图上的交易面板 / 持仓小卡片、右侧 TRADE 自选竖条及展开后的右侧面板、手机自选星标和弹层也跟着换色（顶部只在首页交易这一轨）。颜色集中在 `site/assets/js/trade.js` 的 `CHART_BG_LIST`，CSS 在 `site/assets/trade.css` 末尾；截图的底色也跟着当前主题走
+- 顶部导航：`tools/build_site.py` 的 `SIDE_LINKS` / `SIDE_ICONS` / `SIDE_SUBMENUS` / `NAV_CURRENT` / `NAV_SUB`（新增页面或子菜单时一起改）；**手机端（≤760px）三个主入口（模拟练习 / 缠中说禅 / 缠学社区）自动变成底部 App 式导航**（`render_side` 生成的 `.bottomnav`，样式在 `site/assets/site.css`），顶部只留 logo 和账户；一级菜单只有三个，**「缠中说禅」带下拉子菜单：股票108课 / 选股工具 / 网课报名**，其中「选股工具」再向右展开四个工具：短线走势类型 / 中线临界点 / 个股性价比 / 板块潜力，桌面悬停、触屏点一下展开；**手机端点底部「缠中说禅」从底部弹出同一组入口（`.navsheet`），点「选股工具」再展开四个工具名**；左侧 logo 是 `site/assets/site-logo.png`（手机只露左边圆形标），账户头像在右侧边缘。**「缠学社区」的图标不是线条 SVG，而是用 `ml1.png` 的 alpha 做的 mask（`site/assets/community-icon.png`，`ICON_MASKS`），颜色由 `currentColor` 跟随菜单文字**（默认 / 悬停 / 当前页 / 手机底部导航选中自动换色）
 - 安装到桌面（PWA）：`tools/build_site.py` 的 `pwa_manifest()` / `pwa_sw_js()` 生成 `manifest.json` 与 `sw.js`，
   构建末尾由 `inject_pwa()` 给所有页面注入 manifest、安装脚本和 iOS 主屏幕 meta；
-  交互在 `site/assets/js/pwa.js`，头像菜单里的入口在 `TRADE_ACCOUNT_SIDE`（`data-act="install"`）。
+  交互在 `site/assets/js/pwa.js`，入口是个人账户页「更多 → 安装到桌面」（`#installBtn`）。
   装到桌面后的名称取 `site.config.json` 的 `pwaName` / `pwaShortName`（现在是「缠学社」，站点文案里的 `siteName` 仍是「燃灯」）。
   安装图标由 `write_pwa_icons()` 从 `site/assets/app-icon.png` 现场生成：`icon-192/512.png` 是抠掉黑底、保留圆角并留 4% 边距的桌面图标，
   `icon-maskable-512.png` 给 Android、`icon-180.png` 给 iOS 主屏幕（apple-touch-icon）；换图标只换 `app-icon.png`，重跑构建即可。

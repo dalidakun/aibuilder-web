@@ -1,0 +1,385 @@
+/* 成员管理（/account/admin.html）：只对管理员开放。
+ * 管理员在这里添加学员账号（姓名 + 手机号），初始密码是手机号后六位；
+ * 还能改名 / 改手机号 / 设管理员 / 重置默认密码 / 停用或启用。 */
+(function () {
+  'use strict';
+
+  var C = window.AccountCommon;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var S = {
+    me: null,
+    members: [],
+    total: 0,
+    q: '',
+    editing: '',
+    searchTimer: 0,
+    loadSeq: 0
+  };
+
+  function h(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function on(id, ev, fn) {
+    var el = $(id);
+    if (el) el.addEventListener(ev, fn);
+  }
+
+  // ---------------------------------------------------------------- 权限门
+
+  function gateButton(text, href, primary) {
+    var a = h('a', 'acc-btn ' + (primary ? 'acc-btn--primary' : 'acc-btn--ghost'), text);
+    a.href = href;
+    return a;
+  }
+
+  function showGate(kind) {
+    $('adminGate').hidden = false;
+    $('adminApp').hidden = true;
+    var title = $('gateTitle');
+    var text = $('gateText');
+    var actions = $('gateActions');
+    actions.innerHTML = '';
+    if (kind === 'login') {
+      title.textContent = '请先登录';
+      text.textContent = '成员管理只对管理员开放，请先用你的管理员账号登录。';
+      actions.appendChild(gateButton('去登录', 'index.html?next=admin', true));
+      actions.appendChild(gateButton('回到首页', (C.CFG.rel || '') + 'index.html', false));
+    } else if (kind === 'forbidden') {
+      title.textContent = '仅管理员可见';
+      text.textContent = '当前账号没有管理成员的权限。如果你应该是管理员，请用管理员账号登录，或联系站点管理员。';
+      actions.appendChild(gateButton('返回个人账户', 'index.html', true));
+      actions.appendChild(gateButton('回到首页', (C.CFG.rel || '') + 'index.html', false));
+    } else {
+      title.textContent = '加载失败';
+      text.textContent = '暂时无法确认你的登录状态，请检查网络后重试。';
+      var retry = h('button', 'acc-btn acc-btn--primary', '重新加载');
+      retry.type = 'button';
+      retry.addEventListener('click', function () { window.location.reload(); });
+      actions.appendChild(retry);
+      actions.appendChild(gateButton('返回个人账户', 'index.html', false));
+    }
+  }
+
+  function showApp() {
+    $('adminGate').hidden = true;
+    $('adminApp').hidden = false;
+  }
+
+  // ---------------------------------------------------------------- 数据
+
+  function loadMembers() {
+    S.loadSeq += 1;
+    var seq = S.loadSeq;
+    return C.api('tradeAdminMembers', { q: S.q }).then(function (j) {
+      if (seq !== S.loadSeq) return;
+      S.members = j.members || [];
+      S.total = Number(j.total) || 0;
+      renderStats();
+      renderList();
+    }).catch(function (e) {
+      if (seq !== S.loadSeq) return;
+      if (e && e.code === 'unauthorized') {
+        C.clearLogin();
+        showGate('login');
+        return;
+      }
+      if (e && e.code === 'forbidden') {
+        showGate('forbidden');
+        return;
+      }
+      C.toast(C.msgOf(e && e.code));
+    });
+  }
+
+  function stat(label, value) {
+    var wrap = h('span', '', label + ' ');
+    wrap.appendChild(h('b', '', String(value)));
+    return wrap;
+  }
+
+  function renderStats() {
+    var box = $('adminStats');
+    if (!box) return;
+    box.innerHTML = '';
+    var usesDefault = 0;
+    var disabled = 0;
+    S.members.forEach(function (m) {
+      if (m.mustChangePassword) usesDefault += 1;
+      if (m.disabled) disabled += 1;
+    });
+    box.appendChild(stat('成员', S.total));
+    box.appendChild(stat('使用默认密码', usesDefault));
+    box.appendChild(stat('已停用', disabled));
+  }
+
+  function metaItem(label, value) {
+    var span = h('span', '', label + ' ');
+    span.appendChild(h('b', '', value == null || value === '' ? '—' : String(value)));
+    return span;
+  }
+
+  function field(labelText, name, value, opts) {
+    opts = opts || {};
+    var label = h('label', 'acc-field');
+    label.appendChild(h('span', '', labelText));
+    var input = document.createElement('input');
+    input.type = opts.type || 'text';
+    input.name = name;
+    input.value = value == null ? '' : String(value);
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    if (opts.maxlength) input.maxLength = opts.maxlength;
+    if (opts.inputmode) input.inputMode = opts.inputmode;
+    if (opts.placeholder) input.placeholder = opts.placeholder;
+    label.appendChild(input);
+    return label;
+  }
+
+  function editNode(m) {
+    var form = h('form', 'admin-member__edit');
+    form.noValidate = true;
+    form.appendChild(field('姓名（用户名）', 'username', m.username, { maxlength: 20 }));
+    form.appendChild(field('手机号', 'phone', m.phone, {
+      type: 'tel', inputmode: 'numeric', maxlength: 13, placeholder: '11 位手机号'
+    }));
+
+    var checkLabel = h('label', 'acc-check');
+    var check = document.createElement('input');
+    check.type = 'checkbox';
+    check.name = 'admin';
+    check.checked = !!m.isAdmin;
+    if (S.me && m.uid === S.me.uid) {
+      // 自己不能取消自己的管理员权限，服务端也会拦
+      check.disabled = true;
+      check.checked = true;
+    }
+    checkLabel.appendChild(check);
+    checkLabel.appendChild(document.createTextNode(
+      (S.me && m.uid === S.me.uid) ? '管理员（不能取消自己的管理员权限）' : '设为管理员（可进入本页管理其他成员）'
+    ));
+    form.appendChild(checkLabel);
+
+    var note = h('p', 'account-card__lead', '如果这位成员还在用默认密码，修改手机号后默认密码会变成新手机号的后六位；已经自己改过密码的则保留原密码。');
+    note.style.marginTop = '0';
+    form.appendChild(note);
+
+    var err = h('p', 'acc-error');
+    err.setAttribute('data-role', 'edit-error');
+    form.appendChild(err);
+
+    var acts = h('div', 'account-form__actions');
+    var save = h('button', 'acc-btn acc-btn--small acc-btn--primary', '保存');
+    save.type = 'submit';
+    var cancel = h('button', 'acc-btn acc-btn--small acc-btn--ghost', '取消');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () {
+      S.editing = '';
+      renderList();
+    });
+    acts.appendChild(save);
+    acts.appendChild(cancel);
+    form.appendChild(acts);
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      saveEdit(m, form, save, err);
+    });
+    return form;
+  }
+
+  function memberNode(m) {
+    var card = h('article', 'admin-member' + (m.disabled ? ' is-off' : ''));
+    card.setAttribute('data-uid', m.uid);
+
+    var head = h('div', 'admin-member__head');
+    head.appendChild(h('span', 'admin-member__name', m.username || '（未命名）'));
+    var tags = h('span', 'admin-member__tags');
+    if (S.me && m.uid === S.me.uid) tags.appendChild(h('span', 'acc-tag', '你'));
+    if (m.isAdmin) tags.appendChild(h('span', 'acc-tag acc-tag--admin', '管理员'));
+    if (m.disabled) tags.appendChild(h('span', 'acc-tag', '已停用'));
+    if (m.mustChangePassword) tags.appendChild(h('span', 'acc-tag', '默认密码'));
+    head.appendChild(tags);
+    card.appendChild(head);
+
+    var meta = h('div', 'admin-member__meta');
+    meta.appendChild(metaItem('手机', m.phone));
+    meta.appendChild(metaItem('添加', C.fmtDate(m.createdAt)));
+    meta.appendChild(metaItem('最近登录', m.lastLoginAt ? C.fmtDate(m.lastLoginAt) : '从未登录'));
+    card.appendChild(meta);
+
+    if (S.editing === m.uid) {
+      card.appendChild(editNode(m));
+      return card;
+    }
+
+    var acts = h('div', 'admin-member__acts');
+    var edit = h('button', 'is-primary', '编辑');
+    edit.type = 'button';
+    edit.addEventListener('click', function () {
+      S.editing = m.uid;
+      renderList();
+    });
+    var reset = h('button', '', '重置为默认密码');
+    reset.type = 'button';
+    reset.addEventListener('click', function () { resetPassword(m); });
+    var toggle = h('button', m.disabled ? '' : 'is-danger', m.disabled ? '启用账号' : '停用账号');
+    toggle.type = 'button';
+    toggle.addEventListener('click', function () { toggleDisabled(m); });
+    acts.appendChild(edit);
+    acts.appendChild(reset);
+    acts.appendChild(toggle);
+    card.appendChild(acts);
+    return card;
+  }
+
+  function renderList() {
+    var list = $('memberList');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!S.members.length) {
+      list.appendChild(h('p', 'admin-empty', S.q
+        ? '没有找到匹配的成员。'
+        : '还没有成员，先在上方添加第一位成员吧。'));
+      return;
+    }
+    S.members.forEach(function (m) { list.appendChild(memberNode(m)); });
+    if (S.editing) {
+      var input = list.querySelector('.admin-member__edit input[name="username"]');
+      if (input) input.focus();
+    }
+  }
+
+  // ---------------------------------------------------------------- 操作
+
+  function saveEdit(m, form, saveBtn, err) {
+    var username = String(form.querySelector('input[name="username"]').value || '').trim();
+    var phone = String(form.querySelector('input[name="phone"]').value || '').replace(/[\s\-()（）]/g, '');
+    var admin = !!form.querySelector('input[name="admin"]').checked;
+    err.textContent = '';
+    if (!username) { err.textContent = '请填写姓名（用户名）'; return; }
+    if (!/^1[3-9]\d{9}$/.test(phone)) { err.textContent = '请填写正确的 11 位手机号'; return; }
+    saveBtn.disabled = true;
+    saveBtn.textContent = '保存中…';
+    C.api('tradeAdminMemberUpdate', {
+      uid: m.uid,
+      username: username,
+      phone: phone,
+      admin: admin
+    }).then(function (j) {
+      S.editing = '';
+      C.toast('已保存「' + ((j.member && j.member.username) || username) + '」');
+      return loadMembers();
+    }).catch(function (e) {
+      err.textContent = C.msgOf(e && e.code);
+      saveBtn.disabled = false;
+      saveBtn.textContent = '保存';
+    });
+  }
+
+  function resetPassword(m) {
+    if (!window.confirm(
+      '把「' + m.username + '」的密码重置为绑定手机号的后六位？\n' +
+      '重置后该成员在所有设备上都需要用新密码重新登录。'
+    )) return;
+    C.api('tradeAdminMemberResetPassword', { uid: m.uid }).then(function () {
+      C.toast('已把「' + m.username + '」的密码重置为手机号后六位');
+      return loadMembers();
+    }).catch(function (e) {
+      C.toast(C.msgOf(e && e.code));
+    });
+  }
+
+  function toggleDisabled(m) {
+    var disable = !m.disabled;
+    if (disable && !window.confirm(
+      '停用「' + m.username + '」后，该成员将无法登录，所有设备上的登录都会失效。\n确定停用吗？'
+    )) return;
+    C.api('tradeAdminMemberSetDisabled', { uid: m.uid, disabled: disable }).then(function () {
+      C.toast(disable ? '已停用「' + m.username + '」' : '已启用「' + m.username + '」');
+      return loadMembers();
+    }).catch(function (e) {
+      C.toast(C.msgOf(e && e.code));
+    });
+  }
+
+  function addSubmit(e) {
+    e.preventDefault();
+    var name = String($('addName').value || '').trim();
+    var phone = String($('addPhone').value || '').replace(/[\s\-()（）]/g, '');
+    var admin = !!$('addAdmin').checked;
+    var err = $('addErr');
+    err.textContent = '';
+    if (!name) { err.textContent = '请填写姓名（用户名）'; $('addName').focus(); return; }
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      err.textContent = '请填写正确的 11 位手机号';
+      $('addPhone').focus();
+      return;
+    }
+    var btn = $('addSubmit');
+    btn.disabled = true;
+    btn.textContent = '添加中…';
+    C.api('tradeAdminMemberAdd', { username: name, phone: phone, admin: admin }).then(function (j) {
+      var who = (j.member && j.member.username) || name;
+      $('addName').value = '';
+      $('addPhone').value = '';
+      $('addAdmin').checked = false;
+      C.toast('已添加「' + who + '」；初始密码是手机号后六位');
+      return loadMembers();
+    }).catch(function (e2) {
+      err.textContent = C.msgOf(e2 && e2.code);
+    }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '添加成员';
+    });
+  }
+
+  function bind() {
+    on('addForm', 'submit', addSubmit);
+    on('reloadBtn', 'click', function () { loadMembers(); });
+    on('memberSearch', 'input', function () {
+      clearTimeout(S.searchTimer);
+      S.searchTimer = setTimeout(function () {
+        S.q = String($('memberSearch').value || '').trim();
+        S.editing = '';
+        loadMembers();
+      }, 280);
+    });
+  }
+
+  function init() {
+    bind();
+    if (!C.readLS(C.TOKEN_KEY)) {
+      showGate('login');
+      return;
+    }
+    C.api('tradeAccountGet').then(function (j) {
+      S.me = j.account || null;
+      if (!S.me) {
+        C.clearLogin();
+        showGate('login');
+        return;
+      }
+      if (!S.me.isAdmin) {
+        showGate('forbidden');
+        return;
+      }
+      showApp();
+      loadMembers();
+    }).catch(function (e) {
+      if (e && e.code === 'unauthorized') {
+        C.clearLogin();
+        showGate('login');
+      } else {
+        showGate('error');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

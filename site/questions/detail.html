@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="page-qa-doc">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>讨论详情 · 缠学社区 · {{SITE_NAME}}</title>
+<meta name="description" content="缠学社区讨论详情：提问、帖子、回复链和图片查看，学员和教练都可以查看和回复。">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#E9DFC7">
+<link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/qa.css?v={{ASSET_VER}}">
+</head>
+<body class="page-account page-qa page-community page-qa-detail">
+<a class="skip-link" href="#qaMain">跳到主要内容</a>
+
+{{SITE_NAV}}
+
+<main class="account-main" id="qaMain">
+  <div class="account-wrap">
+    <h1 class="sr-only">讨论详情</h1>
+
+    <div class="qa-detail-grid" id="detailGrid">
+      <section class="account-card qa-detail-card qa-detail-main" id="questionCard" aria-label="原帖子">
+        <p class="qa-empty">正在加载讨论…</p>
+      </section>
+
+      <section class="account-card qa-reply-panel qa-detail-side" id="replyCard" hidden aria-label="回复">
+        <span id="replyForm" class="qa-anchor" aria-hidden="true"></span>
+        <div class="qa-reply-target" id="replyTarget" hidden></div>
+        <div class="qa-reply-host" id="replyHost"></div>
+        <div class="qa-reply-list-head">
+          <h3 class="qa-reply-list-title">全部回复</h3>
+          <span class="qa-tag" id="replyCount"></span>
+        </div>
+        <div class="qa-reply-list" id="replyList" aria-label="回复列表"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
+
+<script>
+  window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
+</script>
+<script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/qa-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/question-detail.js?v={{ASSET_VER}}"></script>
+</body>
+</html>

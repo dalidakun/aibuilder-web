@@ -2,15 +2,8 @@
 <html lang="zh-CN" class="page-app">
 <head>
 <meta charset="UTF-8">
-<script>
-/* 这个页面只作为首页 #app 视图的 iframe 内容存在。
-   直接打开 /app/index.html 时合并回 /index.html#app，避免一个页面两个地址。 */
-(function () {
-  if (window.self === window.top) {
-    location.replace('../index.html#app');
-  }
-})();
-</script>
+<!-- 大正藏经从主菜单移入个人账户子页面，也在个人账户里以 iframe 嵌入。
+     直接打开 /app/index.html 时就是独立一页（旧分享链接仍可用），不再跳回首页 #app。 -->
 <script>if(window.self!==window.top)document.documentElement.classList.add('is-embedded');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{SITE_NAME}} · 大正藏经</title>
@@ -20,11 +13,11 @@
 <meta property="og:title" content="{{SITE_NAME}} · 大正藏经">
 <meta property="og:description" content="世间所有的困惑，都能在佛经中找到答案。">
 <meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
-<meta property="og:url" content="{{BASE_URL}}/index.html#app">
+<meta property="og:url" content="{{BASE_URL}}/app/index.html">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon.png">
 <link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
-<link rel="canonical" href="{{BASE_URL}}/index.html#app">
+<link rel="canonical" href="{{BASE_URL}}/app/index.html">
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 </head>
 <body>

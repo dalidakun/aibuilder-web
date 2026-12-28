@@ -64,7 +64,8 @@
   }
 
   function savedName() {
-    return readLS(LS_NAME) || readLS(TRADE_USER_KEY) || "";
+    // 登录用户的署名以账户姓名为准（姓名就是用户名）；没登录才用本机旧署名。
+    return readLS(TRADE_USER_KEY) || readLS(LS_NAME) || "";
   }
 
   /* -------------------------------------------------------------- 状态 */

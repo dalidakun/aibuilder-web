@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>成员管理 · {{SITE_NAME}}</title>
+<meta name="description" content="管理员添加、编辑、重置密码、停用或恢复学员账户。">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#E9DFC7">
+<link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
+</head>
+<body class="page-account page-account-admin">
+<a class="skip-link" href="#adminMain">跳到主要内容</a>
+
+{{SITE_NAV}}
+
+<main class="account-main" id="adminMain">
+  <div class="account-wrap">
+    <header class="account-head">
+      <p class="account-eyebrow">ACCOUNT · ADMIN</p>
+      <h1>成员管理</h1>
+      <p>添加学员账号、重置默认密码、停用或恢复账号。<a class="acc-linkbtn" href="index.html">← 返回个人账户</a></p>
+    </header>
+
+    <div class="admin-gate" id="adminGate" hidden>
+      <h2 id="gateTitle">请先登录</h2>
+      <p id="gateText"></p>
+      <div class="admin-gate__actions" id="gateActions"></div>
+    </div>
+
+    <div id="adminApp" hidden>
+      <section class="account-card" aria-labelledby="addTitle">
+        <h2 class="account-card__title" id="addTitle">添加成员</h2>
+        <p class="account-card__lead">姓名就是登录用户名，不能与其他账号重复；初始密码是绑定手机号的后六位。添加后请把姓名、手机号和初始密码告诉成员，并提醒首次登录后修改密码。</p>
+        <form class="admin-add" id="addForm" novalidate>
+          <label class="acc-field">
+            <span>姓名（用户名）</span>
+            <input type="text" id="addName" maxlength="20" autocomplete="off" spellcheck="false" placeholder="2-20 位中文、字母、数字或下划线">
+          </label>
+          <label class="acc-field">
+            <span>手机号</span>
+            <input type="tel" id="addPhone" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="11 位手机号">
+          </label>
+          <button type="submit" class="acc-btn acc-btn--primary" id="addSubmit">添加成员</button>
+          <label class="acc-check">
+            <input type="checkbox" id="addAdmin"> 设为管理员（可进入本页管理其他成员）
+          </label>
+          <p class="acc-error" id="addErr" role="alert"></p>
+        </form>
+      </section>
+
+      <section class="account-card" aria-labelledby="listTitle">
+        <div class="account-card__head">
+          <h2 class="account-card__title" id="listTitle">成员列表</h2>
+          <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="reloadBtn">刷新</button>
+        </div>
+        <div class="admin-toolbar">
+          <input type="search" id="memberSearch" placeholder="搜索姓名或手机号" autocomplete="off" aria-label="搜索成员">
+        </div>
+        <div class="admin-stats" id="adminStats"></div>
+        <div class="admin-list" id="memberList"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer__inner">
+      <div>
+        <div class="footer__brand">
+          <img src="{{REL}}assets/icon.png" alt="" width="24" height="24">
+          <span>{{SITE_NAME}}</span>
+        </div>
+        <p class="footer__about">{{TAGLINE}}</p>
+      </div>
+      <ul class="footer__links">
+        <li><a href="{{REL}}index.html">首页</a></li>
+        <li><a href="{{REL}}privacy.html">隐私政策</a></li>
+        <li><a href="{{REL}}terms.html">用户协议</a></li>
+      </ul>
+      <div class="footer__contact">
+        <a href="mailto:{{CONTACT_EMAIL}}">联系我们</a>
+        <div>邮箱：{{CONTACT_EMAIL}}</div>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <span>© {{YEAR}} {{SITE_NAME}}</span>
+      <span class="footer__beian">{{BEIAN_HTML}}</span>
+    </div>
+  </div>
+</footer>
+
+<div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
+
+<script>
+  window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
+</script>
+<script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/account-admin.js?v={{ASSET_VER}}"></script>
+</body>
+</html>

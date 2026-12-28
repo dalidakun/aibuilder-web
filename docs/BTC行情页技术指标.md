@@ -454,3 +454,27 @@ tcb fn code update api -e randeng-d8gs968w22a3d98e8
 
 
 
+
+
+## 二十一、走势图背景（2026-12-27）
+
+- 位置：走势图右上角工具条、截图按钮右边那颗半圆图标（`#btnBg`）；点开 `#bgPop` 三个选项（每项带 52×36 的小样）：素白 / 墨黑 / 米黄（默认）。
+  - **素白**：K 线区 `#FFFDF7`、右侧未来空区 `#F5EFDF`，白纸底让红绿 K 线更醒目。
+  - **墨黑**：K 线区 `#1C2420`、未来空区 `#121815`；K 线、均线、成交量、MACD、十字线、坐标轴和画线会自动换成深色底上的亮色。
+  - **米黄**（默认）：原来的 `#EEE7D4 / #F4ECD9` 纸底，一点就回去。没选过背景的新访客就是这一档。
+- 走势图这一块（`.chartwrap` 里）之外，**顶部菜单栏**、**浮在走势图上的交易面板 / 持仓小卡片**、**右侧 TRADE 自选竖条及展开后的右侧面板**、**手机右下角自选星标和自选弹层**也跟着换：素白 → 白纸底；墨黑 → 深色底、浅色字、提亮的红绿读数和换色的方向按钮；米黄保持原来米黄纸面。顶部菜单栏只在首页「模拟练习」这一轨跟着换（`body[data-pane="trade"]`），下拉子菜单和账户菜单也在 `.topnav` 里一起变；切到缠论读书会 / 选股工具 / 大正藏经时回到普通米黄。页脚和手机底部导航不跟。
+- 选择存 `localStorage["huideng.trade.chartbg"]`（`white` / `dark` / `paper`）。`site/index.html` 的 `<head>` 里有一小段内联脚本，在样式生效前先读它并写到 `document.documentElement` 的 `data-chart-bg` 属性，刷新不会先闪一下默认底色；`html[data-chart-bg]` 是整套配色的唯一开关。没存过 preference 时默认 `paper`（`CHART_BG_DEFAULT`）。
+- 颜色集中在 `trade.js` 的 `CHART_BG_LIST`：`kBg / emptyBg`（`paintChartBg` 画的两段底色）、`axisText / axisGrid`（自绘右侧价格轴）、`text / border / macdGrid / zeroLine / crosshair`（Lightweight Charts 选项）、`up / down / upSoft / downSoft`（K 线、成交量、MACD 柱）、`halo / dotRing / labelBg / crossDraw / ink`（画线层）。`chartInk()` 在墨黑底把均线、自动直线、画线这些偏暗的颜色提亮（只改显示，不改用户保存的颜色）。
+- CSS 在 `trade.css` 末尾的「走势图背景」段：墨黑在 `.chartwrap` 这一层覆盖 `--text / --card / --tint-bg / --accent ...`，`.chart__ind`、周期按钮、工具按钮跟着变浅色；`.chart-fs`、`.scale-strip`、`.chart-price-tag`、`.chart__msg` 这些固定颜色也单独给了墨黑版。`.trade-float` / `.chart-poscard` 不再还原成米黄：素白改白纸变量，墨黑继承深色变量，再把方向按钮、红绿读数、滑杆气泡这些写死的颜色换成深色版。顶部菜单栏用 `html[data-chart-bg] body[data-pane="trade"] .topnav` 覆盖 `--nav-bg / --text / --card ...` 和背景色；墨黑下 `.topnav__logo` 用 `filter: brightness(1.68)` 提亮红色 logo。
+- 右侧那一组用 `html[data-chart-bg] body[data-pane="trade"] .desk-side` / `.watch-dock` 覆盖同一套变量（桌面展开后的右侧面板、手机浮出的自选弹层都能吃到）；`.trade-tab`（TRADE 竖条）、`.watch-fab`（手机自选星标）固定颜色另行覆盖；墨黑下 `.sym-chg` / `.side-pos__stat` / `.side-pos__tag` / `.watch-row__tag`、方向切换、滑杆气泡也单独换成亮色。
+- 截图 `captureChartCanvas()` 先按当前主题铺「K 线区 / 未来空区」两段底色，再叠所有 canvas，截下来的图不会变回米黄。
+- 工具条在手机上多一个按钮（共 9 个）：≤420px 时 22px，≤385px 时 19px；`layoutTf()` 会自动少留几档周期，工具栏仍然一行、不横向溢出。
+- 验证：Chrome 无头（1440×900，390×844 / 360×780 / 320×700 触摸仿真）跑过三种底色、真实点击开菜单 / 点外面关 / Esc 关、无 preference 默认米黄、刷新记住墨黑 / 素白、悬停十字线、力度对比、直线 + 测距、手机菜单、全屏和截图底色；另验了顶部导航、子菜单、账户菜单、展开 / 收起的交易浮层在三套底色下的背景和文字色。
+
+## 二十二、板块自选点击加载修复（2026-12-28）
+
+- 现象：交易练习右侧自选里点板块（`BK884xxx`，名字后面带「板块」小标签）时，主图一直停在「正在加载 …」，自选行价格 / 涨跌幅也是 `--`。
+- 原因：`d.10jqka.com.cn/v6/line/...` 和 `realhead/...` 现在校验同站 Referer，从 `aibuilder.top` 直连返回 403；`trade.js` 的板块 K 线只有 10jqka 一条路，没有像选股工具那样用同花顺指数接口兜底。
+- 修复：`trade.js` 读取选股工具共用的同花顺 API Key `localStorage["stk_ths_key_v1"]`（那边是 JSON 字符串，要 `JSON.parse`）。`boardDailyHistory()` 先照旧合并 10jqka 年份文件，拿不到时用 `boardDailyFromThs()` 请求 `/api/a-share-index/prices/historical-batch?thscodes=<code>.TI&interval=1d`（近 5 年日线，约 1200 根）并缓存 10 分钟；2 / 3 / ... / 10 日、周线、月线仍由本地 `groupStockBars()` 合成。`fetchBoardQuotes()` 拿不到 realhead 时用 `/api/a-share-index/prices/snapshot` 兜底价格 / 涨跌幅。
+- 10jqka 的板块分钟静态文件也被 403 拦住，同花顺指数接口只支持日线：点板块时若当前周期是 30 分钟～12 小时，自动切回日线并提示「板块分钟线暂不可用，已切到日线」。没有 API Key 时在图上提示「板块 K 线需要同花顺 API Key：请先在选股工具里设置」，不再无限「正在加载」。
+- 验证：拿真实浏览器历史自选（24 项，含 BTC / 美股 / 港股 / A 股 / 4 个板块 / 山寨币）逐项真实鼠标点击，4 个板块都能出图（约 1200 根日线），自选行价格和涨跌幅也有值；从板块日线再点 30 分钟会自动回到日线；无未捕获异常。

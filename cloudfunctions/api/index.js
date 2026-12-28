@@ -23,6 +23,8 @@ const https = require("https");
 const postPage = require("./post_page");
 // 模拟交易（网页端 BTC 模拟盘）：账号注册/登录、持仓、挂单、成交，见 trade.js
 const createTrade = require("./trade");
+// 学习提问（网页 Q&A）：公开只读，学员 / 管理员可提问回复，见 questions.js
+const createQuestions = require("./questions");
 
 /**
  * 用 access token 调 CloudBase auth/v1/user/me 解析真实用户 ID。
@@ -599,6 +601,14 @@ exports.main = async (event, context) => {
   } catch (e) {
     console.error("[api] createTrade failed:", e && e.stack ? e.stack : e);
     tradeHandle = function () { return undefined; };
+  }
+  // 学习提问模块：同样失败可降级，不影响 App 原有功能。
+  let qaHandle;
+  try {
+    qaHandle = createQuestions({ db, ok, fail });
+  } catch (e) {
+    console.error("[api] createQuestions failed:", e && e.stack ? e.stack : e);
+    qaHandle = function () { return undefined; };
   }
   const notes = db.collection("notes");
   const likes = db.collection("noteLikes");
@@ -1646,6 +1656,16 @@ exports.main = async (event, context) => {
   console.log(`[api] action=${action} uid=${uid} tokenPresent=${!!(event.__accessToken)}`);
 
   try {
+    // 学习提问走独立模块；不是 qa* action 就返回 undefined，继续下面。
+    let qaResult;
+    try {
+      qaResult = await qaHandle(action, event);
+    } catch (e) {
+      console.error("[api] qa handle error:", e && e.stack ? e.stack : e);
+      qaResult = undefined;
+    }
+    if (qaResult !== undefined) return qaResult;
+
     // 模拟交易走独立模块；不是 trade* action 就返回 undefined，继续下面的 switch。
     // 这一段必须失败可降级：交易模块出任何问题都不能拖垮 App 原有的功能。
     let tradeResult;
@@ -5221,6 +5241,7 @@ exports.main = async (event, context) => {
           acc = data && data[0];
         }
         if (!acc) return fail("account_not_found");
+        if (acc.disabled === true) return fail("account_disabled");
         // 网页端邮箱注册的老账号可能只有 email、没有 emailKey：
         // 登录成功后顺手补齐，App 的邮箱找回和网页端就能共用同一份归属。
         if (acc.email && !acc.emailKey) {

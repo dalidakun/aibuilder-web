@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="page-qa-doc">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>缠学社区 · {{SITE_NAME}}</title>
+<meta name="description" content="缠学社区：所有学员的提问和帖子都在这里，按热度排序；用 $股票 和 #话题 标记内容，回复沿回复链连接。">
+<meta name="theme-color" content="#E9DFC7">
+<link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/qa.css?v={{ASSET_VER}}">
+</head>
+<body class="page-account page-qa page-community">
+<a class="skip-link" href="#qaMain">跳到主要内容</a>
+
+{{SITE_NAV}}
+
+<main class="account-main" id="qaMain">
+  <div class="account-wrap">
+    <h1 class="sr-only">缠学社区</h1>
+
+    <!-- 页面顶部：一个输入框，直接发布 -->
+    <section class="community-compose" id="askCard" aria-label="发布内容">
+      <section class="community-hot" id="hotTags" aria-label="帖子中提到的股票和话题（按讨论热度排序）" hidden></section>
+      <div class="qa-login-tip" id="loginTip" hidden>
+        <div class="qa-login-tip__text">
+          <b>登录后可以发布和回复</b>
+          <span>所有访客都可以查看下面的内容。</span>
+        </div>
+        <a class="acc-btn acc-btn--primary" id="loginLink" href="../account/index.html?next=ask">去登录</a>
+      </div>
+      <div id="composerHost"></div>
+    </section>
+
+    <div class="qa-filter-bar" id="filterBar" hidden>
+      <span class="qa-filter-bar__label" id="filterLabel"></span>
+      <a class="qa-filter-clear" id="filterClear" href="index.html">清除筛选 ×</a>
+    </div>
+
+    <section class="qa-feed-section" aria-labelledby="listTitle">
+      <div class="account-card__head qa-feed-head">
+        <h2 class="account-card__title sr-only" id="listTitle">全部帖子</h2>
+        <div class="qa-feed-tools">
+          <div class="qa-sort" id="sortTabs" role="group" aria-label="帖子筛选与排序">
+            <button type="button" class="qa-sort__btn is-on" data-sort="all" aria-pressed="true">全部</button>
+            <button type="button" class="qa-sort__btn" data-sort="latest" aria-pressed="false">最新</button>
+            <button type="button" class="qa-sort__btn" data-sort="hot" aria-pressed="false">最热</button>
+          </div>
+          <button type="button" class="qa-refresh-btn" id="refreshBtn" aria-label="刷新" title="刷新">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.8L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.8L20 15"/><path d="M20 20v-5h-5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="qa-feed" id="qaList">
+        <p class="qa-empty">正在加载内容…</p>
+      </div>
+      <div class="qa-more-wrap">
+        <button type="button" class="acc-btn acc-btn--ghost qa-more" id="moreBtn" hidden>加载更多</button>
+      </div>
+      <p class="qa-list-note" id="listNote" hidden></p>
+    </section>
+  </div>
+</main>
+
+<button type="button" class="qa-back-top" id="backTop" aria-label="回到顶部" title="回到顶部" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+</button>
+
+<div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
+
+<script>
+  window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
+</script>
+<script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/qa-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/questions.js?v={{ASSET_VER}}"></script>
+</body>
+</html>

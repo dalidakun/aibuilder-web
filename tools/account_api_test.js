@@ -1,0 +1,408 @@
+/**
+ * 个人账户云函数自检（不连 CloudBase）：node tools/account_api_test.js
+ *
+ * 用内存假数据库跑 trade.js 的账户动作：
+ *   管理员添加成员 → 默认密码（手机号后六位）登录 → 改密 → 手机号重设
+ *   → 管理员重置 / 停用 → 重新启用；并确认非管理员调不动管理接口、
+ *   网站的 tradeRegister 已经关闭。
+ */
+"use strict";
+
+const assert = require("assert");
+const crypto = require("crypto");
+const createTrade = require("../cloudfunctions/api/trade.js");
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+class DocRef {
+  constructor(coll, id) {
+    this.coll = coll;
+    this.id = id;
+  }
+  async get() {
+    const row = this.coll.rows.get(this.id);
+    return { data: row ? [clone(row)] : [] };
+  }
+  async set(obj) {
+    this.coll.rows.set(this.id, { ...clone(obj), _id: this.id });
+    return { id: this.id };
+  }
+  async update(patch) {
+    const row = this.coll.rows.get(this.id);
+    if (!row) throw new Error("doc not found: " + this.id);
+    Object.assign(row, clone(patch));
+    return { updated: 1 };
+  }
+  async remove() {
+    this.coll.rows.delete(this.id);
+    return { deleted: 1 };
+  }
+}
+
+class Query {
+  constructor(coll, filter) {
+    this.coll = coll;
+    this.filter = filter || {};
+    this.max = 0;
+    this.sorts = [];
+  }
+  limit(n) {
+    this.max = n;
+    return this;
+  }
+  skip() {
+    return this;
+  }
+  orderBy(field, dir) {
+    this.sorts.push({ field, dir });
+    return this;
+  }
+  _rows() {
+    let rows = [...this.coll.rows.values()].filter((row) => {
+      for (const key of Object.keys(this.filter)) {
+        if (row[key] !== this.filter[key]) return false;
+      }
+      return true;
+    });
+    rows.sort((a, b) => {
+      for (const s of this.sorts) {
+        const av = a[s.field];
+        const bv = b[s.field];
+        if (av === bv) continue;
+        return (av < bv ? -1 : 1) * (s.dir === "desc" ? -1 : 1);
+      }
+      return 0;
+    });
+    if (this.max) rows = rows.slice(0, this.max);
+    return rows;
+  }
+  async get() {
+    return { data: this._rows().map(clone) };
+  }
+  async count() {
+    return { total: this._rows().length };
+  }
+  async remove() {
+    const rows = this._rows();
+    for (const row of rows) this.coll.rows.delete(row._id);
+    return { deleted: rows.length };
+  }
+}
+
+class Collection {
+  constructor(db, name) {
+    this.db = db;
+    this.name = name;
+    this.rows = new Map();
+    this.seq = 0;
+  }
+  doc(id) {
+    return new DocRef(this, String(id));
+  }
+  where(filter) {
+    return new Query(this, filter);
+  }
+  limit(n) {
+    return new Query(this, {}).limit(n);
+  }
+  orderBy(field, dir) {
+    return new Query(this, {}).orderBy(field, dir);
+  }
+  skip() {
+    return new Query(this, {});
+  }
+  async add(obj) {
+    this.seq += 1;
+    const id = obj._id || this.name + "_" + this.seq + "_" + Date.now();
+    this.rows.set(id, { ...clone(obj), _id: id });
+    return { id };
+  }
+  async count() {
+    return { total: this.rows.size };
+  }
+}
+
+class MockDB {
+  constructor() {
+    this.cols = new Map();
+    this.seq = 0;
+  }
+  collection(name) {
+    if (!this.cols.has(name)) this.cols.set(name, new Collection(this, name));
+    return this.cols.get(name);
+  }
+  async createCollection(name) {
+    this.collection(name);
+  }
+  get command() {
+    return { eq: (v) => v };
+  }
+}
+
+const db = new MockDB();
+const handler = createTrade({
+  db,
+  ok: (data) => ({ ok: true, ...data }),
+  fail: (error) => ({ ok: false, error }),
+  hashPassword: (password, salt) =>
+    crypto.scryptSync(password, salt, 32).toString("hex"),
+  normalizeUsername: (raw) => {
+    const u = String(raw || "").trim();
+    return /^[\u4e00-\u9fa5a-zA-Z0-9_]{2,20}$/.test(u) ? u : null;
+  },
+  app: null,
+});
+
+async function call(action, params) {
+  return handler(action, Object.assign({ action }, params || {}), "");
+}
+
+function expectOk(res) {
+  assert.strictEqual(res && res.ok, true, "expected ok, got " + JSON.stringify(res));
+  return res;
+}
+
+function expectFail(res, code) {
+  assert.strictEqual(res && res.ok, false, "expected failure, got " + JSON.stringify(res));
+  if (code) assert.strictEqual(res.error, code, JSON.stringify(res));
+  return res;
+}
+
+async function main() {
+  const users = db.collection("userAccounts");
+  const salt = "owner-salt";
+  await users.add({
+    username: "randeng",
+    usernameKey: "randeng",
+    uid: "web_owner_account",
+    salt,
+    passwordHash: crypto.scryptSync("ownerpass123", salt, 32).toString("hex"),
+    hasPassword: true,
+    member: true,
+    createdAt: Date.now() - 100000,
+  });
+  await db.collection("admins").add({ uid: "web_owner_account" });
+
+  const owner = expectOk(
+    await call("tradeLogin", { username: "randeng", password: "ownerpass123" })
+  );
+  assert.ok(owner.token);
+  const ownerToken = owner.token;
+
+  // 网站注册入口已关闭
+  expectFail(
+    await call("tradeRegister", { username: "陌生人", password: "abc12345" }),
+    "registration_disabled"
+  );
+  expectFail(
+    await call("tradeEmailCode", { email: "a@b.com", scene: "register" }),
+    "registration_disabled"
+  );
+
+  // 未登录 / 普通用户不能调管理接口
+  expectFail(await call("tradeAdminMembers", {}), "unauthorized");
+
+  // 管理员添加成员：姓名 = 用户名，初始密码 = 手机号后六位
+  const added = expectOk(
+    await call("tradeAdminMemberAdd", {
+      token: ownerToken,
+      username: "张三",
+      phone: "138 0013 8000",
+    })
+  );
+  assert.strictEqual(added.member.username, "张三");
+  assert.strictEqual(added.member.phone, "13800138000");
+  assert.strictEqual(added.member.mustChangePassword, true);
+  assert.strictEqual(added.member.isAdmin, false);
+  const memberUid = added.member.uid;
+
+  expectFail(
+    await call("tradeAdminMemberAdd", { token: ownerToken, username: "张三", phone: "13800138001" }),
+    "username_taken"
+  );
+  expectFail(
+    await call("tradeAdminMemberAdd", { token: ownerToken, username: "李四", phone: "13800138000" }),
+    "phone_taken"
+  );
+  expectFail(
+    await call("tradeAdminMemberAdd", { token: ownerToken, username: "王五", phone: "1380013800" }),
+    "invalid_phone"
+  );
+
+  // 默认密码：手机号后六位 138000
+  expectFail(await call("tradeLogin", { username: "张三", password: "138001" }), "wrong_password");
+  expectFail(await call("tradeLogin", { username: "不存在的人", password: "whatever" }), "account_not_found");
+  const login1 = expectOk(await call("tradeLogin", { username: "张三", password: "138000" }));
+  assert.strictEqual(login1.mustChangePassword, true);
+  const login2 = expectOk(await call("tradeLogin", { username: "13800138000", password: "138000" }));
+  assert.ok(login2.token);
+
+  // 普通成员不能调管理接口
+  expectFail(await call("tradeAdminMembers", { token: login1.token }), "forbidden");
+  expectFail(
+    await call("tradeAdminMemberAdd", { token: login1.token, username: "李四", phone: "13900139000" }),
+    "forbidden"
+  );
+
+  const info = expectOk(await call("tradeAccountGet", { token: login1.token }));
+  assert.strictEqual(info.account.username, "张三");
+  assert.strictEqual(info.account.phoneMasked, "138****8000");
+  assert.strictEqual(info.account.mustChangePassword, true);
+  assert.strictEqual(info.account.isAdmin, false);
+  assert.strictEqual(info.account.member, true);
+  assert.ok(!("passwordHash" in info.account));
+  assert.ok(!("salt" in info.account));
+
+  // 改密：原密码错误不行，新密码 = 默认密码不行，成功之后旧密码失效
+  expectFail(
+    await call("tradePasswordChange", { token: login1.token, oldPassword: "bad", newPassword: "abc12345" }),
+    "wrong_password"
+  );
+  expectFail(
+    await call("tradePasswordChange", { token: login1.token, oldPassword: "138000", newPassword: "138000" }),
+    "password_unchanged"
+  );
+  expectFail(
+    await call("tradePasswordChange", { token: login1.token, oldPassword: "138000", newPassword: "138000" }),
+    "password_unchanged"
+  );
+  expectOk(
+    await call("tradePasswordChange", { token: login1.token, oldPassword: "138000", newPassword: "abc12345" })
+  );
+  // 当前会话保留，其它设备（login2）上的会话失效
+  expectOk(await call("tradeAccountGet", { token: login1.token }));
+  expectFail(await call("tradeAccountGet", { token: login2.token }), "unauthorized");
+  expectFail(await call("tradeLogin", { username: "张三", password: "138000" }), "wrong_password");
+  const login3 = expectOk(await call("tradeLogin", { username: "张三", password: "abc12345" }));
+  assert.strictEqual(login3.mustChangePassword, false);
+  assert.strictEqual(
+    (expectOk(await call("tradeAccountGet", { token: login3.token }))).account.mustChangePassword,
+    false
+  );
+
+  // 新密码不能是手机号后六位（自己设的也算）
+  expectFail(
+    await call("tradePasswordChange", { token: login3.token, oldPassword: "abc12345", newPassword: "138000" }),
+    "password_is_default"
+  );
+
+  // 用绑定手机号重设：姓名 / 手机号必须对得上同一个账号
+  expectFail(
+    await call("tradeResetPasswordByPhone", { username: "张三", phone: "13800138001", newPassword: "newpass1" }),
+    "reset_mismatch"
+  );
+  expectFail(
+    await call("tradeResetPasswordByPhone", { username: "李四", phone: "13800138000", newPassword: "newpass1" }),
+    "reset_mismatch"
+  );
+  expectFail(
+    await call("tradeResetPasswordByPhone", { username: "张三", phone: "13800138000", newPassword: "138000" }),
+    "password_is_default"
+  );
+  expectOk(
+    await call("tradeResetPasswordByPhone", {
+      username: "张三",
+      phone: "13800138000",
+      newPassword: "newpass1",
+    })
+  );
+  // 重设后旧会话全部失效
+  expectFail(await call("tradeAccountGet", { token: login3.token }), "unauthorized");
+  expectFail(await call("tradeLogin", { username: "张三", password: "abc12345" }), "wrong_password");
+  const login4 = expectOk(await call("tradeLogin", { username: "张三", password: "newpass1" }));
+
+  // 管理员列表 / 搜索
+  const listed = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
+  assert.strictEqual(listed.total, 2);
+  const zhangsan = listed.members.find((m) => m.uid === memberUid);
+  assert.ok(zhangsan);
+  assert.strictEqual(zhangsan.phone, "13800138000");
+  assert.strictEqual(zhangsan.mustChangePassword, false);
+  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "张" })).total, 1);
+  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "8001" })).total, 1);
+  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "zzz" })).total, 0);
+
+  // 管理员重置为手机号后六位，并踢掉所有会话
+  expectOk(await call("tradeAdminMemberResetPassword", { token: ownerToken, uid: memberUid }));
+  expectFail(await call("tradeAccountGet", { token: login4.token }), "unauthorized");
+  const login5 = expectOk(await call("tradeLogin", { username: "张三", password: "138000" }));
+  assert.strictEqual(login5.mustChangePassword, true);
+
+  // 编辑姓名 / 手机号：还在默认密码状态时，改手机号会跟着换默认密码
+  const renamed = expectOk(
+    await call("tradeAdminMemberUpdate", {
+      token: ownerToken,
+      uid: memberUid,
+      username: "张三丰",
+      phone: "13912345678",
+    })
+  );
+  assert.strictEqual(renamed.member.username, "张三丰");
+  assert.strictEqual(renamed.member.phone, "13912345678");
+  expectFail(await call("tradeLogin", { username: "张三", password: "138000" }), "account_not_found");
+  expectFail(await call("tradeLogin", { username: "张三丰", password: "138000" }), "wrong_password");
+  const login6 = expectOk(await call("tradeLogin", { username: "张三丰", password: "345678" }));
+  assert.strictEqual(login6.uid, memberUid);
+
+  // 已改过密码的账号：管理员只改登记手机号，不重置密码
+  expectOk(
+    await call("tradePasswordChange", { token: login6.token, oldPassword: "345678", newPassword: "mysecret9" })
+  );
+  expectOk(
+    await call("tradeAdminMemberUpdate", { token: ownerToken, uid: memberUid, phone: "13700001111" })
+  );
+  expectFail(await call("tradeLogin", { username: "张三丰", password: "001111" }), "wrong_password");
+  expectOk(await call("tradeLogin", { username: "张三丰", password: "mysecret9" }));
+
+  // 设为管理员 / 取消管理员（不能把自己取消掉）
+  expectOk(
+    await call("tradeAdminMemberUpdate", { token: ownerToken, uid: memberUid, admin: true })
+  );
+  const login7 = expectOk(await call("tradeLogin", { username: "张三丰", password: "mysecret9" }));
+  assert.strictEqual(
+    (expectOk(await call("tradeAccountGet", { token: login7.token }))).account.isAdmin,
+    true
+  );
+  expectOk(await call("tradeAdminMembers", { token: login7.token }));
+  expectFail(
+    await call("tradeAdminMemberUpdate", { token: ownerToken, uid: "web_owner_account", admin: false }),
+    "cannot_remove_self_admin"
+  );
+  expectOk(await call("tradeAdminMemberUpdate", { token: ownerToken, uid: memberUid, admin: false }));
+
+  // 停用 / 启用
+  expectFail(
+    await call("tradeAdminMemberSetDisabled", { token: ownerToken, uid: "web_owner_account", disabled: true }),
+    "cannot_disable_self"
+  );
+  expectOk(await call("tradeAdminMemberSetDisabled", { token: ownerToken, uid: memberUid, disabled: true }));
+  expectFail(await call("tradeAccountGet", { token: login7.token }), "unauthorized");
+  expectFail(await call("tradeLogin", { username: "张三丰", password: "mysecret9" }), "account_disabled");
+  expectFail(
+    await call("tradeResetPasswordByPhone", {
+      username: "张三丰",
+      phone: "13700001111",
+      newPassword: "newpass2",
+    }),
+    "account_disabled"
+  );
+  expectOk(await call("tradeAdminMemberSetDisabled", { token: ownerToken, uid: memberUid, disabled: false }));
+  const login8 = expectOk(await call("tradeLogin", { username: "张三丰", password: "mysecret9" }));
+
+  // 退出登录后该 token 失效
+  expectOk(await call("tradeLogout", { token: login8.token }));
+  expectFail(await call("tradeAccountGet", { token: login8.token }), "unauthorized");
+
+  // 管理列表绝不泄露哈希
+  const listed2 = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
+  const raw = JSON.stringify(listed2);
+  assert.ok(!raw.includes("passwordHash"));
+  assert.ok(!raw.includes("salt"));
+
+  console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用");
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

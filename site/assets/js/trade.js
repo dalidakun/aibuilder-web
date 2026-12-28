@@ -133,6 +133,10 @@
     bad_amount: '重置金额不合法',
     price_deviation: '价格偏离过大，请稍后重试',
     rate_limited: '操作太频繁，请稍后再试',
+    registration_disabled: '本站不开放注册，账号由管理员统一开通',
+    account_disabled: '该账号已停用，请联系管理员',
+    password_is_default: '新密码不能是手机号后六位',
+    reset_mismatch: '姓名和绑定的手机号对不上，请核对后重试',
     username_taken: '用户名已被占用',
     account_not_found: '账号或邮箱不存在',
     wrong_password: '密码错误',
@@ -2085,6 +2089,48 @@
   };
   var BOARD_DAILY_YEARS = 12;
   var boardDailyCache = {};
+  // 同花顺开放接口：10jqka 静态文件现在校验同站 Referer，浏览器直连会 403；
+  // 板块日线改用访问者自己的同花顺 API Key 兜底（和选股工具共用 stk_ths_key_v1，那边存的是 JSON 字符串）。
+  var THS_INDEX_BASE = 'https://fuyao.aicubes.cn';
+  var THS_INDEX_KEY_LS = 'stk_ths_key_v1';
+  var THS_INDEX_MAX_DAYS = 1820;
+  function thsIndexKey() {
+    var raw = readLS(THS_INDEX_KEY_LS);
+    if (!raw) return '';
+    try {
+      var v = JSON.parse(raw);
+      return typeof v === 'string' ? v.trim() : '';
+    } catch (e) {
+      // 旧数据 / 手动写入的可能不是 JSON 字符串
+      return String(raw).replace(/^"|"$/g, '').trim();
+    }
+  }
+  function thsIndexFetch(path, params, timeoutMs) {
+    var key = thsIndexKey();
+    if (!key) return Promise.reject(new Error('没有同花顺 API Key'));
+    var qs = Object.keys(params || {}).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+    }).join('&');
+    var opts = { headers: { 'X-api-key': key }, cache: 'no-store' };
+    var ctl = null;
+    var timer = 0;
+    try {
+      ctl = new AbortController();
+      opts.signal = ctl.signal;
+      timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, timeoutMs || 30000);
+    } catch (e) {}
+    function clean() { if (timer) { clearTimeout(timer); timer = 0; } }
+    return fetch(THS_INDEX_BASE + path + '?' + qs, opts).then(function (r) {
+      return r.json();
+    }).then(function (j) {
+      clean();
+      if (!j || Number(j.code) !== 0) throw new Error((j && j.message) || '同花顺接口返回异常');
+      return j.data;
+    }, function (e) {
+      clean();
+      throw e;
+    });
+  }
   var STOCK_HOT = ['SH600519', 'SZ000001', 'SZ300750', 'SH601318', 'SH600036',
     'SZ000858', 'SZ002594', 'SH601899', 'SH600900', 'SH688981'];
   var STOCK_HOT_HK = ['HK00700', 'HK09988', 'HK03690', 'HK01810', 'HK00005'];
@@ -2332,7 +2378,34 @@
     }).catch(function () { finish([]); });
   }
 
-  /** 板块实时价 / 涨跌幅（10jqka realhead，免 Key）；拿不到就保持 --。 */
+  /** 同花顺指数行情快照：10jqka realhead 被 Referer 挡住时兜底板块实时价 / 涨跌幅。 */
+  function boardQuotesFromThs(symbols) {
+    var list = (symbols || []).filter(isBoardSym);
+    if (!list.length || !thsIndexKey()) return Promise.resolve([]);
+    return thsIndexFetch('/api/a-share-index/prices/snapshot', {
+      thscodes: list.map(function (sym) { return boardCode(sym) + '.TI'; }).join(',')
+    }, 15000).then(function (data) {
+      var byCode = {};
+      ((data && data.item) || []).forEach(function (x) {
+        var code = String(x.thscode || '').split('.')[0];
+        var price = +x.last_price;
+        var pct = +x.price_change_ratio_pct;
+        if (code && Number.isFinite(price) && price > 0) {
+          byCode[code] = { price: price, pct: Number.isFinite(pct) ? pct : null };
+        }
+      });
+      var out = [];
+      list.forEach(function (sym) {
+        var v = byCode[boardCode(sym)];
+        if (!v) return;
+        state.pct[sym] = { pct: v.pct, last: v.price, t: Date.now() };
+        out.push({ sym: sym, price: v.price, pct: v.pct });
+      });
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  /** 板块实时价 / 涨跌幅：先走 10jqka realhead，拿不到再用同花顺指数快照兜底。 */
   function fetchBoardQuotes(symbols, done) {
     var list = (symbols || []).filter(isBoardSym);
     if (!list.length) { if (done) done([]); return; }
@@ -2353,14 +2426,20 @@
       }).catch(function () { return null; });
     })).then(function (rows) {
       var hit = rows.filter(Boolean);
-      var cur = hit.filter(function (o) { return o.sym === state.symbol; })[0];
-      if (cur) {
-        state.price = cur.price;
-        if (Number.isFinite(cur.pct)) state.chartPct = cur.pct;
-        updatePriceTag();
-        refreshLegend();
-      }
-      if (done) done(hit);
+      var missing = list.filter(function (sym) {
+        return !hit.some(function (o) { return o.sym === sym; });
+      });
+      return (missing.length ? boardQuotesFromThs(missing) : Promise.resolve([])).then(function (extra) {
+        var all = hit.concat(extra);
+        var cur = all.filter(function (o) { return o.sym === state.symbol; })[0];
+        if (cur) {
+          state.price = cur.price;
+          if (Number.isFinite(cur.pct)) state.chartPct = cur.pct;
+          updatePriceTag();
+          refreshLegend();
+        }
+        if (done) done(all);
+      });
     });
   }
 
@@ -2561,7 +2640,40 @@
     return out;
   }
 
-  /** 板块日线：合并最近 12 个年份文件（约 8 年 / 1900+ 根），按板块缓存 10 分钟。 */
+  /** 同花顺指数日线（带开高低收）：10jqka 静态日线被 Referer 挡住时兜底（约 5 年）。 */
+  function boardDailyFromThs(sym) {
+    if (!thsIndexKey()) return Promise.resolve([]);
+    var now = Date.now();
+    var start = new Date(now - THS_INDEX_MAX_DAYS * 86400000);
+    start.setHours(0, 0, 0, 0);
+    var end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+    return thsIndexFetch('/api/a-share-index/prices/historical-batch', {
+      thscodes: boardCode(sym) + '.TI',
+      interval: '1d',
+      start: start.getTime(),
+      end: end.getTime()
+    }, 30000).then(function (data) {
+      var group = (data && data.item ? data.item : [])[0];
+      var bars = (group && group.item ? group.item : []).map(function (x) {
+        return {
+          time: Math.round(Number(x.date_ms) / 1000),
+          open: Number(x.open_price),
+          high: Number(x.high_price),
+          low: Number(x.low_price),
+          close: Number(x.close_price),
+          volume: Number(x.volume) || 0
+        };
+      }).filter(function (b) {
+        return Number.isFinite(b.time) && b.open > 0 && b.high > 0 && b.low > 0 && b.close > 0;
+      }).sort(byTime);
+      if (bars.length) boardDailyCache[sym] = { t: Date.now(), bars: bars };
+      return bars;
+    }).catch(function () { return []; });
+  }
+
+  /** 板块日线：先用 10jqka 最近 12 个年份文件（约 8 年 / 1900+ 根）；被 Referer 403 挡住时
+   *  用同花顺指数日线（访问者自己的 Key）兜底。按板块缓存 10 分钟。 */
   function boardDailyHistory(sym) {
     var hit = boardDailyCache[sym];
     if (hit && Date.now() - hit.t < 10 * 60 * 1000) return Promise.resolve(hit.bars);
@@ -2585,8 +2697,11 @@
       });
       var bars = Object.keys(map).map(function (k) { return map[k]; })
         .sort(function (a, b) { return a.time - b.time; });
-      if (bars.length) boardDailyCache[sym] = { t: Date.now(), bars: bars };
-      return bars;
+      if (bars.length) {
+        boardDailyCache[sym] = { t: Date.now(), bars: bars };
+        return bars;
+      }
+      return boardDailyFromThs(sym);
     });
   }
 
@@ -2621,6 +2736,16 @@
     var p = BOARD_PERIOD[iv] || {};
     return fetchBoardBars(sym, iv).then(function (bars) {
       if (iv !== state.iv || seq !== state.seq || state.symbol !== sym) return;
+      // 10jqka 分钟静态文件也被 Referer 拦住：同花顺指数接口只有日线，
+      // 有 Key 时直接退回日线并把周期按钮切到日线，别让用户卡在「正在加载」。
+      if (!bars.length && !p.daily && thsIndexKey()) {
+        state.iv = '1d';
+        applyChartTimeFormat('1d');
+        syncTfButtons();
+        showMsg('正在加载 ' + stockLabel(sym) + ' 日线…');
+        toast('板块分钟线暂不可用，已切到日线');
+        return loadBoardBars('1d', seq, sym);
+      }
       if (p.g) bars = groupStockBars(bars, p.g);
       if (!bars.length) throw new Error('empty');
       state.bars = bars.slice(-limitOf(iv));
@@ -2738,7 +2863,13 @@
     showMsg('正在加载 ' + stockLabel(sym) + ' K 线…');
     loadStockBars(state.iv, state.seq).catch(function () {
       if (state.symbol !== sym) return;
-      showMsg('股票 K 线加载失败，请重新选择');
+      if (isBoardSym(sym)) {
+        showMsg(thsIndexKey()
+          ? '板块 K 线加载失败，请到选股工具检查同花顺 API Key 后重试'
+          : '板块 K 线需要同花顺 API Key：请先在选股工具里设置');
+      } else {
+        showMsg('股票 K 线加载失败，请重新选择');
+      }
     });
     fetchStockQuotes([sym], function () { renderWatch(); refreshLegend(); });
     startStockPoll();
@@ -3014,6 +3145,142 @@
   var DIF_COLOR = '#B5651D';
   var DEA_COLOR = '#2F6F8F';
 
+  // ---------------------------------------------------------------- 走势图背景
+  // 右上角截图按钮后面的「背景」按钮：素白 / 墨黑 / 米黄（默认）。
+  // 只换走势图这一块的底色，页面其余部分照旧是米黄纸面；选择存 localStorage。
+  // 每个主题就是一组颜色：画布、坐标轴、十字线用上面的字段；画线层用 halo / labelBg。
+  var LS_CHART_BG = 'huideng.trade.chartbg';
+  var CHART_BG_DEFAULT = 'paper';
+  var CHART_BG_LIST = [
+    {
+      id: 'white', name: '素白', desc: '净白纸面，K 线更醒目', dark: false,
+      kBg: '#FFFDF7', emptyBg: '#F5EFDF',
+      text: '#6B6250', axisText: 'rgba(107, 98, 80, 0.86)', axisGrid: 'rgba(107, 98, 80, 0.18)',
+      border: '#E5DAC1', macdGrid: '#E8DEC8', zeroLine: '#C9BFA6',
+      crosshair: '#9E9E9E', crosshairLabelBg: '#1C1C1C', priceLine: '#8A7F68',
+      up: UP, down: DOWN, upSoft: UP_SOFT, downSoft: DOWN_SOFT,
+      dif: DIF_COLOR, dea: DEA_COLOR,
+      halo: 'rgba(255, 255, 255, 0.9)', dotRing: 'rgba(255, 255, 255, 0.92)',
+      labelBg: 'rgba(255, 253, 246, 0.96)', labelBgSoft: 'rgba(255, 253, 246, 0.95)',
+      crossDraw: 'rgba(36, 31, 22, .32)', ink: '#1A1A1A',
+      force: {
+        fillUp: 'rgba(126, 19, 25, 0.14)', fillDown: 'rgba(48, 92, 56, 0.14)',
+        openUp: 'rgba(126, 19, 25, 0.24)', openDown: 'rgba(48, 92, 56, 0.24)',
+        line: 'rgba(28, 28, 28, 0.42)'
+      }
+    },
+    {
+      id: 'dark', name: '墨黑', desc: '深墨底，夜里看盘更沉静', dark: true,
+      kBg: '#1C2420', emptyBg: '#121815',
+      text: '#B8B19E', axisText: 'rgba(216, 206, 180, 0.72)', axisGrid: 'rgba(226, 216, 190, 0.12)',
+      border: 'rgba(226, 216, 190, 0.18)', macdGrid: 'rgba(226, 216, 190, 0.10)', zeroLine: 'rgba(226, 216, 190, 0.30)',
+      crosshair: 'rgba(226, 216, 190, 0.42)', crosshairLabelBg: '#3A453F', priceLine: '#8C948A',
+      up: '#F06B6B', down: '#4DBB8E',
+      upSoft: 'rgba(240, 107, 107, 0.55)', downSoft: 'rgba(77, 187, 142, 0.55)',
+      dif: '#E6A255', dea: '#6CB7E3',
+      halo: 'rgba(11, 16, 13, 0.92)', dotRing: 'rgba(14, 20, 17, 0.94)',
+      labelBg: 'rgba(20, 27, 23, 0.95)', labelBgSoft: 'rgba(20, 27, 23, 0.85)',
+      crossDraw: 'rgba(226, 216, 190, .32)', ink: '#E8E1CF',
+      force: {
+        fillUp: 'rgba(240, 107, 107, 0.16)', fillDown: 'rgba(77, 187, 142, 0.16)',
+        openUp: 'rgba(240, 107, 107, 0.26)', openDown: 'rgba(77, 187, 142, 0.26)',
+        line: 'rgba(226, 216, 190, 0.34)'
+      }
+    },
+    {
+      id: 'paper', name: '米黄', desc: '原来的米黄纸底', dark: false,
+      kBg: '#EEE7D4', emptyBg: '#F4ECD9',
+      text: '#6B6250', axisText: 'rgba(107, 98, 80, 0.9)', axisGrid: 'rgba(107, 98, 80, 0.22)',
+      border: '#E1D5B9', macdGrid: '#EADFC7', zeroLine: '#C9BFA6',
+      crosshair: '#B8B8B8', crosshairLabelBg: '#1C1C1C', priceLine: '#8A7F68',
+      up: UP, down: DOWN, upSoft: UP_SOFT, downSoft: DOWN_SOFT,
+      dif: DIF_COLOR, dea: DEA_COLOR,
+      halo: 'rgba(255, 255, 255, 0.9)', dotRing: 'rgba(255, 255, 255, 0.92)',
+      labelBg: 'rgba(255, 253, 246, 0.96)', labelBgSoft: 'rgba(255, 253, 246, 0.95)',
+      crossDraw: 'rgba(36, 31, 22, .32)', ink: '#1A1A1A',
+      force: {
+        fillUp: 'rgba(126, 19, 25, 0.14)', fillDown: 'rgba(48, 92, 56, 0.14)',
+        openUp: 'rgba(126, 19, 25, 0.24)', openDown: 'rgba(48, 92, 56, 0.24)',
+        line: 'rgba(28, 28, 28, 0.42)'
+      }
+    }
+  ];
+  var CHART_BG_MAP = {};
+  CHART_BG_LIST.forEach(function (b) { CHART_BG_MAP[b.id] = b; });
+  var ChartBg = { id: CHART_BG_DEFAULT };
+
+  function chartTheme() {
+    return CHART_BG_MAP[ChartBg.id] || CHART_BG_MAP[CHART_BG_DEFAULT];
+  }
+
+  function rgbToHsl(r, g, b) {
+    var max = Math.max(r, g, b);
+    var min = Math.min(r, g, b);
+    var h = 0;
+    var s = 0;
+    var l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    if (!s) return [l, l, l];
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    var f = function (t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+  }
+
+  /**
+   * 深色底上把偏暗的线色提亮（只影响显示，不改用户存的颜色、也不改画线数据）。
+   * 原来的均线 / 自动直线配色是按米黄纸底挑的深色，直接放在墨黑底上会看不清。
+   */
+  function chartInk(color) {
+    if (!chartTheme().dark) return color;
+    var s = String(color || '');
+    var hex = '';
+    if (/^#[0-9a-f]{6}$/i.test(s)) hex = s.slice(1);
+    else if (/^#[0-9a-f]{3}$/i.test(s)) {
+      hex = s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2) + s.charAt(3) + s.charAt(3);
+    }
+    if (!hex) return color;
+    var hsl = rgbToHsl(
+      parseInt(hex.slice(0, 2), 16) / 255,
+      parseInt(hex.slice(2, 4), 16) / 255,
+      parseInt(hex.slice(4, 6), 16) / 255
+    );
+    if (hsl[2] >= 0.64) return color;
+    if (hsl[1] > 0.04) hsl[1] = Math.min(1, hsl[1] + 0.06);
+    hsl[2] = 0.66;
+    var rgb = hslToRgb(hsl[0], hsl[1], hsl[2]);
+    var hx = function (v) {
+      var n = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16);
+      return n.length < 2 ? '0' + n : n;
+    };
+    return '#' + hx(rgb[0]) + hx(rgb[1]) + hx(rgb[2]);
+  }
+
+  function loadChartBg() {
+    var saved = readLS(LS_CHART_BG);
+    ChartBg.id = CHART_BG_MAP[saved] ? saved : CHART_BG_DEFAULT;
+    if (document.documentElement) document.documentElement.setAttribute('data-chart-bg', ChartBg.id);
+    syncBgBtnTitle();
+  }
+
   function defaultMa() {
     return [
       { p: 5, c: MA_PALETTE[0], hidden: false },
@@ -3264,10 +3531,11 @@
 
   function histPointsOf(bars, values) {
     var out = [];
+    var t = chartTheme();
     for (var i = 0; i < bars.length; i += 1) {
       var v = values[i];
       if (v == null || !Number.isFinite(v)) continue;
-      out.push({ time: bars[i].time, value: v, color: v >= 0 ? UP_SOFT : DOWN_SOFT });
+      out.push({ time: bars[i].time, value: v, color: v >= 0 ? t.upSoft : t.downSoft });
     }
     return out;
   }
@@ -3400,6 +3668,158 @@
     });
   }
 
+  // ---------------------------------------------------------------- 走势图背景菜单
+
+  /** 背景菜单里的小样：52×36，左 3/4 是已走出的 K 线区，右边是未来空区，画几根迷你蜡烛和一条均线。 */
+  function bgSwatchSvg(bg) {
+    var grid = bg.dark ? 'rgba(226,216,190,.16)' : 'rgba(107,98,80,.13)';
+    var ma = bg.dark ? '#EE86A7' : '#D6336C';
+    return '<svg viewBox="0 0 52 36" aria-hidden="true">' +
+      '<rect width="37" height="36" fill="' + bg.kBg + '"/>' +
+      '<rect x="37" width="15" height="36" fill="' + bg.emptyBg + '"/>' +
+      '<path d="M0 12h52M0 24h52" stroke="' + grid + '" stroke-width="1"/>' +
+      '<path d="M3 27C9 27 12 20 18 18S27 12 33 12S43 8 50 8" fill="none" stroke="' + ma + '" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<g stroke="' + bg.down + '" stroke-width="1.4" stroke-linecap="round">' +
+        '<path d="M9 9v19"/><rect x="7" y="14" width="4" height="9" fill="' + bg.down + '" stroke="none"/>' +
+      '</g>' +
+      '<g stroke="' + bg.up + '" stroke-width="1.4" stroke-linecap="round">' +
+        '<path d="M17 5v20"/><rect x="15" y="10" width="4" height="10" fill="' + bg.up + '" stroke="none"/>' +
+        '<path d="M25 7v15"/><rect x="23" y="12" width="4" height="7" fill="' + bg.up + '" stroke="none"/>' +
+      '</g>' +
+      '<g stroke="' + bg.down + '" stroke-width="1.4" stroke-linecap="round">' +
+        '<path d="M33 8v12"/><rect x="31" y="11" width="4" height="6" fill="' + bg.down + '" stroke="none"/>' +
+      '</g>' +
+      '</svg>';
+  }
+
+  function syncBgBtnTitle() {
+    var b = $('btnBg');
+    if (!b) return;
+    var name = chartTheme().name;
+    b.title = '走势图背景：' + name + '（点击切换）';
+    b.setAttribute('aria-label', '走势图背景，当前' + name);
+  }
+
+  function renderBgMenu() {
+    var menu = $('bgPop');
+    if (!menu) return;
+    menu.innerHTML = '';
+    ctxLabel(menu, '走势图背景');
+    var list = document.createElement('div');
+    list.className = 'bg-pop__list';
+    CHART_BG_LIST.forEach(function (bg) {
+      var on = ChartBg.id === bg.id;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bg-opt' + (on ? ' is-on' : '');
+      b.setAttribute('data-bg', bg.id);
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      var sw = document.createElement('span');
+      sw.className = 'bg-opt__swatch';
+      sw.innerHTML = bgSwatchSvg(bg);
+      var text = document.createElement('span');
+      text.className = 'bg-opt__text';
+      var name = document.createElement('b');
+      name.textContent = bg.name;
+      var desc = document.createElement('small');
+      desc.textContent = bg.desc;
+      text.appendChild(name);
+      text.appendChild(desc);
+      var tick = document.createElement('span');
+      tick.className = 'bg-opt__tick';
+      tick.setAttribute('aria-hidden', 'true');
+      tick.textContent = '✓';
+      b.appendChild(sw);
+      b.appendChild(text);
+      b.appendChild(tick);
+      b.onclick = function () {
+        var changed = setChartBg(bg.id);
+        menu.hidden = true;
+        var btn = $('btnBg');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        toast(changed ? '已切换为「' + bg.name + '」' : '当前已是「' + bg.name + '」');
+      };
+      list.appendChild(b);
+    });
+    menu.appendChild(list);
+  }
+
+  /** 把当前主题的颜色同步给 Lightweight Charts（图表画布透明，底色由 paintChartBg 画在容器上）。 */
+  function recolorChartForTheme() {
+    if (!Chart.ready) return;
+    var t = chartTheme();
+    try {
+      if (Chart.chart) {
+        Chart.chart.applyOptions({
+          layout: { textColor: t.text },
+          timeScale: { borderColor: t.border },
+          crosshair: {
+            vertLine: { color: t.crosshair, labelBackgroundColor: t.crosshairLabelBg },
+            horzLine: { color: t.crosshair }
+          }
+        });
+      }
+      if (Chart.macd) {
+        Chart.macd.applyOptions({
+          layout: { textColor: t.text },
+          grid: { horzLines: { color: t.macdGrid } },
+          timeScale: { borderColor: t.border },
+          crosshair: {
+            vertLine: { color: t.crosshair, labelBackgroundColor: t.crosshairLabelBg }
+          }
+        });
+      }
+    } catch (e) {}
+    try {
+      if (Chart.candle) {
+        Chart.candle.applyOptions({
+          upColor: t.up, downColor: t.down,
+          borderUpColor: t.up, borderDownColor: t.down,
+          wickUpColor: t.up, wickDownColor: t.down,
+          priceLineColor: t.priceLine
+        });
+        var last = state.bars[state.bars.length - 1];
+        if (last) {
+          Chart.candle.applyOptions({ priceLineColor: last.close >= last.open ? t.up : t.down });
+        }
+      }
+      Ind.ma.forEach(function (m) {
+        var s = Chart.ma[m.p];
+        if (s && s.applyOptions) s.applyOptions({ color: chartInk(m.c) });
+        var cell = Legend.ma[m.p];
+        if (cell && cell.i) cell.i.style.color = chartInk(m.c);
+        var btn = document.querySelector ? document.querySelector('#maTools .ma-btn[data-ma="' + m.p + '"]') : null;
+        if (btn) btn.style.color = chartInk(m.c);
+      });
+      if (Chart.dif) Chart.dif.applyOptions({ color: t.dif });
+      if (Chart.dea) Chart.dea.applyOptions({ color: t.dea });
+      if (Chart.zero && Chart.zero.applyOptions) Chart.zero.applyOptions({ color: t.zeroLine });
+      if (Chart.vol && state.bars.length) {
+        Chart.vol.setData(state.bars.map(function (b) {
+          return { time: b.time, value: b.volume, color: volColor(b) };
+        }));
+      }
+      if (Chart.hist && Ind.data && Ind.data.hist && state.bars.length) {
+        Chart.hist.setData(histPointsOf(state.bars, Ind.data.hist));
+      }
+    } catch (e) {}
+    paintChartBg();
+    updatePriceTag();
+    drawSchedule();
+  }
+
+  /** 切背景：换 CSS 变量 + 图表库颜色 + 画布重绘；返回是否真的变了。 */
+  function setChartBg(id) {
+    if (!CHART_BG_MAP[id] || ChartBg.id === id) return false;
+    ChartBg.id = id;
+    writeLS(LS_CHART_BG, id);
+    if (document.documentElement) document.documentElement.setAttribute('data-chart-bg', id);
+    syncBgBtnTitle();
+    recolorChartForTheme();
+    return true;
+  }
+
   function mkCell(box, label, color) {
     var sp = document.createElement('span');
     var i = document.createElement('i');
@@ -3427,7 +3847,7 @@
       chip.title = (m.hidden ? '已隐藏 · ' : '') + '点击设置 ' + maLabel(m.p);
       var i = document.createElement('i');
       i.textContent = maLabel(m.p);
-      i.style.color = m.c;
+      i.style.color = chartInk(m.c);
       var b = document.createElement('b');
       b.textContent = '--';
       chip.appendChild(i);
@@ -3507,7 +3927,7 @@
       b.type = 'button';
       b.className = 'ma-btn' + (m.hidden ? ' is-off' : '');
       b.setAttribute('data-ma', String(m.p));
-      b.style.color = m.c;
+      b.style.color = chartInk(m.c);
       b.textContent = maLabel(m.p);
       b.title = (m.hidden ? '已隐藏 · ' : '') + '点击修改 ' + maLabel(m.p);
       box.appendChild(b);
@@ -3569,7 +3989,7 @@
   }
 
   function closeMenus(except) {
-    ['maPop', 'ctxMenu', 'acctMenu', 'lineMenu', 'forcePop', 'tfMore'].forEach(function (id) {
+    ['maPop', 'ctxMenu', 'acctMenu', 'lineMenu', 'forcePop', 'tfMore', 'bgPop'].forEach(function (id) {
       var el = $(id);
       if (el && el !== except) el.hidden = true;
     });
@@ -3581,6 +4001,8 @@
     if (fbtn) fbtn.setAttribute('aria-expanded', 'false');
     var tfb = $('tfMoreBtn');
     if (tfb) tfb.setAttribute('aria-expanded', 'false');
+    var bgb = $('btnBg');
+    if (bgb) bgb.setAttribute('aria-expanded', 'false');
     Ind.editing = 0;
   }
 
@@ -3659,12 +4081,12 @@
     m.c = c;
     var s = Chart.ma[m.p];
     if (s) {
-      try { s.applyOptions({ color: c }); } catch (e) {}
+      try { s.applyOptions({ color: chartInk(c) }); } catch (e) {}
     }
     var cell = Legend.ma[m.p];
-    if (cell && cell.i) cell.i.style.color = c;
+    if (cell && cell.i) cell.i.style.color = chartInk(c);
     var btn = document.querySelector ? document.querySelector('#maTools .ma-btn[data-ma="' + m.p + '"]') : null;
-    if (btn) btn.style.color = c;
+    if (btn) btn.style.color = chartInk(c);
     saveIndPrefs();
   }
 
@@ -3790,7 +4212,7 @@
     Ind.ma.forEach(function (m) {
       if (!Chart.ma[m.p]) {
         Chart.ma[m.p] = Chart.chart.addLineSeries({
-          color: m.c,
+          color: chartInk(m.c),
           lineWidth: 1,
           priceLineVisible: false,
           lastValueVisible: false,
@@ -3799,7 +4221,7 @@
         });
         added = true;
       } else {
-        try { Chart.ma[m.p].applyOptions({ color: m.c, visible: !m.hidden }); } catch (e) {}
+        try { Chart.ma[m.p].applyOptions({ color: chartInk(m.c), visible: !m.hidden }); } catch (e) {}
       }
     });
     if (added) rebuildCandleSeries();
@@ -3916,7 +4338,7 @@
   }
 
   function applyTradeAvatar(src) {
-    var img = document.querySelector('#btnMenu img');
+    var img = document.querySelector('.topnav__account img');
     if (img) img.src = src || ((cfg.rel || '') + 'assets/icon.png');
     try {
       if (src) localStorage.setItem('huideng.trade.avatar', src);
@@ -3993,52 +4415,13 @@
       });
   }
 
+  // 头像下拉菜单整个搬到 /account/（个人账户页）了；首页只负责把云端头像
+  // 同步到右上角头像，以及兼容旧链接里的 ?login=1。
   function renderAccountMenu() {
-    var who = $('menuWho');
-    if (who) {
-      who.textContent = Account.mode === 'cloud'
-        ? '已登录 · ' + (Account.username || '')
-        : '未登录 · 本机账户';
-    }
-    var login = $('menuLogin');
-    var logout = $('menuLogout');
-    var mail = $('menuEmail');
-    var sync = $('menuSync');
-    var avatar = $('menuAvatar');
-    var courseAdmin = $('menuCourseAdmin');
-    if (login) login.hidden = Account.mode === 'cloud';
-    if (logout) logout.hidden = Account.mode !== 'cloud';
-    if (sync) sync.hidden = Account.mode !== 'cloud';
-    if (avatar) avatar.hidden = Account.mode !== 'cloud';
-    if (courseAdmin) {
-      courseAdmin.hidden = !(Account.mode === 'cloud' &&
-        String(Account.username || '').trim().toLowerCase() === 'randeng');
-    }
-    if (mail) {
-      mail.hidden = Account.mode !== 'cloud';
-      var bound = (Account.data && Account.data.email) || (Mail && Mail.bound) || '';
-      mail.textContent = bound ? '更换邮箱' : '绑定邮箱';
-      mail.title = bound ? '当前绑定 ' + maskMail(bound) : '绑定邮箱';
-    }
     loadTradeAvatar(false);
   }
 
-  /** 从选股工具等静态页的账户菜单跳回首页时，直接展开「我的账户」子菜单。 */
-  function openAccountMenu() {
-    var btn = $('btnMenu');
-    var menu = $('acctMenu');
-    if (!btn || !menu) return;
-    menu.hidden = false;
-    btn.setAttribute('aria-expanded', 'true');
-    var sub = $('accountSub');
-    var acc = $('menuAccount');
-    if (sub && acc) {
-      sub.hidden = false;
-      acc.setAttribute('aria-expanded', 'true');
-    }
-  }
-
-  /** 静态页账户菜单用 ?account=1 / ?login=1 / ?messages=1 跳回首页后直接打开对应界面。 */
+  /** 兼容旧链接：?account=1 / ?messages=1 去个人账户页，?login=1 打开登录框。 */
   function applyEntryQuery() {
     var q;
     try { q = new URLSearchParams(window.location.search); } catch (e) { return; }
@@ -4046,16 +4429,16 @@
     var wantMessages = q.get('messages') === '1';
     var wantAccount = q.get('account') === '1';
     if (!wantLogin && !wantMessages && !wantAccount) return;
+    if (wantAccount || wantMessages) {
+      window.location.replace((cfg.rel || '') + 'account/index.html');
+      return;
+    }
     q.delete('login');
-    q.delete('messages');
-    q.delete('account');
     var qs = q.toString();
     try {
       history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
     } catch (e) {}
-    if (wantAccount) openAccountMenu();
-    if (wantMessages) openMsgPanel();
-    else if (wantLogin && Account.mode !== 'cloud') openModal();
+    if (wantLogin && Account.mode !== 'cloud') openModal();
   }
 
   var chanMsgTimer = 0;
@@ -4238,6 +4621,22 @@
     window.setTimeout(tryGo, 260);
   }
 
+  /** 从个人账户页「查看原文」跳回来：sessionStorage 里带着要定位的消息。 */
+  function openPendingChanMsg() {
+    var raw = '';
+    try {
+      raw = sessionStorage.getItem('huideng.pendingChanMsg') || '';
+      if (raw) sessionStorage.removeItem('huideng.pendingChanMsg');
+    } catch (e) {
+      return;
+    }
+    if (!raw) return;
+    var item = null;
+    try { item = JSON.parse(raw); } catch (e) {}
+    if (!item || !item.lessonNo) return;
+    jumpToChanMsg(item);
+  }
+
   function startChanMessagePolling() {
     refreshChanMessages();
     if (!chanMsgTimer) chanMsgTimer = window.setInterval(refreshChanMessages, 25000);
@@ -4251,7 +4650,7 @@
   // ---------------------------------------------------------------- 图表
   var Chart = {
     chart: null, candle: null, vol: null,
-    macd: null, hist: null, dif: null, dea: null,
+    macd: null, hist: null, dif: null, dea: null, zero: null,
     ma: {}, ready: false, hover: null, clearing: false
   };
 
@@ -4594,7 +4993,7 @@
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.strokeStyle = chartTheme().halo;
     ctx.lineWidth = 4;
     ctx.beginPath();
     pts.forEach(function (pt, i) {
@@ -4602,7 +5001,7 @@
       else ctx.lineTo(pt.x, pt.y);
     });
     ctx.stroke();
-    ctx.strokeStyle = color || '#1E5AA8';
+    ctx.strokeStyle = chartInk(color || '#1E5AA8');
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     pts.forEach(function (pt, i) {
@@ -4624,11 +5023,11 @@
     }
     ctx.beginPath();
     ctx.arc(x, y, r + 1.6, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillStyle = chartTheme().dotRing;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = color;
+    ctx.fillStyle = chartInk(color);
     ctx.fill();
   }
 
@@ -4953,14 +5352,14 @@
       if (!len) return;
       // 从交叉点出发，经过后面的参考点，一直射到画布外
       var far = (w + h) * 4 / len;
-      drawAutoRay(origin, { x: origin.x + dx * far, y: origin.y + dy * far }, AUTO_LINE_COLORS[i % AUTO_LINE_COLORS.length]);
+      drawAutoRay(origin, { x: origin.x + dx * far, y: origin.y + dy * far }, chartInk(AUTO_LINE_COLORS[i % AUTO_LINE_COLORS.length]));
     });
     // 交叉点落在画布里时画一个标记，方便确认所有线都从这里出发
     if (origin && origin.x >= -24 && origin.x <= w + 24 && origin.y >= -24 && origin.y <= h + 24) {
-      drawDot(Draw.ctx, origin.x, origin.y, '#1A1A1A', 3.4, true);
+      drawDot(Draw.ctx, origin.x, origin.y, chartTheme().ink, 3.4, true);
       Draw.ctx.save();
       Draw.ctx.font = '600 10px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif');
-      Draw.ctx.fillStyle = '#1A1A1A';
+      Draw.ctx.fillStyle = chartTheme().ink;
       Draw.ctx.textBaseline = 'bottom';
       Draw.ctx.fillText('交叉点 ' + c.origin + ' · ' + c.y0, origin.x + 8, origin.y - 4);
       Draw.ctx.restore();
@@ -4974,13 +5373,13 @@
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.strokeStyle = chartTheme().halo;
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
-    ctx.strokeStyle = color || '#8E5A9E';
+    ctx.strokeStyle = chartInk(color || '#8E5A9E');
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
@@ -5314,12 +5713,14 @@
   /** 端点上的价格标签。 */
   function drawPriceLabel(ctx, x, y, text, color) {
     var cw = Draw.canvas.clientWidth || 0;
+    var t = chartTheme();
+    color = chartInk(color);
     ctx.save();
     ctx.font = '600 11px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif');
     var tw = ctx.measureText(text).width;
     var bx = Math.min(x + 9, cw - tw - 18);
     var by = Math.max(2, y - 22);
-    ctx.fillStyle = 'rgba(255, 253, 246, 0.96)';
+    ctx.fillStyle = t.labelBg;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     if (ctx.roundRect) {
@@ -5342,7 +5743,7 @@
     var ctx = Draw.ctx;
     ctx.save();
     ctx.setLineDash([4, 5]);
-    ctx.strokeStyle = 'rgba(36, 31, 22, .32)';
+    ctx.strokeStyle = chartTheme().crossDraw;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, y);
@@ -5359,6 +5760,8 @@
   function drawMeasureTag(x, y, text, color, above) {
     var ctx = Draw.ctx;
     if (!ctx) return;
+    var t = chartTheme();
+    color = chartInk(color);
     var cw = Draw.canvas.clientWidth || 0;
     var ch = Draw.canvas.clientHeight || 0;
     ctx.save();
@@ -5370,7 +5773,7 @@
     var by = above ? y - bh - 7 : y + 7;
     if (by < 3) by = y + 7;
     if (by + bh > ch - 3) by = y - bh - 7;
-    ctx.fillStyle = 'rgba(255, 253, 246, 0.96)';
+    ctx.fillStyle = t.labelBg;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     if (ctx.roundRect) {
@@ -5400,11 +5803,12 @@
     var y2 = m.p2 != null && Chart.candle ? Chart.candle.priceToCoordinate(m.p2) : m.v2 * h;
     if (x1 == null || y1 == null || x2 == null || y2 == null) return;
     var pct = measurePct(m.p1, m.p2);
-    var color = pct >= 0 ? DRAW_UP : DRAW_DOWN;
+    var color = chartInk(pct >= 0 ? DRAW_UP : DRAW_DOWN);
     var ctx = Draw.ctx;
+    var t = chartTheme();
     ctx.save();
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    ctx.strokeStyle = t.halo;
     ctx.lineWidth = 3.6;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
@@ -5429,7 +5833,7 @@
     var by = (y1 + y2) / 2 - 12;
     bx = Math.max(4, Math.min(w - tw - 22, bx));
     by = Math.max(4, Math.min(h - 28, by));
-    ctx.fillStyle = 'rgba(255, 253, 246, 0.96)';
+    ctx.fillStyle = t.labelBg;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     if (ctx.roundRect) {
@@ -5477,7 +5881,7 @@
       var x2 = ts.timeToCoordinate(t2);
       var y2 = Chart.candle.priceToCoordinate(t.exit);
       if (x1 == null || y1 == null || x2 == null || y2 == null) return;
-      var color = TRADE_COLOR;
+      var color = chartTheme().ink;
       Draw.ctx.save();
       Draw.ctx.globalAlpha = flashing ? 0.85 : 0.45;
       Draw.ctx.strokeStyle = color;
@@ -5497,11 +5901,7 @@
   // MA5 / MA10 交叉之间围起来的面积，按方向铺色（红涨绿跌，不写正负号）。
   // 再加一段「开口段」：最近一次交叉 → 鼠标竖线（没悬停时就是最后一根），
   // 这块面积随当前 K 线实时变动，竖线落点就是它的右边界。
-  var FORCE_FILL_UP = 'rgba(126, 19, 25, 0.14)';
-  var FORCE_FILL_DOWN = 'rgba(48, 92, 56, 0.14)';
-  var FORCE_OPEN_UP = 'rgba(126, 19, 25, 0.24)';
-  var FORCE_OPEN_DOWN = 'rgba(48, 92, 56, 0.24)';
-  var FORCE_LINE = 'rgba(28, 28, 28, 0.42)';
+  // 铺色 / 分割线按当前背景取色（见 chartTheme().force）
   var FORCE_FONT = '';
   var FORCE_MINI_FONT = '';
 
@@ -5577,7 +5977,7 @@
     var y5 = Chart.candle.priceToCoordinate(v5);
     var y10 = Chart.candle.priceToCoordinate(v10);
     if (y5 == null || y10 == null) return;
-    var color = open.area >= 0 ? '#7E1319' : '#305C38';
+    var color = chartInk(open.area >= 0 ? '#7E1319' : '#305C38');
     // 刚交叉的头一根里面积和平均力度都接近 0，直接写「刚交叉」，别让人以为是坏了
     var text = (open.b - open.a) < 1 ? '刚交叉' : forceMetric(open, Ind.forceMode).text;
     ctx.save();
@@ -5597,7 +5997,7 @@
     var axisW = 0;
     try { axisW = Chart.chart.priceScale('right').width() || 0; } catch (e) {}
     if (axisW < 12 && x > w - 160) by = Math.min(h - bh - 4, by + 30);
-    ctx.fillStyle = 'rgba(255, 253, 246, 0.95)';
+    ctx.fillStyle = chartTheme().labelBgSoft;
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     if (ctx.roundRect) {
@@ -5618,6 +6018,7 @@
   /** 闭合段中间的小读数（10 段里每段一个，窄段不画）。 */
   function drawForceMiniLabel(ctx, l, h) {
     var w = Draw.canvas.clientWidth || 0;
+    var color = chartInk(l.color);
     if (!FORCE_MINI_FONT) FORCE_MINI_FONT = '600 10px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif');
     ctx.save();
     ctx.font = FORCE_MINI_FONT;
@@ -5626,8 +6027,8 @@
     var bh = 16;
     var bx = Math.max(3, Math.min(l.x - bw / 2, w - bw - 3));
     var by = Math.max(3, Math.min(h - bh - 3, l.y - bh / 2));
-    ctx.fillStyle = 'rgba(255, 253, 246, 0.86)';
-    ctx.strokeStyle = l.color;
+    ctx.fillStyle = chartTheme().labelBgSoft;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     if (ctx.roundRect) {
       ctx.beginPath();
@@ -5638,7 +6039,7 @@
       ctx.fillRect(bx, by, bw, bh);
       ctx.strokeRect(bx, by, bw, bh);
     }
-    ctx.fillStyle = l.color;
+    ctx.fillStyle = color;
     ctx.textBaseline = 'middle';
     ctx.fillText(l.text, bx + 5, by + bh / 2 + 0.5);
     ctx.restore();
@@ -5661,11 +6062,12 @@
     var to = vr && isFinite(vr.to) ? vr.to + 1 : n + 1;
     var ctx = Draw.ctx;
     Force.labels = [];
+    var fc = chartTheme().force;
 
     for (var i = 0; i < f.segs.length; i += 1) {
       var s = f.segs[i];
       if (s.b < from || s.a > to) continue;
-      fillForceBand(ctx, f, s.a, s.b, s.area >= 0 ? FORCE_FILL_UP : FORCE_FILL_DOWN, map);
+      fillForceBand(ctx, f, s.a, s.b, s.area >= 0 ? fc.fillUp : fc.fillDown, map);
       // 每段中间挂一个读数（太窄的段不挂，避免糊成一片）
       var xa = map(s.a);
       var xb = map(s.b);
@@ -5703,7 +6105,7 @@
       Force.label = null;
       return;
     }
-    fillForceBand(ctx, f, open.a, open.b, open.area >= 0 ? FORCE_OPEN_UP : FORCE_OPEN_DOWN, map);
+    fillForceBand(ctx, f, open.a, open.b, open.area >= 0 ? fc.openUp : fc.openDown, map);
     var x = map(open.b);
     if (x == null) {
       Force.label = null;
@@ -5713,7 +6115,7 @@
     if (Force.hoverX == null) {
       ctx.save();
       ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = FORCE_LINE;
+      ctx.strokeStyle = fc.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, 0);
@@ -5931,8 +6333,17 @@
     out.height = Math.max(1, Math.round(rect.height * dpr));
     var ctx = out.getContext('2d');
     if (!ctx) return null;
-    ctx.fillStyle = '#F4ECD9';
+    // 底色和屏幕上看到的一致：先铺满「未来空区」的底色，再把已走出 K 线的区域按分界线盖上去
+    var t = chartTheme();
+    ctx.fillStyle = t.emptyBg;
     ctx.fillRect(0, 0, out.width, out.height);
+    try {
+      var edge = chartBgEdge($('chart') || wrap, Chart.chart);
+      if (edge > 0) {
+        ctx.fillStyle = t.kBg;
+        ctx.fillRect(0, 0, Math.round(edge * dpr), out.height);
+      }
+    } catch (e) {}
 
     var canvases = wrap.querySelectorAll('canvas');
     for (var i = 0; i < canvases.length; i += 1) {
@@ -6410,7 +6821,70 @@
   }
 
   function volColor(bar) {
-    return bar.close >= bar.open ? UP_SOFT : DOWN_SOFT;
+    var t = chartTheme();
+    return bar.close >= bar.open ? t.upSoft : t.downSoft;
+  }
+
+  /**
+   * K 线主 series。图表库没有公开的 series z-order 选项，同一价格轴上按创建顺序叠层，
+   * 所以主图总是先建均线、后建 K 线：蜡烛压在均线上层，均线在 K 线下面一层。
+   */
+  function createCandleSeries() {
+    var t = chartTheme();
+    return Chart.chart.addCandlestickSeries({
+      upColor: t.up,
+      downColor: t.down,
+      borderUpColor: t.up,
+      borderDownColor: t.down,
+      wickUpColor: t.up,
+      wickDownColor: t.down,
+      // 当前实时价：一条虚线横穿图表；价格标签用页面自定义的 #priceTag，别让库再画一个
+      priceLineVisible: true,
+      priceLineWidth: 1,
+      priceLineStyle: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2,
+      priceLineColor: t.priceLine,
+      lastValueVisible: false,
+      // 自动直线（BTC / 上证指数，且只在日线及以上）也算进价格轴，放大后不会跑出画面；
+      // 但绝不允许它把价格轴撑得离谱地把 K 线压扁
+      autoscaleInfoProvider: function (baseFn) {
+        var base = null;
+        try { base = typeof baseFn === 'function' ? baseFn() : null; } catch (e) { base = null; }
+        if (!base || !base.priceRange) return base;
+        var bLo = base.priceRange.minValue;
+        var bHi = base.priceRange.maxValue;
+        var span = Math.max(1e-9, bHi - bLo);
+        var extra = null;
+        try { extra = autoScaleInfo(); } catch (e) { extra = null; }
+        if (!extra) return base;
+        // 线离可见 K 线超过 3 倍波动区间，或并入后区间被撑大 2.2 倍以上，都不并入
+        if (extra.maxValue < bLo - span * 3 || extra.minValue > bHi + span * 3) return base;
+        var lo = Math.min(bLo, extra.minValue);
+        var hi = Math.max(bHi, extra.maxValue);
+        if (hi - lo > span * 2.2) return base;
+        return { priceRange: { minValue: lo, maxValue: hi }, margins: base.margins };
+      }
+    });
+  }
+
+  /** 新增均线后把 K 线重建一次：新均线是后建的会跑到上层，重建后 K 线重新压回它上面。 */
+  function rebuildCandleSeries() {
+    if (!Chart.chart || !Chart.candle) return;
+    var range = null;
+    try { range = Chart.chart.timeScale().getVisibleLogicalRange(); } catch (e) {}
+    try { Chart.chart.removeSeries(Chart.candle); } catch (e) {}
+    Chart.candle = createCandleSeries();
+    if (state.bars.length) {
+      try {
+        Chart.candle.setData(state.bars);
+        var last = state.bars[state.bars.length - 1];
+        var t = chartTheme();
+        Chart.candle.applyOptions({ priceLineColor: last.close >= last.open ? t.up : t.down });
+      } catch (e) {}
+    }
+    if (range) { try { Chart.chart.timeScale().setVisibleLogicalRange(range); } catch (e) {} }
+    applyChartMargins();
+    paintChartBg();
+    updatePriceTag();
   }
 
   /**
@@ -6502,15 +6976,16 @@
       }
       return fmtDateTime(t * 1000);
     };
+    var ct = chartTheme();
 
     try {
       Chart.chart = LightweightCharts.createChart(box, {
         autoSize: true,
         layout: {
           // 画布透明，底色交给 #chart 容器的渐变：
-          // 已经走出 K 线的区域 #EEE7D4，右侧还没走势的空区用页面底 #F4ECD9。
+          // 已经走出 K 线的区域 / 右侧还没走势的空区，颜色由 paintChartBg 按 chartTheme() 画。
           background: { type: 'solid', color: 'rgba(238, 231, 212, 0)' },
-          textColor: '#6B6250',
+          textColor: ct.text,
           fontSize: 12,
           fontFamily: fontFamily,
           attributionLogo: false
@@ -6536,7 +7011,7 @@
           scaleMargins: { top: mobileChart ? 0.23 : 0.11, bottom: 0.26 }
         },
         timeScale: {
-          borderColor: '#E1D5B9',
+          borderColor: ct.border,
           timeVisible: true,
           secondsVisible: false,
           rightOffset: rightOffset,
@@ -6547,9 +7022,9 @@
         crosshair: {
           // Normal：十字线严格跟着鼠标，横纵交点就在指针上；Magnet 会把横线吸到收盘价
           mode: (LightweightCharts.CrosshairMode && LightweightCharts.CrosshairMode.Normal) || 0,
-          vertLine: { color: '#B8B8B8', width: 1, style: 3, labelBackgroundColor: '#1C1C1C' },
+          vertLine: { color: ct.crosshair, width: 1, style: 3, labelBackgroundColor: ct.crosshairLabelBg },
           // 横线价格标签由页面自己画（#hoverTag），关掉库自带标签，避免灰色标签外再套一层黑色
-          horzLine: { color: '#B8B8B8', width: 1, style: 3, labelVisible: false }
+          horzLine: { color: ct.crosshair, width: 1, style: 3, labelVisible: false }
         },
         localization: {
           locale: 'zh-CN',
@@ -6566,7 +7041,7 @@
       // 均线落在 K 线下面一层，蜡烛画在均线上层。
       Ind.ma.forEach(function (m) {
         Chart.ma[m.p] = Chart.chart.addLineSeries({
-          color: m.c,
+          color: chartInk(m.c),
           lineWidth: 1,
           priceLineVisible: false,
           lastValueVisible: false,
@@ -6597,7 +7072,7 @@
         autoSize: true,
         layout: {
           background: { type: 'solid', color: 'rgba(238, 231, 212, 0)' },
-          textColor: '#6B6250',
+          textColor: ct.text,
           fontSize: 12,
           fontFamily: fontFamily,
           // 主图左下角已经有一个 TradingView 标识，副图不再重复
@@ -6605,7 +7080,7 @@
         },
         grid: {
           vertLines: { color: 'rgba(0, 0, 0, 0)' },
-          horzLines: { color: '#EADFC7', style: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2 }
+          horzLines: { color: ct.macdGrid, style: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2 }
         },
         rightPriceScale: {
           visible: !mobileChart,
@@ -6615,7 +7090,7 @@
           scaleMargins: { top: 0.16, bottom: 0.12 }
         },
         timeScale: {
-          borderColor: '#E1D5B9',
+          borderColor: ct.border,
           timeVisible: true,
           secondsVisible: false,
           rightOffset: rightOffset,
@@ -6625,7 +7100,7 @@
           // 和主图一样用 Normal，副图的纵线才不会跳格；横线不画
           mode: (LightweightCharts.CrosshairMode && LightweightCharts.CrosshairMode.Normal) || 0,
           // 副图不显示横向价格线，只借它的竖向准星和时间标签
-          vertLine: { color: '#B8B8B8', width: 1, style: 3, labelBackgroundColor: '#1C1C1C' },
+          vertLine: { color: ct.crosshair, width: 1, style: 3, labelBackgroundColor: ct.crosshairLabelBg },
           horzLine: { visible: false, labelVisible: false }
         },
         localization: {
@@ -6652,9 +7127,9 @@
         }
       });
       try {
-        Chart.hist.createPriceLine({
+        Chart.zero = Chart.hist.createPriceLine({
           price: 0,
-          color: '#C9BFA6',
+          color: ct.zeroLine,
           lineWidth: 1,
           lineStyle: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2,
           axisLabelVisible: false,
@@ -6663,15 +7138,16 @@
       } catch (e) {}
 
       Chart.dif = Chart.macd.addLineSeries({
-        color: DIF_COLOR, lineWidth: 1,
+        color: ct.dif, lineWidth: 1,
         priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
       });
       Chart.dea = Chart.macd.addLineSeries({
-        color: DEA_COLOR, lineWidth: 1,
+        color: ct.dea, lineWidth: 1,
         priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
       });
     } catch (e) {
       Chart.macd = null;
+      Chart.zero = null;
       Chart.hist = null;
       Chart.dif = null;
       Chart.dea = null;
@@ -7214,6 +7690,22 @@
     if (histBtn) histBtn.addEventListener('click', function () { setHistActive(!Draw.showTrades); });
     var shotBtn = $('btnShot');
     if (shotBtn) shotBtn.addEventListener('click', screenshotChart);
+    // 走势图背景：素白 / 墨黑 / 米黄，点按钮在图内右上角弹出选项
+    var bgBtn = $('btnBg');
+    if (bgBtn) bgBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      var menu = $('bgPop');
+      if (!menu) return;
+      if (!menu.hidden) {
+        menu.hidden = true;
+        bgBtn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      closeMenus(menu);
+      renderBgMenu();
+      placePop(menu, bgBtn);
+      bgBtn.setAttribute('aria-expanded', 'true');
+    });
     var drawBtn = $('btnDraw');
     if (drawBtn) drawBtn.addEventListener('click', function () {
       setDrawActive(!(Draw.active && Draw.tool === 'free'), 'free');
@@ -7587,7 +8079,7 @@
 
   function drawPriceAxis() {
     var cv = $('axisLayer');
-    if (!cv || !Chart.ready || !Chart.chart || !Chart.candle) return;
+    if (!cv || typeof cv.getContext !== 'function' || !Chart.ready || !Chart.chart || !Chart.candle) return;
     var box = $('chart');
     if (!box) return;
     var w = Math.max(1, box.clientWidth || 0);
@@ -7640,30 +8132,30 @@
     ctx.textAlign = 'left';
     ctx.lineWidth = 1;
     var start = Math.ceil(bottom / step) * step;
+    var t = chartTheme();
     for (var v = start; v <= top + step * 1e-6; v += step) {
       var y = Chart.candle.priceToCoordinate(v);
       if (y == null || !Number.isFinite(y) || y < minY || y > h - 10) continue;
       var yy = Math.round(y) + 0.5;
-      ctx.strokeStyle = 'rgba(107, 98, 80, 0.22)';
+      ctx.strokeStyle = t.axisGrid;
       ctx.setLineDash([3, 4]);
       ctx.beginPath();
       ctx.moveTo(0, yy);
       ctx.lineTo(plotW, yy);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(107, 98, 80, 0.9)';
+      ctx.fillStyle = t.axisText;
       ctx.fillText(fmtAxis(v), plotW + 7, yy);
     }
     ctx.restore();
   }
 
-  function paintPaneBg(id, chart) {
-    var box = $(id);
-    if (!box || !chart) return;
-    var w = box.clientWidth || 0;
+  /** 已走出 K 线的区域右边界（最后一根 K 线的右沿），背景分界和截图底色都用它。 */
+  function chartBgEdge(box, chart) {
+    var w = (box && box.clientWidth) || 0;
     var edge = 0;
     var bars = state.bars || [];
-    if (bars.length) {
+    if (chart && bars.length) {
       var ts = chart.timeScale();
       var x = ts && typeof ts.timeToCoordinate === 'function'
         ? ts.timeToCoordinate(bars[bars.length - 1].time)
@@ -7676,8 +8168,16 @@
     }
     if (edge < 0) edge = 0;
     if (edge > w) edge = w;
-    var bg = 'linear-gradient(90deg, #EEE7D4 0, #EEE7D4 ' + edge +
-      'px, #F4ECD9 ' + edge + 'px)';
+    return edge;
+  }
+
+  function paintPaneBg(id, chart) {
+    var box = $(id);
+    if (!box || !chart) return;
+    var t = chartTheme();
+    var edge = chartBgEdge(box, chart);
+    var bg = 'linear-gradient(90deg, ' + t.kBg + ' 0, ' + t.kBg + ' ' + edge +
+      'px, ' + t.emptyBg + ' ' + edge + 'px)';
     if (box.style.background !== bg) box.style.background = bg;
   }
 
@@ -7900,7 +8400,8 @@
         return { time: b.time, value: b.volume, color: volColor(b) };
       }));
       var last = bars[bars.length - 1];
-      Chart.candle.applyOptions({ priceLineColor: last.close >= last.open ? UP : DOWN });
+      var ct = chartTheme();
+      Chart.candle.applyOptions({ priceLineColor: last.close >= last.open ? ct.up : ct.down });
       applyIndicators(bars, true);
       refreshLegend();
     } catch (e) {
@@ -7916,7 +8417,8 @@
     try {
       Chart.candle.update(bar);
       Chart.vol.update({ time: bar.time, value: bar.volume, color: volColor(bar) });
-      Chart.candle.applyOptions({ priceLineColor: bar.close >= bar.open ? UP : DOWN });
+      var ct = chartTheme();
+      Chart.candle.applyOptions({ priceLineColor: bar.close >= bar.open ? ct.up : ct.down });
       // 指标要跟着最后一根重算（EMA 是递推的，不能只改这一根）
       applyIndicators(state.bars, false);
     } catch (e) {
@@ -8078,7 +8580,7 @@
             setTimeout(resolve, 700 * (n + 1));
           }).then(function () { return attempt(n + 1); });
         }
-        toast('交易记录同步失败：' + msgOf(e && e.code) + '，可点右上角头像 → 同步交易记录');
+        toast('交易记录同步失败：' + msgOf(e && e.code) + '，可在「交易复盘」页点「同步交易记录」');
       });
     }
     return attempt(0);
@@ -8330,7 +8832,7 @@
     }
     if (code === 'insufficient_balance') {
       // 云端才是权威余额；本机显示可能过期，提示同步而不是反复自动拉
-      toast('可用余额可能不是最新，请点右上角头像 → 同步交易记录后再试');
+      toast('可用余额可能不是最新，可在「交易复盘」页点「同步交易记录」后再试');
       return;
     }
     toast(msgOf(code));
@@ -8516,14 +9018,18 @@
     applyTradeAvatar('');
   }
 
-  function doAuth(mode, username, password) {
-    var action = mode === 'register' ? 'tradeRegister' : 'tradeLogin';
-    return api(action, { username: username, password: password }).then(function (j) {
+  function doAuth(username, password) {
+    var mustChange = false;
+    return api('tradeLogin', { username: username, password: password }).then(function (j) {
+      mustChange = j.mustChangePassword === true;
       Account.token = j.token;
       Account.username = j.username || username;
       Account.mode = 'cloud';
       writeLS(LS.token, j.token);
       writeLS(LS.user, Account.username);
+      try {
+        if (Account.username) localStorage.setItem('chan:anno:name', Account.username);
+      } catch (e) {}
       return loadCloudState(false);
     }).then(function () {
       if (pendingNotes) {
@@ -8538,7 +9044,9 @@
         return;
       }
       closeModal();
-      toast('已登录，模拟账户跨设备同步');
+      toast(mustChange
+        ? '已登录；当前是默认密码，请到右上角个人账户修改'
+        : '已登录，模拟账户跨设备同步');
     });
   }
 
@@ -9848,7 +10356,7 @@
     $('authErr').textContent = '';
     syncAuthMode();
     setTimeout(function () {
-      var first = authMode() === 'register' ? $('aEmail') : $('aUser');
+      var first = $('aUser');
       if (first) first.focus();
     }, 30);
   }
@@ -9878,11 +10386,6 @@
 
   function isEmail(v) {
     return /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(String(v || ''));
-  }
-
-  function setAuthMode(mode) {
-    var b = document.querySelector('#authSeg button[data-mode="' + mode + '"]');
-    if (b && !b.classList.contains('is-on')) b.click();
   }
 
   function openEmail(scene) {
@@ -10006,7 +10509,6 @@
       if (scene === 'reset') {
         toast('密码已重置，请用新密码登录');
         openModal();
-        setAuthMode('login');
         if (j.username) $('aUser').value = j.username;
         $('aPass').value = '';
         $('aPass').focus();
@@ -10021,118 +10523,27 @@
     }).then(function () { btn.disabled = false; });
   }
 
-  function authMode() {
-    var b = document.querySelector('#authSeg button.is-on');
-    return b ? b.getAttribute('data-mode') : 'login';
-  }
-
-  // 注册 tab 里的邮箱注册：邮箱 + 验证码 + 密码，账号名可留空（服务端自动生成）
-  var AuthCode = { id: '', email: '', timer: 0 };
-
-  function authEmail() {
-    var el = $('aEmail');
-    return el ? (el.value || '').trim().toLowerCase() : '';
-  }
-
+  // 网站只有登录、没有注册：这里只把账号框的提示文案换成「姓名」。
   function syncAuthMode() {
-    var register = authMode() === 'register';
-    var box = $('regOnly');
-    if (box) box.hidden = !register;
-    var forgot = $('btnForgot');
-    if (forgot) forgot.hidden = register;
     var u = $('aUser');
-    if (u) {
-      u.placeholder = register
-        ? '账号名（可留空，自动生成）'
-        : '2-20 位中文、字母、数字或下划线';
-    }
-  }
-
-  function sendAuthCode() {
-    var email = authEmail();
-    var box = $('authErr');
-    box.textContent = '';
-    if (!isEmail(email)) { box.textContent = '请填正确的邮箱'; return; }
-    var btn = $('aSend');
-    btn.disabled = true;
-    btn.textContent = '发送中…';
-    api('tradeEmailCode', { email: email, scene: 'register' }).then(function (j) {
-      AuthCode.id = j.id || email;
-      AuthCode.email = email;
-      toast('验证码已发到 ' + (j.display || email));
-      var left = 60;
-      btn.textContent = left + 's';
-      AuthCode.timer = setInterval(function () {
-        left -= 1;
-        if (left <= 0) {
-          clearInterval(AuthCode.timer);
-          AuthCode.timer = 0;
-          btn.disabled = false;
-          btn.textContent = '重新获取';
-        } else {
-          btn.textContent = left + 's';
-        }
-      }, 1000);
-    }).catch(function (e) {
-      btn.disabled = false;
-      btn.textContent = '获取验证码';
-      box.textContent = msgOf(e && e.code);
-    });
+    if (u) u.placeholder = '管理员登记的姓名';
   }
 
   function submitAuth() {
-    var mode = authMode();
     var u = $('aUser').value.trim();
     var p = $('aPass').value;
     var box = $('authErr');
     var btn = $('authSubmit');
     box.textContent = '';
+    if (!u) { box.textContent = '请填写姓名（用户名）'; $('aUser').focus(); return; }
     if (p.length < 6) { box.textContent = '密码至少 6 位'; return; }
-
-    if (mode === 'register') {
-      var email = authEmail();
-      if (!isEmail(email)) { box.textContent = '请填邮箱（用来找回密码）'; return; }
-      var code = ($('aCode').value || '').trim();
-      if (!AuthCode.id) { box.textContent = '请先点「获取验证码」'; return; }
-      if (!/^\d{4,8}$/.test(code)) { box.textContent = '请填收到的验证码'; return; }
-      btn.disabled = true;
-      btn.textContent = '提交中…';
-      api('tradeEmailConfirm', {
-        id: AuthCode.id,
-        code: code,
-        scene: 'register',
-        password: p,
-        username: u
-      }).then(function (j) {
-        Account.token = j.token;
-        Account.username = j.username || u;
-        Account.mode = 'cloud';
-        writeLS(LS.token, j.token);
-        writeLS(LS.user, Account.username);
-        return api('tradeState', {});
-      }).then(function (j) {
-        Account.data = j.account;
-        closeModal();
-        renderAll();
-        cloudDrawPull();
-        toast('注册成功，你的账号是 ' + Account.username + '，邮箱已绑定');
-      }).catch(function (e) {
-        box.textContent = msgOf(e && e.code);
-      }).then(function () {
-        btn.disabled = false;
-        btn.textContent = '注册并登录';
-      });
-      return;
-    }
-
-    if (!u) { box.textContent = '请填写账号或邮箱'; return; }
     btn.disabled = true;
     btn.textContent = '提交中…';
-    doAuth(mode, u, p).catch(function (e) {
+    doAuth(u, p).catch(function (e) {
       box.textContent = msgOf(e && e.code);
     }).then(function () {
       btn.disabled = false;
-      btn.textContent = mode === 'register' ? '注册并登录' : '登录';
+      btn.textContent = '登录';
     });
   }
 
@@ -10394,18 +10805,8 @@
     // 交易浮层（拖动 / 收起）
     initTradeFloat();
 
-    // 读书会管理员消息：头像角标 + 查看消息
-    startChanMessagePolling();
-    var msgClose = $('msgPanelClose');
-    if (msgClose) msgClose.addEventListener('click', closeMsgPanel);
-    var msgBackdrop = $('msgPanelBackdrop');
-    if (msgBackdrop) msgBackdrop.addEventListener('click', closeMsgPanel);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !msgPanelHidden()) {
-        e.preventDefault();
-        closeMsgPanel();
-      }
-    });
+    // 读书会消息已搬到个人账户页（/account/），首页不再轮询 / 弹消息面板。
+    // 这里只保留 jumpToChanMsg：从账户页点「查看原文」回来时定位到对应课 / 楼层。
 
     // 周期
     var tf = $('tf');
@@ -10511,49 +10912,8 @@
     initSplit();
     initHSplit();
 
-    // 账户：登录 / 绑定手机 / 退出都收进右上角头像菜单；悬停头像也能展开
-    var menuBtn = $('btnMenu');
-    if (menuBtn) {
-      var acctRoot = menuBtn.closest ? menuBtn.closest('.topnav__account') : null;
-      var acctCloseTimer = 0;
-      function openAcctMenu() {
-        var menu = $('acctMenu');
-        if (!menu) return;
-        clearTimeout(acctCloseTimer);
-        var sub = $('accountSub');
-        if (sub) sub.hidden = true;
-        var accountBtn = $('menuAccount');
-        if (accountBtn) accountBtn.setAttribute('aria-expanded', 'false');
-        menu.hidden = false;
-        menuBtn.setAttribute('aria-expanded', 'true');
-        refreshChanMessages();
-      }
-      function closeAcctMenuLater() {
-        clearTimeout(acctCloseTimer);
-        acctCloseTimer = setTimeout(function () {
-          if (acctRoot && (acctRoot.matches(':hover') || acctRoot.contains(document.activeElement))) return;
-          var menu = $('acctMenu');
-          if (menu) menu.hidden = true;
-          menuBtn.setAttribute('aria-expanded', 'false');
-          var sub = $('accountSub');
-          if (sub) sub.hidden = true;
-          var accountBtn = $('menuAccount');
-          if (accountBtn) accountBtn.setAttribute('aria-expanded', 'false');
-        }, 180);
-      }
-      menuBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var menu = $('acctMenu');
-        if (!menu) return;
-        var willOpen = menu.hidden;
-        closeMenus();
-        if (willOpen) openAcctMenu();
-      });
-      if (acctRoot) {
-        acctRoot.addEventListener('mouseenter', openAcctMenu);
-        acctRoot.addEventListener('mouseleave', closeAcctMenuLater);
-      }
-    }
+    // 右上角头像直接链到 /account/（个人账户页）：登录、换头像、改密码、
+    // 绑定邮箱、消息、退出登录、安装到桌面都在那一页，这里不再有头像下拉菜单。
 
     // 交易笔记子页面：右下角按钮打开/关闭
     var notesBtn = $('btnNotes');
@@ -10564,64 +10924,6 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeNotesSlide();
     });
-
-    var avatarInput = $('avatarInput');
-    if (avatarInput) {
-      avatarInput.addEventListener('change', function () {
-        setTradeAvatar(avatarInput.files && avatarInput.files[0]);
-      });
-    }
-
-    var acctMenu = $('acctMenu');
-    if (acctMenu) {
-      acctMenu.addEventListener('click', function (e) {
-        var b = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
-        if (!b) return;
-        var act = b.getAttribute('data-act');
-        if (act === 'account') {
-          var sub = $('accountSub');
-          if (!sub) return;
-          var opening = sub.hidden;
-          sub.hidden = !opening;
-          b.setAttribute('aria-expanded', opening ? 'true' : 'false');
-          return;
-        }
-        if (act === 'messages') {
-          closeMenus();
-          openMsgPanel();
-          return;
-        }
-        closeMenus();
-        if (act === 'avatar') {
-          var avInput = $('avatarInput');
-          if (avInput) {
-            avInput.value = '';
-            avInput.click();
-          }
-        }
-        else if (act === 'login') openModal();
-        else if (act === 'name') openNameModal();
-        else if (act === 'email') openEmail('bind');
-        else if (act === 'sync') syncAccount();
-        else if (act === 'flatten') flattenAllPositions();
-        else if (act === 'reset') openReset();
-        else if (act === 'logout') {
-          closeNotesSlide();
-          resetNotesFrame();
-          cloudDrawFlush();
-          dropAuth();
-          toast('已退出，回到本机账户');
-        }
-        else if (act === 'install') {
-          // 整站安装到桌面：能一键装就弹浏览器安装框，否则给该平台的操作步骤
-          if (window.PWA && typeof window.PWA.install === 'function') {
-            window.PWA.install();
-          } else {
-            toast('当前浏览器不支持安装，请用 Chrome / Edge 打开');
-          }
-        }
-      });
-    }
 
     // 滚动/缩放后浮层还停在原地就错位了，直接收起
     window.addEventListener('resize', function () {
@@ -10653,6 +10955,7 @@
       if (t && t.closest) {
         if (
           t.closest('#maPop') || t.closest('#ctxMenu') || t.closest('#lineMenu') ||
+          t.closest('#bgPop') || t.closest('#btnBg') ||
           t.closest('#acctMenu') || t.closest('#btnMenu') || t.closest('#maTools') ||
           t.closest('#tfMore') || t.closest('#tfMoreBtn') ||
           t.closest('#dirSeg') || t.closest('#btnOpen') || t.closest('#btnCloseAll')
@@ -10661,27 +10964,19 @@
       closeMenus();
     });
 
-    // 弹窗
-    var seg = $('authSeg');
-    if (seg) seg.addEventListener('click', function (e) {
-      var b = e.target.closest('button[data-mode]');
-      if (!b) return;
-      Array.prototype.forEach.call(seg.querySelectorAll('button'), function (x) { x.classList.remove('is-on'); });
-      b.classList.add('is-on');
-      var m = b.getAttribute('data-mode');
-      $('authSubmit').textContent = m === 'register' ? '注册并登录' : '登录';
-      $('authErr').textContent = '';
-      syncAuthMode();
-    });
+    // 弹窗：只有登录（注册入口已关闭）
     var cancelBtn = $('authCancel');
     if (cancelBtn) cancelBtn.onclick = closeModal;
     var submitBtn = $('authSubmit');
     if (submitBtn) submitBtn.onclick = submitAuth;
     var modal = $('authModal');
 
-    // 找回密码 / 绑定邮箱
+    // 忘记密码 / 绑定邮箱都迁到个人账户页了，这里的「忘记密码」直接跳过去。
     var forgot = $('btnForgot');
-    if (forgot) forgot.onclick = function () { closeModal(); openEmail('reset'); };
+    if (forgot) forgot.onclick = function () {
+      closeModal();
+      window.location.href = (cfg.rel || '') + 'account/index.html?reset=1';
+    };
     var eSend = $('eSend');
     if (eSend) eSend.onclick = sendMailCode;
     var eCancel = $('eCancel');
@@ -10695,14 +10990,6 @@
       if (hint) hint.textContent = isEmail(mailValue()) ? '可发送' : '先填邮箱';
     });
 
-    // 注册 tab 里的邮箱注册
-    var aSend = $('aSend');
-    if (aSend) aSend.onclick = sendAuthCode;
-    var aEmail = $('aEmail');
-    if (aEmail) aEmail.addEventListener('input', function () {
-      var hint = $('aHint');
-      if (hint) hint.textContent = isEmail(authEmail()) ? '可发送' : '先填邮箱';
-    });
     syncAuthMode();
 
     // 重置资金：默认 10 万，可改金额或点快捷额度
@@ -11025,7 +11312,9 @@
         try { url = new URL(a.href, doc.baseURI); } catch (e) { return; }
         if (url.origin !== location.origin) return;
         var path = url.pathname.replace(/\/+$/, '') || '/';
-        if (path === '/' || path === '/index.html' || path === location.pathname) {
+        // 账户页（登录 / 个人账户）也在顶层打开，别塞进笔记 iframe 里。
+        var isAccount = /\/account(?:\/index\.html)?$/.test(path);
+        if (path === '/' || path === '/index.html' || path === location.pathname || isAccount) {
           ev.preventDefault();
           location.href = url.href;
         }
@@ -11164,6 +11453,12 @@
   function start(options) {
     cfg = options || cfg;
     if (!$('chart')) return;
+    // 大正藏经已从主菜单移进个人账户；旧的 index.html#app 链接跳到它现在独立的一页
+    // （这一页同时被个人账户的「大正藏经」子页面以 iframe 嵌入）。
+    if (window.location.hash === '#app') {
+      window.location.replace((cfg.rel || '') + 'app/index.html');
+      return;
+    }
 
     // 可选自建反代：site.config.json 里配了 market.restBase / wsBase 就顶到最前面，
     // 没配（默认）就直连交易所。反代见 docs/BTC行情页稳定性优化.md。
@@ -11182,6 +11477,8 @@
 
     // 指标偏好要在建图之前读，均线列表 / 成交量 / MACD 的初始状态才对
     loadIndPrefs();
+    // 走势图背景（素白 / 墨黑 / 米黄）也要在建图之前定下来，第一帧就是对的底色
+    loadChartBg();
     syncForceBtn();
     Draw.lines = loadDrawings();
     Draw.autoKs = loadAutoKs();
@@ -11202,6 +11499,7 @@
     bind();
     renderAll();
     applyEntryQuery();
+    openPendingChanMsg();
     setSymbolUI();
     syncTfButtons();
     showMsg('正在连接行情源…');
@@ -11271,6 +11569,10 @@
     _serializeDrawings: serializeDrawings,
     _lineShown: lineShown,
     _chart: Chart,
+    _chartBg: ChartBg,
+    _setChartBg: setChartBg,
+    _chartTheme: chartTheme,
+    _captureChart: captureChartCanvas,
     _updateHoverTag: updateHoverTag,
     _updatePriceTag: updatePriceTag
   };

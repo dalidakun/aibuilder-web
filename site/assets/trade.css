@@ -5324,3 +5324,494 @@ body.is-fs .review-tab {
   }
 }
 
+
+/* ==========================================================================
+   走势图背景：素白（默认）/ 墨黑 / 米黄
+   右上角截图按钮后面的调色按钮切换；只换走势图这一块，页面其它地方保持米黄纸面。
+   ========================================================================== */
+
+/* 背景选择浮层 */
+.bg-pop {
+  width: 236px;
+  min-width: 0;
+  padding: 6px;
+}
+
+.bg-pop__list {
+  display: grid;
+  gap: 3px;
+}
+
+.ctx .bg-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.ctx .bg-opt:hover {
+  background: var(--tint-bg);
+}
+
+.ctx .bg-opt.is-on {
+  background: var(--tint-bg);
+  border-color: var(--border);
+}
+
+.bg-opt__swatch {
+  flex: none;
+  width: 52px;
+  height: 36px;
+  border: 1px solid rgba(36, 31, 22, .14);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bg-opt__swatch svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bg-opt__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+.bg-opt__text b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.bg-opt__text small {
+  color: var(--text-hint);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.bg-opt__tick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: transparent;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bg-opt.is-on .bg-opt__tick {
+  background: var(--accent);
+  color: #FFFDF6;
+}
+
+/* 素白：只把走势图换成更亮的白纸底，图例文字加一圈白影，压在 K 线上也看得清 */
+html[data-chart-bg="white"] .chartwrap {
+  background: #F5EFDF;
+}
+
+html[data-chart-bg="white"] .chart__ind {
+  text-shadow: 0 0 3px rgba(255, 253, 247, .96), 0 0 6px rgba(255, 253, 247, .9);
+}
+
+/* 墨黑：在 .chartwrap 这一层重定义纸面配色变量，图内读数 / 周期 / 工具 / 浮在走势图上的
+   交易面板和持仓小卡片都跟着变浅色。图表画布、坐标轴、画线的颜色由 trade.js 按 chartTheme() 同步。 */
+html[data-chart-bg="dark"] .desk-chart.is-fs {
+  background: #121815;
+}
+
+html[data-chart-bg="dark"] .chartwrap {
+  --text: #F0EADB;
+  --text-sec: #C9C2AE;
+  --text-hint: #979181;
+  --card: #222A26;
+  --tint-bg: rgba(255, 255, 255, .10);
+  --border: rgba(226, 216, 190, .22);
+  --border-soft: rgba(226, 216, 190, .13);
+  --accent: #74B08F;
+  --accent-deep: #A8D3B8;
+  --line: rgba(226, 216, 190, .13);
+  --chart-up: #F06B6B;
+  --chart-down: #4DBB8E;
+  background: #121815;
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart__ind {
+  text-shadow: 0 0 3px rgba(10, 15, 12, .96), 0 0 6px rgba(10, 15, 12, .9);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart__ind .is-up b,
+html[data-chart-bg="dark"] .chartwrap .chart__ind b.is-up {
+  color: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart__ind .is-down b,
+html[data-chart-bg="dark"] .chartwrap .chart__ind b.is-down {
+  color: var(--chart-down);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart__ind--ohlc b,
+html[data-chart-bg="dark"] .chartwrap .chart__ind--ohlc b.is-up,
+html[data-chart-bg="dark"] .chartwrap .chart__ind--ohlc b.is-down {
+  color: var(--text-sec);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart__ind--macd b,
+html[data-chart-bg="dark"] .chartwrap .chart__ind--macd .is-up b,
+html[data-chart-bg="dark"] .chartwrap .chart__ind--macd .is-down b,
+html[data-chart-bg="dark"] .chartwrap .chart__ind--macd b.is-up,
+html[data-chart-bg="dark"] .chartwrap .chart__ind--macd b.is-down {
+  color: var(--text-hint);
+}
+
+html[data-chart-bg="dark"] .chartwrap .ma-toggle {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(226, 216, 190, .18);
+  color: var(--text-sec);
+}
+
+html[data-chart-bg="dark"] .chartwrap .ma-toggle:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+
+html[data-chart-bg="dark"] .chartwrap .ma-toggle.is-on {
+  background: #3A6F55;
+  border-color: #4B8667;
+  color: #FFFDF6;
+}
+
+html[data-chart-bg="dark"] .chartwrap .ma-toggle.is-on:hover {
+  background: #447D61;
+  border-color: #5B9677;
+}
+
+html[data-chart-bg="dark"] .chartwrap .toolbtn.is-active::after {
+  background: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart-fs {
+  background: rgba(24, 31, 27, .92);
+  border-color: rgba(226, 216, 190, .18);
+  color: var(--text-sec);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart-fs.is-on {
+  background: rgba(255, 255, 255, .14);
+  color: var(--text);
+}
+
+html[data-chart-bg="dark"] .chartwrap .scale-strip i {
+  background: rgba(226, 216, 190, .32);
+}
+
+html[data-chart-bg="dark"] .chartwrap .vol-split:hover,
+html[data-chart-bg="dark"] .chartwrap .vol-split.is-drag {
+  background: rgba(255, 255, 255, .07);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart-price-tag:not(.is-up):not(.is-down) {
+  background: #4B5750;
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart-price-tag--hover:not(.is-up):not(.is-down) {
+  background: #5E6A62;
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart__msg {
+  background: rgba(238, 233, 219, .93);
+  color: #1F2622;
+}
+
+/* ---------------------- 交易悬浮面板 / 持仓小卡片跟着走势图背景走 ---------------------- */
+
+/* 素白：悬浮层改成白纸底，别在素白走势图上留一块米黄 */
+html[data-chart-bg="white"] .chartwrap .trade-float,
+html[data-chart-bg="white"] .chartwrap .chart-poscard {
+  --card: #FFFDF7;
+  --tint-bg: #F4EFE2;
+  --border: #E7DFCE;
+  --border-soft: #EFE8D8;
+  --line: #EFE8D8;
+}
+
+html[data-chart-bg="white"] .chartwrap .trade-float__chip,
+html[data-chart-bg="white"] .chartwrap .chart-poscard {
+  background: var(--card);
+}
+
+/* 墨黑：直接继承 .chartwrap 的深色变量（--card / --text / --line ...）；
+   原来固定写死颜色的方向按钮、红绿读数、滑杆气泡单独换成深色底上看得清的。 */
+html[data-chart-bg="dark"] .chartwrap .trade-float {
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .48), 0 3px 10px rgba(0, 0, 0, .3);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float__min {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float__chip,
+html[data-chart-bg="dark"] .chartwrap .chart-poscard {
+  background: var(--card);
+}
+
+html[data-chart-bg="dark"] .chartwrap .chart-poscard {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .38);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(226, 216, 190, .16);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg__thumb {
+  background: rgba(240, 107, 107, .26);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg[data-side="short"] .dir-seg__thumb {
+  background: rgba(77, 187, 142, .26);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg__btn[data-side="long"] {
+  color: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg__btn[data-side="short"] {
+  color: var(--chart-down);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .pct-slider__bubble {
+  background: #3A6F55;
+  color: #FFFDF6;
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .pct-slider__thumb {
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .5);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .side-pos__stat b.is-up,
+html[data-chart-bg="dark"] .chartwrap .chart-poscard .chart-poscard__pct.is-up {
+  color: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .side-pos__stat b.is-down,
+html[data-chart-bg="dark"] .chartwrap .chart-poscard .chart-poscard__pct.is-down {
+  color: var(--chart-down);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .side-pos__tag.is-up {
+  color: var(--chart-up);
+  background: rgba(240, 107, 107, .18);
+}
+
+html[data-chart-bg="dark"] .chartwrap .trade-float .side-pos__tag.is-down {
+  color: var(--chart-down);
+  background: rgba(77, 187, 142, .18);
+}
+
+/* ---------------------- 顶部菜单栏也跟着走势图背景换色 ----------------------
+   只在首页「模拟练习」这一轨生效：body[data-pane="trade"]。切到缠论读书会 / 选股 /
+   大正藏经时 .topnav 自动回到普通米黄（那些内嵌页没换背景）。
+   变量覆盖在 .topnav 上，下拉子菜单和账户菜单也在里面，会一起变；logo 是红底透明 PNG，
+   墨黑下把红色提亮，不然深底上看不清。 */
+html[data-chart-bg="white"] body[data-pane="trade"] .topnav {
+  --nav-bg: #FFFDF7;
+  --card: #FFFDF7;
+  --tint-bg: #F4EFE2;
+  --border: #E7DFCE;
+  --border-soft: #EFE8D8;
+  background: #FFFDF7;
+  border-bottom-color: #EFE8D8;
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .topnav {
+  --nav-bg: #1C2420;
+  --card: #222A26;
+  --tint-bg: rgba(255, 255, 255, .10);
+  --border: rgba(226, 216, 190, .22);
+  --border-soft: rgba(226, 216, 190, .13);
+  --text: #F0EADB;
+  --text-sec: #C9C2AE;
+  --text-hint: #979181;
+  --accent: #74B08F;
+  --accent-deep: #A8D3B8;
+  --primary: #F0EADB;
+  background: #1C2420;
+  border-bottom-color: rgba(226, 216, 190, .13);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .topnav__logo {
+  filter: brightness(1.68) saturate(1.05);
+}
+
+/* ---------------------- 右侧自选 / 交易面板也跟着走势图背景 ----------------------
+   桌面：右边缘 TRADE 竖条 + 展开后的右侧面板（自选 / 账户 / 仓位计算）；
+   手机：右下角自选星标 + 浮出的自选面板。素白改白纸变量，墨黑用深色变量，
+   按钮、红线绿读数、方向切换、滑杆气泡等固定颜色单独覆盖。 */
+html[data-chart-bg="white"] body[data-pane="trade"] .desk-side,
+html[data-chart-bg="white"] body[data-pane="trade"] .watch-dock {
+  --card: #FFFDF7;
+  --tint-bg: #F4EFE2;
+  --border: #E7DFCE;
+  --border-soft: #EFE8D8;
+  --line: #EFE8D8;
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side,
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock {
+  --text: #F0EADB;
+  --text-sec: #C9C2AE;
+  --text-hint: #979181;
+  --card: #222A26;
+  --tint-bg: rgba(255, 255, 255, .10);
+  --border: rgba(226, 216, 190, .22);
+  --border-soft: rgba(226, 216, 190, .13);
+  --accent: #74B08F;
+  --accent-deep: #A8D3B8;
+  --line: rgba(226, 216, 190, .13);
+  --chart-up: #F06B6B;
+  --chart-down: #4DBB8E;
+}
+
+/* 右边缘 TRADE 竖条：收起时跟背景一个底色，展开时保持绿色描边提示 */
+html[data-chart-bg="white"] body[data-pane="trade"] .trade-tab {
+  background: #FFFDF7;
+  border-color: #E7DFCE;
+  color: #8C7F66;
+  box-shadow: -2px 2px 10px rgba(60, 50, 30, .10);
+}
+
+html[data-chart-bg="white"] body[data-pane="trade"] .trade-tab:hover {
+  background: #F4EFE2;
+  color: #6B6250;
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .trade-tab {
+  background: #222A26;
+  border-color: rgba(226, 216, 190, .22);
+  color: #979181;
+  box-shadow: -2px 2px 12px rgba(0, 0, 0, .35);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .trade-tab:hover {
+  background: #2C3731;
+  color: #F0EADB;
+  box-shadow: -2px 2px 14px rgba(0, 0, 0, .45);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .trade-tab[aria-expanded="true"] {
+  color: #A8D3B8;
+  border-color: #74B08F;
+}
+
+/* 手机右下角自选星标 */
+html[data-chart-bg="white"] body[data-pane="trade"] .watch-fab {
+  background: #FFFDF7;
+  border-color: #E7DFCE;
+  box-shadow: 0 6px 18px rgba(60, 50, 30, .14);
+}
+
+html[data-chart-bg="white"] body[data-pane="trade"] .watch-fab.is-on {
+  background: #305C38;
+  border-color: #305C38;
+  color: #FFFDF6;
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-fab {
+  background: #222A26;
+  border-color: rgba(226, 216, 190, .22);
+  color: #A8D3B8;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-fab.is-on {
+  background: #3A6F55;
+  border-color: #4B8667;
+  color: #FFFDF6;
+}
+
+/* 墨黑：自选行涨跌、持仓红绿、板块标签、搜索按钮 hover 等固定颜色 */
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .sym-chg.is-up,
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .sym-chg.is-up {
+  color: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .sym-chg.is-down,
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .sym-chg.is-down {
+  color: var(--chart-down);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .side-pos__stat b.is-up {
+  color: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .side-pos__stat b.is-down {
+  color: var(--chart-down);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .side-pos__tag.is-up {
+  color: var(--chart-up);
+  background: rgba(240, 107, 107, .18);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .side-pos__tag.is-down {
+  color: var(--chart-down);
+  background: rgba(77, 187, 142, .18);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .watch-row__tag,
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .watch-row__tag {
+  background: rgba(116, 176, 143, .18);
+  color: var(--accent-deep);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .watch-search-btn:hover,
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .watch-search__close:hover,
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .watch-search-btn:hover,
+html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .watch-search__close:hover {
+  background: rgba(255, 255, 255, .08);
+}
+
+/* 手机上（以及侧栏里的）下单面板：方向按钮和滑杆气泡也换深色 */
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(226, 216, 190, .16);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg__thumb {
+  background: rgba(240, 107, 107, .26);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg[data-side="short"] .dir-seg__thumb {
+  background: rgba(77, 187, 142, .26);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg__btn[data-side="long"] {
+  color: var(--chart-up);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg__btn[data-side="short"] {
+  color: var(--chart-down);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .pct-slider__bubble {
+  background: #3A6F55;
+  color: #FFFDF6;
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .order__watch {
+  background: rgba(255, 255, 255, .07);
+}
