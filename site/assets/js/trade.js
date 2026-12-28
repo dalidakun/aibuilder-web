@@ -141,7 +141,7 @@
     account_not_found: '账号或邮箱不存在',
     wrong_password: '密码错误',
     no_password: '该账号还没设置密码，请先在燃灯 App 里设置',
-    invalid_username: '账号需为 2-20 位中文、字母、数字或下划线',
+    invalid_username: '账号需为至少 2 位中文、字母、数字或下划线',
     invalid_password: '密码需为 6-64 位',
     not_found: '记录不存在',
     bad_request: '请求参数不完整',

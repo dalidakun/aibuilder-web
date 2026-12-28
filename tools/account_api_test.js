@@ -148,7 +148,7 @@ const handler = createTrade({
     crypto.scryptSync(password, salt, 32).toString("hex"),
   normalizeUsername: (raw) => {
     const u = String(raw || "").trim();
-    return /^[\u4e00-\u9fa5a-zA-Z0-9_]{2,20}$/.test(u) ? u : null;
+    return /^[\u4e00-\u9fa5a-zA-Z0-9_]{2,}$/.test(u) ? u : null;
   },
   app: null,
 });
@@ -228,6 +228,18 @@ async function main() {
     await call("tradeAdminMemberAdd", { token: ownerToken, username: "王五", phone: "1380013800" }),
     "invalid_phone"
   );
+  // 管理员添加成员时姓名不限字数，添加后也能用长姓名登录
+  const longName = "这是一个超过二十个字的学员姓名用于验证长度不受限制";
+  const longPhone = "13900139009";
+  const longAdded = expectOk(
+    await call("tradeAdminMemberAdd", { token: ownerToken, username: longName, phone: longPhone })
+  );
+  assert.strictEqual(longAdded.member.username, longName);
+  assert.strictEqual(longAdded.member.username.length > 20, true);
+  const longLogin = expectOk(
+    await call("tradeLogin", { username: longName, password: longPhone.slice(-6) })
+  );
+  assert.ok(longLogin.token);
 
   // 默认密码：手机号后六位 138000
   expectFail(await call("tradeLogin", { username: "张三", password: "138001" }), "wrong_password");
@@ -313,7 +325,8 @@ async function main() {
 
   // 管理员列表 / 搜索
   const listed = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
-  assert.strictEqual(listed.total, 2);
+  assert.strictEqual(listed.total, 3);
+  assert.ok(listed.members.some((m) => m.username === longName), "成员列表保留完整长姓名");
   const zhangsan = listed.members.find((m) => m.uid === memberUid);
   assert.ok(zhangsan);
   assert.strictEqual(zhangsan.phone, "13800138000");

@@ -20,7 +20,7 @@
     wrong_password: '密码错误，请重新输入',
     account_not_found: '没有找到这个姓名，请核对管理员登记的姓名',
     account_disabled: '该账号已停用，请联系管理员',
-    invalid_username: '姓名需为 2-20 位中文、字母、数字或下划线',
+    invalid_username: '姓名需为至少 2 位中文、字母、数字或下划线',
     invalid_phone: '请填写正确的 11 位手机号',
     invalid_password: '密码需为 6-64 位',
     invalid_email: '邮箱格式不对，请填正确的邮箱',

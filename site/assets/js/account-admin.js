@@ -143,7 +143,7 @@
   function editNode(m) {
     var form = h('form', 'admin-member__edit');
     form.noValidate = true;
-    form.appendChild(field('姓名（用户名）', 'username', m.username, { maxlength: 20 }));
+    form.appendChild(field('姓名（用户名）', 'username', m.username));
     form.appendChild(field('手机号', 'phone', m.phone, {
       type: 'tel', inputmode: 'numeric', maxlength: 13, placeholder: '11 位手机号'
     }));

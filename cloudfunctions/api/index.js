@@ -1543,10 +1543,10 @@ exports.main = async (event, context) => {
     return s.length > max ? s.slice(0, max) + "…" : s;
   }
 
-  // 从评论/正文中解析 @账号 提及（账号规则与 normalizeUsername 一致）。
+  // 从评论/正文中解析 @账号 提及（账号规则与 normalizeUsername 一致，姓名不限字数）。
   function extractMentions(raw) {
     const text = String(raw || "");
-    const re = /@([\u4e00-\u9fa5a-zA-Z0-9_]{2,20})/g;
+    const re = /@([\u4e00-\u9fa5a-zA-Z0-9_]{2,})/g;
     const out = [];
     let m;
     while ((m = re.exec(text)) !== null) {
@@ -6947,10 +6947,10 @@ async function getAccountName(targetUid) {
   }
 }
 
-// 账号名称规则：2-20 位，中英文、数字、下划线。
+// 账号名称规则：至少 2 位，中英文、数字、下划线；管理员添加成员时姓名不限字数。
 function normalizeUsername(raw) {
   const u = String(raw || "").trim();
-  if (!/^[\u4e00-\u9fa5a-zA-Z0-9_]{2,20}$/.test(u)) return null;
+  if (!/^[\u4e00-\u9fa5a-zA-Z0-9_]{2,}$/.test(u)) return null;
   return u;
 }
 
