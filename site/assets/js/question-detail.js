@@ -144,20 +144,6 @@
 
   function setupReplyHost() {
     var host = $('replyHost');
-    if (!Q.isLoggedIn()) {
-      if (S.composer) S.composer = null;
-      host.innerHTML = '';
-      var tip = Q.h('div', 'qa-login-tip qa-login-tip--inline');
-      var tx = Q.h('div', 'qa-login-tip__text');
-      tx.appendChild(Q.h('b', '', '登录后回复'));
-      tx.appendChild(Q.h('span', '', '其他学员和教练登录后都可以回复这条讨论，也可以回复某一条回复。'));
-      tip.appendChild(tx);
-      var a = Q.h('a', 'acc-btn acc-btn--primary', '去登录');
-      a.href = Q.loginHref('question', S.id, S.replyToId);
-      tip.appendChild(a);
-      host.appendChild(tip);
-      return;
-    }
     if (S.composer) return;
 
     host.innerHTML = '';
@@ -174,10 +160,10 @@
           parentId: S.replyToId || '',
           blocks: blocks
         }).catch(function (e) {
-          if (e && e.code === 'unauthorized') {
-            C.clearLogin();
+          if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
+            if (e.code !== 'account_disabled') C.clearLogin();
             S.composer = null;
-            setupReplyHost();
+            showCommunityGate({ reason: e.code === 'account_disabled' ? 'login' : 'relogin' });
           }
           throw e;
         }).then(function (j) {
@@ -231,7 +217,8 @@
       }
     }).catch(function (e) {
       if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
-        showCommunityGate({ reason: e.code === 'not_member' ? 'not_member' : 'login' });
+        if (e.code !== 'account_disabled') C.clearLogin();
+        showCommunityGate({ reason: e.code === 'account_disabled' ? 'login' : 'relogin' });
         return;
       }
       if (e && (e.code === 'question_not_found' || e.code === 'bad_request')) {
@@ -267,10 +254,6 @@
     if (replyA) {
       e.preventDefault();
       var rid = replyA.getAttribute('data-reply-id') || '';
-      if (!Q.isLoggedIn()) {
-        window.location.href = Q.loginHref('question', S.id, rid);
-        return;
-      }
       setReplyTarget(rid);
       window.setTimeout(function () {
         try { $('replyForm').scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (err) {}
@@ -313,18 +296,16 @@
       renderFail('没有找到这条内容', '缺少内容编号，请从「缠学社区」点进来。');
       return;
     }
-    Q.checkCommunityAccess().then(function (access) {
-      if (!access || !access.allowed) {
-        showCommunityGate(access || { reason: 'login' });
-        return;
-      }
-      $('communityGate').hidden = true;
-      $('detailGrid').hidden = false;
-      $('detailGrid').addEventListener('click', onQuestionClick);
-      load().then(function () {
-        if (window.location.hash === '#replyForm') window.setTimeout(focusReplyForm, 80);
-        else scrollToHashReply();
-      });
+    if (!Q.isLoggedIn()) {
+      showCommunityGate({ reason: 'login' });
+      return;
+    }
+    $('communityGate').hidden = true;
+    $('detailGrid').hidden = false;
+    $('detailGrid').addEventListener('click', onQuestionClick);
+    load().then(function () {
+      if (window.location.hash === '#replyForm') window.setTimeout(focusReplyForm, 80);
+      else scrollToHashReply();
     });
   }
 

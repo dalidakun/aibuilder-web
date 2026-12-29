@@ -24,29 +24,6 @@
     return !!C.readLS(C.TOKEN_KEY);
   }
 
-  /** 缠学社区读取权限：需要有效登录态，且是成员列表里的成员或管理员。 */
-  function checkCommunityAccess() {
-    if (!isLoggedIn()) return Promise.resolve({ allowed: false, reason: 'login' });
-    return C.api('tradeAccountGet').then(function (j) {
-      var account = j && j.account;
-      if (account && (account.member === true || account.isAdmin === true)) {
-        return { allowed: true, account: account };
-      }
-      return { allowed: false, reason: 'not_member' };
-    }, function (e) {
-      var code = e && e.code;
-      if (code === 'unauthorized') {
-        try { C.clearLogin(); } catch (err) {}
-        return { allowed: false, reason: 'relogin' };
-      }
-      if (code === 'account_disabled') {
-        try { C.clearLogin(); } catch (err) {}
-        return { allowed: false, reason: 'login' };
-      }
-      return { allowed: false, reason: 'network' };
-    });
-  }
-
   /** 登录页链接：next=ask（去提问）/ questions（提问列表）/ question（回到某条提问）。 */
   function loginHref(next, qid, replyId) {
     var url = (C.CFG.rel || '') + 'account/index.html?next=' + encodeURIComponent(next || 'questions');
@@ -1429,7 +1406,6 @@
     MAX_IMAGES: MAX_IMAGES,
     h: h,
     isLoggedIn: isLoggedIn,
-    checkCommunityAccess: checkCommunityAccess,
     loginHref: loginHref,
     detailHref: detailHref,
     fmtWhen: fmtWhen,

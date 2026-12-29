@@ -226,7 +226,8 @@
       if (reset) {
         list.innerHTML = '';
         if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
-          showCommunityGate({ reason: e.code === 'not_member' ? 'not_member' : 'login' });
+          if (e.code !== 'account_disabled') C.clearLogin();
+          showCommunityGate({ reason: e.code === 'account_disabled' ? 'login' : 'relogin' });
           return;
         }
         list.appendChild(Q.h('p', 'qa-empty', '内容加载失败，请稍后点右上角「刷新」重试。'));
@@ -395,32 +396,31 @@
     renderFilterBar();
     renderSort();
 
-    Q.checkCommunityAccess().then(function (access) {
-      if (!access || !access.allowed) {
-        showCommunityGate(access || { reason: 'login' });
-        return;
-      }
-      $('communityGate').hidden = true;
-      $('communityAccess').hidden = true;
-      $('communityContent').hidden = false;
-      mountComposer();
+    if (!Q.isLoggedIn()) {
+      showCommunityGate({ reason: 'login' });
+      return;
+    }
 
-      Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
-        b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); });
-      });
-      $('refreshBtn').addEventListener('click', function () { load(true); loadHot(); });
-      $('moreBtn').addEventListener('click', function () { load(false); });
-      $('qaList').addEventListener('click', onListClick);
-      $('qaList').addEventListener('keydown', onListKey);
-      initBackTop();
-      window.addEventListener('hashchange', function () {
-        if (window.location.hash === '#ask') focusAsk();
-      });
+    $('communityGate').hidden = true;
+    $('communityAccess').hidden = true;
+    $('communityContent').hidden = false;
+    mountComposer();
 
-      loadHot();
-      load(true).then(function () {
-        if (window.location.hash === '#ask') window.setTimeout(focusAsk, 120);
-      });
+    Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
+      b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); });
+    });
+    $('refreshBtn').addEventListener('click', function () { load(true); loadHot(); });
+    $('moreBtn').addEventListener('click', function () { load(false); });
+    $('qaList').addEventListener('click', onListClick);
+    $('qaList').addEventListener('keydown', onListKey);
+    initBackTop();
+    window.addEventListener('hashchange', function () {
+      if (window.location.hash === '#ask') focusAsk();
+    });
+
+    loadHot();
+    load(true).then(function () {
+      if (window.location.hash === '#ask') window.setTimeout(focusAsk, 120);
     });
   }
 
