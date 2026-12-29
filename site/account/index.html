@@ -97,6 +97,10 @@
             <div class="account-nav__section">
               <p class="account-nav__group"><span>互动</span></p>
               <div class="account-nav__items">
+                <a class="account-nav__item" href="#courses" data-panel-link="courses" title="我的课程" aria-label="我的课程">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11.5V16c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5"/><path d="M22 9v6"/></svg></span>
+                  <span class="account-nav__label">我的课程</span>
+                </a>
                 <a class="account-nav__item" href="#notes" data-panel-link="notes" title="笔记" aria-label="笔记">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 3v4h6V3M9 11h6M9 15h6M9 19h3"/></svg></span>
                   <span class="account-nav__label">笔记</span>
@@ -175,6 +179,11 @@
           <section class="account-card acct-panel" data-panel="coach" hidden aria-labelledby="coachTitle">
             <h2 class="account-card__title" id="coachTitle">申请教练</h2>
             <div class="account-coming" role="status">正在设计中</div>
+          </section>
+
+          <!-- 我的课程：先留空白占位，内容后续设计。 -->
+          <section class="account-card acct-panel" data-panel="courses" hidden aria-labelledby="myCoursesTitle">
+            <h2 class="account-card__title" id="myCoursesTitle">我的课程</h2>
           </section>
 
           <!-- 笔记：复用 /notes/ 的列表、正文编辑器与图片上传（同一份个人笔记）。 -->

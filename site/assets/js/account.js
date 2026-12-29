@@ -45,7 +45,7 @@
 
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
-  var PANELS = ['notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
+  var PANELS = ['courses', 'notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
   var NAV_COLLAPSED_KEY = 'huideng.account.navCollapsed.v1';
 
   function applyNavCollapsed(collapsed) {
