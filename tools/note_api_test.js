@@ -701,6 +701,127 @@ async function main() {
     '彻底删除笔记后社区分享同步隐藏'
   );
 
+  // ---------------------------------------------------------------- 我的帖子 / @提醒 / 回复消息
+  const adminUid = 'note_test_admin_uid';
+  db._seed('userAccounts', 'note_test_admin_account', {
+    username: 'noteadmin',
+    usernameKey: 'noteadmin',
+    uid: adminUid,
+    member: false,
+    salt: 'note-salt-admin',
+    passwordHash: 'h:note-salt-admin:secretadmin',
+    hasPassword: true,
+    createdAt: Date.now() - 100000,
+  });
+  db._seed('admins', adminUid, { uid: adminUid, createdAt: Date.now() - 100000 });
+  const adminLogin = await handle(
+    'tradeLogin',
+    { username: 'noteadmin', password: 'secretadmin' },
+    ''
+  );
+  assert(adminLogin.ok && adminLogin.token, '管理员测试账号可以登录');
+  const adminToken = adminLogin.token;
+
+  const postText = '测试帖子 @notetest2 @noteadmin @notetest1 请看';
+  const myPost = await qaHandle('qaAsk', {
+    token,
+    content: postText,
+    kind: 'post',
+  });
+  assert(myPost.ok && myPost.id, '成员可以发布带 @用户名的帖子');
+  const myPostId = myPost.id;
+  let inbox2 = await qaHandle('qaInbox', { token: token2 });
+  let mention2 =
+    (inbox2.items || []).find((x) => x.questionId === myPostId && x.type === 'mention') ||
+    null;
+  assert(
+    mention2 && mention2.targetType === 'post' && mention2.actorName === 'notetest1',
+    '被 @ 的学员在消息里收到 @ 提醒'
+  );
+  let adminInbox = await qaHandle('qaInbox', { token: adminToken });
+  assert(
+    (adminInbox.items || []).some((x) => x.questionId === myPostId && x.type === 'mention'),
+    '被 @ 的管理员在消息里收到 @ 提醒'
+  );
+  let inbox1 = await qaHandle('qaInbox', { token });
+  assert(
+    !(inbox1.items || []).some((x) => x.questionId === myPostId && x.type === 'mention'),
+    '自己 @ 自己不产生提醒'
+  );
+
+  const myReply = await qaHandle('qaReply', {
+    token: token2,
+    questionId: myPostId,
+    content: '回复 @notetest3 @notetest1 看看这条',
+  });
+  assert(myReply.ok && myReply.id, '可以回复带 @ 的帖子');
+  let inbox3 = await qaHandle('qaInbox', { token: token3 });
+  const mention3 =
+    (inbox3.items || []).find(
+      (x) => x.type === 'mention' && x.questionId === myPostId && x.replyId === myReply.id
+    ) || null;
+  assert(!!mention3, '回复里的 @用户名 也会给被 @ 的学员发提醒');
+  inbox1 = await qaHandle('qaInbox', { token });
+  const replies1 = (inbox1.items || []).filter(
+    (x) => x.type === 'reply' && x.questionId === myPostId
+  );
+  assert(
+    replies1.length === 1 && replies1[0].targetType === 'post',
+    '帖子作者只收到一条「回复了你的帖子」消息，不与 @ 重复'
+  );
+
+  const notifyNote = await handle(
+    'tradeNoteSave',
+    { token, title: '回复通知测试笔记', content: '<p>笔记回复通知</p>' },
+    ''
+  );
+  const notifyShare = await handle(
+    'tradeNoteShareCommunity',
+    { token, noteId: notifyNote.noteId },
+    ''
+  );
+  assert(notifyShare.ok && notifyShare.communityId, '创建用于回复测试的社区笔记帖');
+  const noteReply = await qaHandle('qaReply', {
+    token: token2,
+    questionId: notifyShare.communityId,
+    content: '回复这篇笔记',
+  });
+  assert(noteReply.ok && noteReply.id, '可以回复社区里的笔记帖');
+  inbox1 = await qaHandle('qaInbox', { token });
+  const noteNotice =
+    (inbox1.items || []).find(
+      (x) =>
+        x.type === 'reply' &&
+        x.questionId === notifyShare.communityId &&
+        x.targetType === 'note'
+    ) || null;
+  assert(
+    noteNotice &&
+      noteNotice.targetTitle === '回复通知测试笔记' &&
+      noteNotice.content === '回复这篇笔记',
+    '消息里能区分「回复了你的笔记」并带笔记标题'
+  );
+
+  const mine = await qaHandle('qaMyPosts', { token });
+  assert(mine.ok && mine.total === 1 && mine.items.length === 1, '我的帖子只列普通帖子，不含笔记分享帖');
+  assert(
+    mine.items[0].id === myPostId &&
+      mine.items[0].replyCount === 1 &&
+      mine.items[0].recentReplies.length === 1 &&
+      mine.items[0].recentReplies[0].authorName === 'notetest2',
+    '我的帖子带回复互动内容和最近一条回复'
+  );
+  assert(
+    mine.stats && mine.stats.posts === 1 && mine.stats.replies === 1,
+    '我的帖子统计帖子数和回复数'
+  );
+  assert(
+    mine.items.every((x) => x.id !== notifyShare.communityId && !x.noteShareId),
+    '分享到社区的笔记不会混进我的帖子'
+  );
+  const others = await qaHandle('qaMyPosts', { token: token2 });
+  assert(others.ok && others.total === 0, '别人的帖子不出现在我的帖子里');
+
   // ---------------------------------------------------------------- 分享 / 头像
   r = await handle('tradeNoteShare', { token, noteId }, '');
   assert(r.ok && r.shareId && r.url.indexOf('/note.html?s=') > 0, '生成分享链接');

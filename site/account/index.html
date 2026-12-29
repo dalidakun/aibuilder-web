@@ -101,6 +101,10 @@
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11.5V16c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5"/><path d="M22 9v6"/></svg></span>
                   <span class="account-nav__label">我的课程</span>
                 </a>
+                <a class="account-nav__item" href="#posts" data-panel-link="posts" title="帖子" aria-label="帖子">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+                  <span class="account-nav__label">帖子</span>
+                </a>
                 <a class="account-nav__item" href="#notes" data-panel-link="notes" title="笔记" aria-label="笔记">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 3v4h6V3M9 11h6M9 15h6M9 19h3"/></svg></span>
                   <span class="account-nav__label">笔记</span>
@@ -196,6 +200,17 @@
                 <span class="account-video-card__cta">用觅寻客户端打开 <span aria-hidden="true">→</span></span>
               </span>
             </a>
+          </section>
+
+          <!-- 帖子：当前用户自己在缠学社区发布的普通帖子（不含分享笔记）及回复互动。 -->
+          <section class="account-card acct-panel" id="myPostsCard" data-panel="posts" hidden aria-labelledby="myPostsTitle">
+            <div class="account-card__head">
+              <h2 class="account-card__title" id="myPostsTitle">帖子</h2>
+              <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="myPostsRefresh">刷新</button>
+            </div>
+            <p class="account-card__lead">这里显示你在缠学社区发布的帖子（不含交易笔记）；每篇帖子下面是最近的回复互动。</p>
+            <div class="my-posts-stats" id="myPostsStats" hidden></div>
+            <div class="my-posts-list" id="myPostsList"><p class="acc-msg-empty">正在加载帖子…</p></div>
           </section>
 
           <!-- 笔记：复用 /notes/ 的列表、正文编辑器与图片上传（同一份个人笔记）。 -->

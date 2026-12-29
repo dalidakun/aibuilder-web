@@ -1,6 +1,6 @@
 /* 个人账户页（/account/）
  * 登录 / 用绑定手机号重设密码 / 看头像、姓名、手机、邮箱 / 改密码 / 换头像 /
- * 绑定邮箱 / 读书会消息 / 安装到桌面 / 退出登录。
+ * 绑定邮箱 / 我的帖子 / 缠学社区和读书会消息 / 安装到桌面 / 退出登录。
  * 这些原来都在右上角头像的下拉菜单里，现在统一收进这一页。
  * 登录态和首页交易页共用 localStorage 的 huideng.trade.token / .user。 */
 (function () {
@@ -20,7 +20,12 @@
     courseSwitchBusy: false,
     courseSwitchSeq: 0,
     avatarLoaded: false,
-    notesFrameLoaded: false
+    notesFrameLoaded: false,
+    posts: [],
+    postsStats: null,
+    postsLoading: false,
+    postsError: '',
+    postsSeq: 0
   };
 
   function h(tag, cls, text) {
@@ -45,7 +50,7 @@
 
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
-  var PANELS = ['courses', 'notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
+  var PANELS = ['courses', 'posts', 'notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
   var NAV_COLLAPSED_KEY = 'huideng.account.navCollapsed.v1';
 
   function applyNavCollapsed(collapsed) {
@@ -143,6 +148,7 @@
       }
     );
 
+    if (name === 'posts') loadMyPosts();
     if (name === 'email') resetEmailForm();
     if (name === 'messages') syncMessages();
     if (name === 'notes') ensureNotesFrame();
@@ -188,6 +194,7 @@
       ? '核对管理员登记的姓名和手机号，然后设置一个新的登录密码。'
       : '账号由管理员统一开通，本站不开放注册。姓名就是你的登录用户名。';
     syncMessages();
+    resetMyPosts();
     window.setTimeout(function () {
       var el = reset ? $('resetName') : $('loginName');
       if (el && !el.value) el.focus();
@@ -641,7 +648,9 @@
     }
     S.msgs.forEach(function (item) {
       var isCommunity = item.source === 'community';
+      var isMention = isCommunity && item.type === 'mention';
       var card = h('article', 'acc-msg-item');
+      if (isMention) card.classList.add('acc-msg-item--mention');
       var head = h('div', 'acc-msg-head');
       var whoName = '';
       var user = null;
@@ -668,7 +677,18 @@
       head.appendChild(meta);
       card.appendChild(head);
       if (isCommunity) {
-        card.appendChild(h('p', 'acc-msg-replyto', item.parentId ? '回复了你的回复' : '回复了你的帖子'));
+        var what = '';
+        if (isMention) {
+          what = item.replyId ? '在回复中 @ 了你' : '在帖子中 @ 了你';
+        } else if (item.parentId) {
+          what = '回复了你的回复';
+        } else {
+          what = item.targetType === 'note' ? '回复了你的笔记' : '回复了你的帖子';
+        }
+        card.appendChild(h('p', 'acc-msg-replyto', what));
+        if (item.targetType === 'note' && item.targetTitle) {
+          card.appendChild(h('p', 'acc-msg-target', '笔记：' + item.targetTitle));
+        }
       } else if (item.replyToName) {
         card.appendChild(h('p', 'acc-msg-replyto', '回复 ' + String(item.replyToName).replace(/^@+/, '')));
       }
@@ -823,6 +843,123 @@
     window.location.href = (C.CFG.rel || '') + 'index.html#chan';
   }
 
+  // ---------------------------------------------------------------- 我的帖子
+
+  function flatText(value) {
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  }
+
+  function resetMyPosts() {
+    S.posts = [];
+    S.postsStats = null;
+    S.postsLoading = false;
+    S.postsError = '';
+    S.postsSeq += 1;
+    renderMyPosts();
+  }
+
+  function renderMyPosts() {
+    var list = $('myPostsList');
+    if (!list) return;
+    var stats = $('myPostsStats');
+    list.innerHTML = '';
+    if (stats) {
+      stats.innerHTML = '';
+      stats.hidden = true;
+    }
+    if (!S.account) {
+      list.appendChild(h('p', 'acc-msg-empty', '登录后查看你在缠学社区发布的帖子。'));
+      return;
+    }
+    if (S.postsLoading && !S.posts.length) {
+      list.appendChild(h('p', 'acc-msg-empty', '正在加载帖子…'));
+      return;
+    }
+    if (S.postsError && !S.posts.length) {
+      list.appendChild(h('p', 'acc-msg-empty', '帖子加载失败，稍后再试。'));
+      return;
+    }
+    if (!S.posts.length) {
+      list.appendChild(h('p', 'acc-msg-empty', '还没有在缠学社区发布过帖子。'));
+      return;
+    }
+    if (stats && S.postsStats) {
+      stats.hidden = false;
+      stats.appendChild(h('span', '', '帖子 ' + (Number(S.postsStats.posts) || 0)));
+      stats.appendChild(h('span', '', '回复 ' + (Number(S.postsStats.replies) || 0)));
+      stats.appendChild(h('span', '', '浏览 ' + (Number(S.postsStats.views) || 0)));
+      if (Number(S.postsStats.likes) > 0) {
+        stats.appendChild(h('span', '', '点赞 ' + Number(S.postsStats.likes)));
+      }
+    }
+    S.posts.forEach(function (post) {
+      var card = h('article', 'my-post');
+      var head = h('div', 'my-post__head');
+      var time = document.createElement('time');
+      time.dateTime = new Date(Number(post.createdAt) || 0).toISOString();
+      time.textContent = C.fmtDate(post.createdAt);
+      head.appendChild(time);
+      var counts = [
+        '回复 ' + (Number(post.replyCount) || 0),
+        '浏览 ' + (Number(post.viewCount) || 0),
+      ];
+      if (Number(post.imageCount) > 0) counts.push('图片 ' + Number(post.imageCount) + ' 张');
+      if (Number(post.likeCount) > 0) counts.push('点赞 ' + Number(post.likeCount));
+      head.appendChild(h('span', 'my-post__counts', counts.join(' · ')));
+      card.appendChild(head);
+
+      var href = (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(post.id);
+      var excerpt = h('a', 'my-post__excerpt', flatText(post.excerpt) || (Number(post.imageCount) > 0 ? '图片帖子' : '（无文字内容）'));
+      excerpt.href = href;
+      card.appendChild(excerpt);
+
+      var replies = post.recentReplies || [];
+      if (!replies.length) {
+        card.appendChild(h('p', 'my-post__noreply', '还没有回复'));
+      } else {
+        var box = h('div', 'my-post__replies');
+        box.appendChild(h('p', 'my-post__replies-title', '最新回复'));
+        replies.forEach(function (reply) {
+          var row = document.createElement('a');
+          row.className = 'my-post__reply';
+          row.href = href + (reply.id ? '#reply-' + encodeURIComponent(reply.id) : '');
+          var who = C.userMeta(reply.authorUid, reply.authorName, reply.authorRole);
+          row.appendChild(h('b', 'my-post__reply-author', who.name));
+          row.appendChild(h('span', 'acc-msg-role acc-msg-role--' + who.role, who.label));
+          row.appendChild(document.createTextNode(
+            '：' + (flatText(reply.content) || (Number(reply.imageCount) > 0 ? '[图片]' : ''))
+          ));
+          box.appendChild(row);
+        });
+        card.appendChild(box);
+      }
+      list.appendChild(card);
+    });
+  }
+
+  function loadMyPosts() {
+    if (!S.account) {
+      resetMyPosts();
+      return;
+    }
+    var seq = ++S.postsSeq;
+    S.postsLoading = true;
+    S.postsError = '';
+    if (!S.posts.length) renderMyPosts();
+    C.api('qaMyPosts').then(function (j) {
+      if (seq !== S.postsSeq) return;
+      S.posts = (j && j.items) || [];
+      S.postsStats = (j && j.stats) || null;
+      S.postsLoading = false;
+      renderMyPosts();
+    }).catch(function (e) {
+      if (seq !== S.postsSeq) return;
+      S.postsLoading = false;
+      S.postsError = (e && e.code) || 'load_failed';
+      renderMyPosts();
+    });
+  }
+
   // ---------------------------------------------------------------- 退出登录
 
   function doLogout(nextMode) {
@@ -887,6 +1024,10 @@
       if (!C.hasChanIdentity() && !S.account) return;
       S.msgs = [];
       loadMessages();
+    });
+    on('myPostsRefresh', 'click', function () {
+      if (!S.account) return;
+      loadMyPosts();
     });
 
     on('logoutBtn', 'click', function () { doLogout('login'); });

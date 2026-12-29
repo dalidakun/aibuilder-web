@@ -190,6 +190,111 @@ module.exports = function createQuestions(deps) {
     return admin === true || !!(acc && acc.member === true);
   }
 
+  // ---------------- @提醒 ----------------
+
+  /** 从正文中取 @用户名；用户可以是老师 / 教练 / 学员 / 管理员。 */
+  function mentionTokens(text) {
+    const out = [];
+    const s = String(text || "");
+    const re = /[@＠]([A-Za-z0-9_\u4e00-\u9fa5]{2,})/g;
+    let m;
+    while ((m = re.exec(s))) {
+      // 邮箱等 a@b 不算提醒。
+      if (m.index > 0 && /[A-Za-z0-9_]/.test(s.charAt(m.index - 1))) continue;
+      out.push(m[1]);
+    }
+    return out;
+  }
+
+  /**
+   * 解析正文里真实存在、仍可进入社区且未停用的账号。
+   * 取最长用户名前缀，支持“@张三你好”这种后面紧跟正文的写法；
+   * 李艳坤是老师 randeng 的显示名，也一并支持。
+   */
+  async function resolveMentionAccounts(text, actorUid) {
+    const tokens = mentionTokens(text);
+    if (!tokens.length) return [];
+    let accounts = [];
+    let admins = [];
+    try {
+      const res = await db.collection("userAccounts").limit(1000).get();
+      accounts = res.data || [];
+    } catch (e) {
+      return [];
+    }
+    try {
+      const res = await db.collection("admins").limit(1000).get();
+      admins = res.data || [];
+    } catch (e) {}
+    const adminUids = new Set(admins.map((a) => String((a && a.uid) || "")));
+    const candidates = [];
+    for (const acc of accounts) {
+      if (!acc || !acc.uid || acc.disabled === true) continue;
+      const isAdmin =
+        adminUids.has(String(acc.uid)) ||
+        String(acc.username || "").toLowerCase() === "randeng";
+      if (!canParticipate(acc, isAdmin)) continue;
+      const names = [String(acc.username || "")];
+      if (String(acc.username || "").toLowerCase() === "randeng") names.push("李艳坤");
+      for (const name of names) {
+        if (name.length >= 2) candidates.push({ acc, name: name.toLowerCase() });
+      }
+    }
+    const out = [];
+    const seen = new Set();
+    for (const token of tokens) {
+      const lower = token.toLowerCase();
+      let best = null;
+      for (const c of candidates) {
+        if (lower.indexOf(c.name) !== 0) continue;
+        if (!best || c.name.length > best.name.length) best = c;
+      }
+      if (!best) continue;
+      const uid = String(best.acc.uid);
+      if (uid === String(actorUid || "") || seen.has(uid)) continue;
+      seen.add(uid);
+      out.push(best.acc);
+    }
+    return out;
+  }
+
+  async function notifyMentions(opts) {
+    const targets = await resolveMentionAccounts(opts.text, opts.actorUid);
+    if (!targets.length) return 0;
+    const skip = opts.skip || new Set();
+    const isNote = opts.q && opts.q.sourceType === "tradeNote";
+    const targetType = isNote ? "note" : "post";
+    const targetTitle = isNote
+      ? String((opts.q && opts.q.noteTitle) || "")
+      : excerptOf(opts.q && opts.q.content);
+    let count = 0;
+    for (const acc of targets) {
+      const recipientUid = String(acc.uid || "");
+      if (!recipientUid || skip.has(recipientUid)) continue;
+      try {
+        await notifications().add({
+          recipientUid,
+          actorUid: opts.actorUid,
+          actorName: opts.actorName || "",
+          type: "mention",
+          questionId: opts.questionId || "",
+          replyId: opts.replyId || "",
+          parentId: opts.parentId || "",
+          content: opts.content || "",
+          imageCount: num(opts.imageCount),
+          targetType,
+          targetTitle: String(targetTitle || "").slice(0, 120),
+          createdAt: opts.createdAt,
+          read: false,
+        });
+        count += 1;
+      } catch (e) {
+        console.error("[qa] create mention notification failed:", e && e.message ? e.message : e);
+      }
+    }
+    return count;
+  }
+
   // ---------------- 校验 / 频率 ----------------
 
   function cleanContent(raw) {
@@ -603,6 +708,76 @@ module.exports = function createQuestions(deps) {
   }
 
   /**
+   * 个人账户「帖子」面板：当前账号自己发布的普通帖子（不含分享到社区的笔记），
+   * 每条带回复 / 浏览 / 点赞统计和最近 3 条互动回复。
+   */
+  async function myPosts(event, uid) {
+    let rows = (await loadQuestions()).filter(
+      (q) =>
+        q &&
+        String(q.authorUid || "") === String(uid) &&
+        q.sourceType !== "tradeNote" &&
+        !q.noteId &&
+        !q.noteShareId
+    );
+    rows.sort((a, b) => {
+      const d = num(b.createdAt) - num(a.createdAt);
+      return d !== 0 ? d : String(b._id || "").localeCompare(String(a._id || ""));
+    });
+    const allReplies = await loadReplies();
+    const byQuestion = new Map();
+    for (const r of allReplies) {
+      const qid = String(r.questionId || "");
+      if (!byQuestion.has(qid)) byQuestion.set(qid, []);
+      byQuestion.get(qid).push(r);
+    }
+    let replyTotal = 0;
+    let viewTotal = 0;
+    let likeTotal = 0;
+    for (const q of rows) {
+      replyTotal += (byQuestion.get(String(q._id || "")) || []).length;
+      viewTotal += num(q.viewCount);
+      likeTotal += num(q.likeCount);
+    }
+    const total = rows.length;
+    const offset = Math.max(0, Math.floor(Number(event.offset) || 0));
+    const limit = Math.min(30, Math.max(1, Math.floor(Number(event.limit) || 20)));
+    const page = rows.slice(offset, offset + limit);
+    const items = page.map((q) => {
+      const replies = sortRepliesAsc(byQuestion.get(String(q._id || "")) || []);
+      const recent = replies.slice(-3).reverse().map((r) => ({
+        id: r._id,
+        authorUid: r.authorUid || "",
+        authorName: r.authorName || "",
+        authorRole: authorRoleFor(r.authorUid, r.authorName),
+        content: String(r.content || "").slice(0, 180),
+        imageCount: Array.isArray(r.images) ? r.images.length : 0,
+        createdAt: num(r.createdAt),
+      }));
+      return {
+        id: q._id,
+        content: String(q.content || ""),
+        excerpt: excerptOf(q.content),
+        createdAt: num(q.createdAt),
+        updatedAt: num(q.updatedAt),
+        replyCount: replies.length,
+        viewCount: num(q.viewCount),
+        likeCount: num(q.likeCount),
+        imageCount: Array.isArray(q.images) ? q.images.length : 0,
+        recentReplies: recent,
+      };
+    });
+    return ok({
+      items,
+      total,
+      offset,
+      limit,
+      hasMore: offset + items.length < total,
+      stats: { posts: total, replies: replyTotal, views: viewTotal, likes: likeTotal },
+    });
+  }
+
+  /**
    * 未登录登录墙的模糊背景：只返回最近动态的 8 条帖子的摘要字段，
    * 不返回回复、图片、正文 blocks 或完整正文，不能当成可读接口使用。
    */
@@ -658,6 +833,18 @@ module.exports = function createQuestions(deps) {
       likeCount: 0,
       viewCount: 0,
       deleted: false,
+    });
+    await notifyMentions({
+      text: c.content,
+      actorUid: uid,
+      actorName: acc.username || "",
+      questionId: added.id,
+      replyId: "",
+      parentId: "",
+      q: { content: c.content },
+      content: c.content.slice(0, 180),
+      imageCount: c.images.length,
+      createdAt: ts,
     });
     return ok({ id: added.id, createdAt: ts, kind: normalizeKind(event.kind) });
   }
@@ -733,25 +920,46 @@ module.exports = function createQuestions(deps) {
     const recipientUid = parentId
       ? (parentAuthorUid || String(q.authorUid || ""))
       : String(q.authorUid || "");
+    const notifiedUids = new Set();
     if (recipientUid && recipientUid !== uid) {
       try {
         await notifications().add({
           recipientUid,
           actorUid: uid,
           actorName: acc.username || "",
+          type: "reply",
           questionId,
           replyId: added.id,
           parentId: parentId || "",
           replyToName: parentId ? parentAuthorName : String(q.authorName || ""),
           content: c.content ? c.content.slice(0, 180) : (c.images.length ? "[图片]" : ""),
           imageCount: c.images.length,
+          targetType: q.sourceType === "tradeNote" ? "note" : "post",
+          targetTitle:
+            q.sourceType === "tradeNote"
+              ? String(q.noteTitle || "")
+              : excerptOf(q.content),
           createdAt: ts,
           read: false,
         });
+        notifiedUids.add(String(recipientUid));
       } catch (e) {
         console.error("[qa] create reply notification failed:", e && e.message ? e.message : e);
       }
     }
+    await notifyMentions({
+      text: c.content,
+      actorUid: uid,
+      actorName: acc.username || "",
+      questionId,
+      replyId: added.id,
+      parentId: parentId || "",
+      q,
+      content: c.content.slice(0, 180),
+      imageCount: c.images.length,
+      createdAt: ts,
+      skip: notifiedUids,
+    });
     return ok({ id: added.id, createdAt: ts, byAdmin: admin === true, parentId });
   }
 
@@ -808,7 +1016,7 @@ module.exports = function createQuestions(deps) {
     return ok({ liked, likeCount: count });
   }
 
-  /** 当前登录账号收到的「回复了我的帖子 / 回复」消息（只给被回复内容的作者）。 */
+  /** 当前登录账号收到的社区消息：回复我的帖子/回复/笔记，以及正文 @ 我的提醒。 */
   async function inbox(uid) {
     let rows = [];
     try {
@@ -821,21 +1029,47 @@ module.exports = function createQuestions(deps) {
       .filter((n) => n && String(n.recipientUid || "") === uid && n.read !== true)
       .sort((a, b) => num(b.createdAt) - num(a.createdAt))
       .slice(0, 100);
+    // 旧通知没有 targetType / targetTitle：按 questionId 找到原帖补出“回复的是帖子还是笔记”。
+    const qById = {};
+    if (rows.some((n) => !n.targetType || !n.targetTitle)) {
+      try {
+        const allQ = await loadQuestions();
+        for (const q of allQ) qById[String(q._id || "")] = q;
+      } catch (e) {}
+    }
     const avatars = await loadAvatars(rows.map((n) => n.actorUid));
     return ok({
-      items: rows.map((n) => ({
-        id: n._id,
-        questionId: n.questionId || "",
-        replyId: n.replyId || "",
-        parentId: n.parentId || "",
-        actorUid: n.actorUid || "",
-        actorName: n.actorName || "",
-        actorRole: authorRoleFor(n.actorUid, n.actorName),
-        actorAvatar: avatars[n.actorUid] || "",
-        content: n.content || "",
-        imageCount: num(n.imageCount),
-        createdAt: num(n.createdAt),
-      })),
+      items: rows.map((n) => {
+        const q = qById[String(n.questionId || "")] || null;
+        const targetType =
+          n.targetType === "note" ||
+          (!n.targetType && q && q.sourceType === "tradeNote")
+            ? "note"
+            : "post";
+        const targetTitle =
+          n.targetTitle ||
+          (q
+            ? q.sourceType === "tradeNote"
+              ? String(q.noteTitle || "")
+              : excerptOf(q.content)
+            : "");
+        return {
+          id: n._id,
+          type: n.type === "mention" ? "mention" : "reply",
+          targetType,
+          targetTitle: String(targetTitle || "").slice(0, 120),
+          questionId: n.questionId || "",
+          replyId: n.replyId || "",
+          parentId: n.parentId || "",
+          actorUid: n.actorUid || "",
+          actorName: n.actorName || "",
+          actorRole: authorRoleFor(n.actorUid, n.actorName),
+          actorAvatar: avatars[n.actorUid] || "",
+          content: n.content || "",
+          imageCount: num(n.imageCount),
+          createdAt: num(n.createdAt),
+        };
+      }),
     });
   }
 
@@ -856,7 +1090,7 @@ module.exports = function createQuestions(deps) {
     return ok({ id, read: true });
   }
 
-  /** 右上角头像角标用：只读当前账号未读的社区回复消息条数。 */
+  /** 右上角头像角标用：只读当前账号未读的社区回复 / @ 消息条数。 */
   async function unreadCount(uid) {
     let rows = [];
     try {
@@ -967,6 +1201,7 @@ module.exports = function createQuestions(deps) {
 
       if (action === "qaList") return await listQuestions(event);
       if (action === "qaGet") return await getQuestion(event);
+      if (action === "qaMyPosts") return await myPosts(event, uid);
       if (action === "qaHot") return await hotDiscussions(event);
       if (action === "qaView") return await viewQuestion(event);
 
