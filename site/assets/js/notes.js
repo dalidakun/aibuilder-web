@@ -52,6 +52,9 @@
     savedRange: null,
     autosaveTimer: 0,
     shareUrl: '',
+    shareNoteId: '',
+    communityShareUrl: '',
+    communityBusy: false,
     trashOpen: false,
     trashNotes: []
   };
@@ -695,26 +698,26 @@
   // ---------------------------------------------------------------- 保存 / 删除
 
   function save(auto) {
-    if (!S.cur || S.busy) return;
+    if (!S.cur || S.busy) return Promise.resolve(false);
     if (auto && S.uploading > 0) {
       scheduleAutosave();
-      return;
+      return Promise.resolve(false);
     }
-    if (auto && !S.dirty) return;
+    if (auto && !S.dirty) return Promise.resolve(true);
     var title = (el.noteTitle.value || '').trim();
     var html = el.noteBody.innerHTML || '';
     var text = plainText().trim();
     var images = S.cur.images || [];
     if (!title && !text && images.length === 0) {
       if (!auto) toast('写点内容或加张图再保存');
-      return;
+      return Promise.resolve(false);
     }
     clearAutosave();
     S.busy = true;
     el.btnSave.disabled = true;
     updateSaveState();
 
-    api('tradeNoteSave', {
+    return api('tradeNoteSave', {
       noteId: S.cur.noteId || '',
       title: title,
       content: html,
@@ -772,6 +775,7 @@
         if (changed) scheduleAutosave();
         toast(auto ? '已自动保存' : '已保存');
         fitTitle();
+        return true;
       })
       .catch(function (e) {
         S.busy = false;
@@ -780,10 +784,11 @@
         if (e.code === 'unauthorized') {
           writeLS(LS_TOKEN, '');
           gate();
-          return;
+          return false;
         }
         if (auto) scheduleAutosave();
         else toast(msgOf(e.code));
+        return false;
       });
   }
 
@@ -969,8 +974,21 @@
 
   // ---------------------------------------------------------------- 分享
 
-  function shareNote(noteId) {
-    if (!noteId) return;
+  function resetCommunityShareState() {
+    S.communityShareUrl = '';
+    if (el.shareCommunity) {
+      el.shareCommunity.disabled = false;
+      el.shareCommunity.textContent = '分享到缠学社区';
+    }
+    if (el.communityShareLink) {
+      el.communityShareLink.hidden = true;
+      el.communityShareLink.removeAttribute('href');
+    }
+  }
+
+  function openShareModal(noteId) {
+    S.shareNoteId = noteId;
+    resetCommunityShareState();
     api('tradeNoteShare', { noteId: noteId })
       .then(function (j) {
         if (!j || !j.url) return;
@@ -988,6 +1006,79 @@
       })
       .catch(function (e) {
         toast(msgOf(e.code));
+      });
+  }
+
+  function shareNote(noteId) {
+    if (!noteId) return;
+    if (S.cur && S.cur.noteId === noteId && S.dirty) {
+      if (S.uploading > 0) {
+        toast('图片正在上传，稍等一会儿再分享');
+        return;
+      }
+      if (S.busy) {
+        toast('正在保存，稍等一会儿再分享');
+        return;
+      }
+      save(true).then(function (ok) {
+        if (ok) openShareModal(noteId);
+      });
+      return;
+    }
+    openShareModal(noteId);
+  }
+
+  function shareToCommunity() {
+    if (!S.shareNoteId || S.communityBusy) return;
+    if (S.uploading > 0) {
+      toast('图片正在上传，稍等一会儿再分享');
+      return;
+    }
+    if (S.busy) {
+      toast('正在保存，稍等一会儿再分享');
+      return;
+    }
+    S.communityBusy = true;
+    if (el.shareCommunity) {
+      el.shareCommunity.disabled = true;
+      el.shareCommunity.textContent = '正在分享…';
+    }
+    if (el.communityShareLink) el.communityShareLink.hidden = true;
+    var noteId = S.shareNoteId;
+    var ready =
+      S.cur && S.cur.noteId === noteId && S.dirty
+        ? save(true)
+        : Promise.resolve(true);
+    ready
+      .then(function (ok) {
+        if (!ok) throw { code: 'save_failed' };
+        return api('tradeNoteShareCommunity', { noteId: noteId });
+      })
+      .then(function (j) {
+        S.communityBusy = false;
+        if (!j || !j.communityUrl) throw { code: 'network' };
+        S.communityShareUrl = j.communityUrl;
+        if (el.shareCommunity) {
+          el.shareCommunity.disabled = false;
+          el.shareCommunity.textContent = '已分享 · 再同步一次';
+        }
+        if (el.communityShareLink) {
+          el.communityShareLink.href = j.communityUrl;
+          el.communityShareLink.hidden = false;
+        }
+        toast('已分享到缠学社区');
+      })
+      .catch(function (e) {
+        S.communityBusy = false;
+        if (el.shareCommunity) {
+          el.shareCommunity.disabled = false;
+          el.shareCommunity.textContent = '分享到缠学社区';
+        }
+        toast(
+          e && e.code === 'save_failed'
+            ? '保存失败，稍候再试'
+            : msgOf(e && e.code)
+        );
       });
   }
 
@@ -1471,10 +1562,15 @@
       });
     }
     if (el.shareCopy) el.shareCopy.addEventListener('click', copyShareUrl);
+    if (el.shareCommunity) el.shareCommunity.addEventListener('click', shareToCommunity);
     if (el.shareNative) {
       el.shareNative.addEventListener('click', function () {
         if (global.navigator && global.navigator.share) {
-          global.navigator.share({ title: '交易笔记', url: S.shareUrl }).catch(function () {});
+          var shareTitle =
+            S.cur && S.cur.noteId === S.shareNoteId && S.cur.title
+              ? S.cur.title
+              : '交易笔记';
+          global.navigator.share({ title: shareTitle, url: S.shareUrl }).catch(function () {});
         } else {
           copyShareUrl();
         }
@@ -1513,6 +1609,7 @@
       'lightbox', 'lightboxImg', 'lightboxClose',
       'avatarImg', 'avatarInput', 'menuAvatar',
       'shareModal', 'shareQr', 'shareUrl', 'shareCopy', 'shareNative', 'shareClose',
+      'shareCommunity', 'communityShareLink',
       'fileInput',
       'btnMenu', 'acctMenu', 'menuWho', 'menuLogout'
     ].forEach(function (id) {

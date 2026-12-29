@@ -1006,6 +1006,10 @@
       (type === 'stock' ? 'stock=' : 'topic=') + encodeURIComponent(name) + sort;
   }
 
+  function noteShareHref(shareId) {
+    return (C.CFG.rel || '') + 'note.html?s=' + encodeURIComponent(String(shareId || ''));
+  }
+
   /** 把正文写进 el：$股票、#话题 变成可点的标签链接，其余保持纯文本（不解析 HTML）。 */
   function appendRichText(el, text) {
     text = String(text == null ? '' : text);
@@ -1153,6 +1157,38 @@
     return chars.slice(0, FEED_TEXT_LIMIT).join('') + '…';
   }
 
+  /** 笔记分享到缠学社区后的预览卡：标题 / 摘要，标题和摘要里的标签也可点。 */
+  function noteShareCard(q, detail) {
+    var box = h('div', 'qa-note-share' + (detail ? ' qa-note-share--detail' : ''));
+    var top = h('div', 'qa-note-share__top');
+    top.appendChild(h('span', 'qa-note-share__label', '交易笔记'));
+    var imageCount = Number(q.noteImageCount) || 0;
+    if (imageCount) top.appendChild(h('span', 'qa-note-share__meta', '图片 ' + imageCount + ' 张'));
+    box.appendChild(top);
+
+    var title = h('div', 'qa-note-share__title');
+    appendRichText(title, String(q.noteTitle || '无标题笔记'));
+    box.appendChild(title);
+
+    var excerpt = String(q.noteExcerpt || q.excerpt || '');
+    if (excerpt) {
+      var ex = h('div', 'qa-note-share__excerpt');
+      appendRichText(ex, excerpt);
+      box.appendChild(ex);
+    }
+
+    var foot = h('div', 'qa-note-share__foot');
+    var when = h('span', 'qa-note-share__when', '笔记更新于 ');
+    when.appendChild(timeEl(q.noteUpdatedAt || q.createdAt || 0));
+    foot.appendChild(when);
+    var open = h('a', 'qa-note-share__open', '打开笔记 →');
+    open.href = noteShareHref(q.noteShareId);
+    open.setAttribute('aria-label', '打开分享的笔记：' + String(q.noteTitle || '无标题笔记'));
+    foot.appendChild(open);
+    box.appendChild(foot);
+    return box;
+  }
+
   /** 列表用的紧凑卡片（微信 / 推特式）：图片用小缩略图，不展示回复链 / 点赞 / 操作链接。 */
   function renderFeedPost(q) {
     var card = h('article', 'qa-feed-item qa-feed-card');
@@ -1174,28 +1210,32 @@
     body.appendChild(head);
 
     var content = h('div', 'qa-feed-content');
-    var shownText = false;
-    blocksOf(q).forEach(function (b) {
-      if (!b) return;
-      if (b.type === 'image' && b.src) {
-        var th = h('span', 'qa-feed-thumb');
-        var img = document.createElement('img');
-        img.src = b.src;
-        img.alt = '帖子图片';
-        img.loading = 'lazy';
-        img.decoding = 'async';
-        th.appendChild(img);
-        content.appendChild(th);
-      } else if (b.type === 'text' && !shownText && String(b.text || '').trim()) {
-        // 列表只预览第一个文字块（最多 100 个字符）+ 小缩略图；其余文字点进详情看。
-        shownText = true;
-        var wrap = h('div', 'qa-feed-text');
-        var rich = h('div', 'qa-rich qa-rich--feed');
-        appendRichText(rich, feedTextPreview(b.text));
-        wrap.appendChild(rich);
-        content.appendChild(wrap);
-      }
-    });
+    if (q.sourceType === 'tradeNote') {
+      content.appendChild(noteShareCard(q, false));
+    } else {
+      var shownText = false;
+      blocksOf(q).forEach(function (b) {
+        if (!b) return;
+        if (b.type === 'image' && b.src) {
+          var th = h('span', 'qa-feed-thumb');
+          var img = document.createElement('img');
+          img.src = b.src;
+          img.alt = '帖子图片';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          th.appendChild(img);
+          content.appendChild(th);
+        } else if (b.type === 'text' && !shownText && String(b.text || '').trim()) {
+          // 列表只预览第一个文字块（最多 100 个字符）+ 小缩略图；其余文字点进详情看。
+          shownText = true;
+          var wrap = h('div', 'qa-feed-text');
+          var rich = h('div', 'qa-rich qa-rich--feed');
+          appendRichText(rich, feedTextPreview(b.text));
+          wrap.appendChild(rich);
+          content.appendChild(wrap);
+        }
+      });
+    }
     body.appendChild(content);
 
     var stats = h('div', 'qa-feed-stats');
@@ -1242,7 +1282,11 @@
     head.appendChild(timeEl(q.createdAt));
     body.appendChild(head);
 
-    appendContentBlocks(body, q, opts.detail === true);
+    if (q.sourceType === 'tradeNote') {
+      body.appendChild(noteShareCard(q, opts.detail === true));
+    } else {
+      appendContentBlocks(body, q, opts.detail === true);
+    }
 
     var foot = h('div', 'qa-node__foot');
     foot.appendChild(statSpan('reply', replyCountOf(q, replies)));

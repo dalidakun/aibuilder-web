@@ -407,6 +407,13 @@ module.exports = function createQuestions(deps) {
         liked: extra.liked === true,
         createdAt: num(q.createdAt),
         lastReplyAt: num(q.lastReplyAt),
+        sourceType: q.sourceType === "tradeNote" ? "tradeNote" : "",
+        noteId: q.noteId || "",
+        noteShareId: q.noteShareId || "",
+        noteTitle: q.noteTitle || "",
+        noteExcerpt: q.noteExcerpt || "",
+        noteImageCount: num(q.noteImageCount),
+        noteUpdatedAt: num(q.noteUpdatedAt),
       },
       extra
     );
@@ -468,8 +475,10 @@ module.exports = function createQuestions(deps) {
     for (const r of childReplies || []) texts.push(String(r.content || ""));
     const content = texts.join("\n");
     if (filter.type === "topic") {
+      if (Array.isArray(q.noteTopics) && q.noteTopics.indexOf(filter.name) >= 0) return true;
       return topicTokens(content).indexOf(filter.name) >= 0;
     }
+    if (Array.isArray(q.noteStocks) && q.noteStocks.indexOf(filter.name) >= 0) return true;
     return stockTokens(content).indexOf(filter.name) >= 0;
   }
 
@@ -600,17 +609,27 @@ module.exports = function createQuestions(deps) {
   async function previewQuestions() {
     const listed = await listQuestions({ sort: "all", limit: 8 });
     return ok({
-      items: ((listed && listed.items) || []).map((q) => ({
-        id: q.id || "",
-        authorUid: q.authorUid || "",
-        authorName: q.authorName || "",
-        authorRole: q.authorRole || "student",
-        authorAvatar: q.authorAvatar || "",
-        createdAt: Number(q.createdAt) || 0,
-        content: String(q.content || "").replace(/\s+/g, " ").trim().slice(0, 120),
-        replyCount: num(q.replyCount),
-        viewCount: num(q.viewCount),
-      })),
+      items: ((listed && listed.items) || []).map((q) => {
+        const out = {
+          id: q.id || "",
+          authorUid: q.authorUid || "",
+          authorName: q.authorName || "",
+          authorRole: q.authorRole || "student",
+          authorAvatar: q.authorAvatar || "",
+          createdAt: Number(q.createdAt) || 0,
+          content: String(q.content || "").replace(/\s+/g, " ").trim().slice(0, 120),
+          replyCount: num(q.replyCount),
+          viewCount: num(q.viewCount),
+        };
+        if (q.sourceType === "tradeNote") {
+          out.sourceType = "tradeNote";
+          out.noteShareId = q.noteShareId || "";
+          out.noteTitle = q.noteTitle || "";
+          out.noteExcerpt = q.noteExcerpt || "";
+          out.noteImageCount = num(q.noteImageCount);
+        }
+        return out;
+      }),
     });
   }
 
@@ -897,9 +916,19 @@ module.exports = function createQuestions(deps) {
         seenT.add(t);
         addTag(topics, t, score, createdAt);
       }
+      for (const t of Array.isArray(q.noteTopics) ? q.noteTopics : []) {
+        if (!t || seenT.has(t) || !hotTagOk(t, false)) continue;
+        seenT.add(t);
+        addTag(topics, t, score, createdAt);
+      }
       const seenS = new Set();
       for (const s of stockTokens(text)) {
         if (seenS.has(s) || !hotTagOk(s, true)) continue;
+        seenS.add(s);
+        addTag(stocks, s, score, createdAt);
+      }
+      for (const s of Array.isArray(q.noteStocks) ? q.noteStocks : []) {
+        if (!s || seenS.has(s) || !hotTagOk(s, true)) continue;
         seenS.add(s);
         addTag(stocks, s, score, createdAt);
       }
@@ -954,3 +983,7 @@ module.exports = function createQuestions(deps) {
     }
   };
 };
+
+module.exports.topicTokens = topicTokens;
+module.exports.stockTokens = stockTokens;
+module.exports.hotTagOk = hotTagOk;

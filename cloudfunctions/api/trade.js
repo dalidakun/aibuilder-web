@@ -24,6 +24,10 @@
  */
 const crypto = require("crypto");
 const https = require("https");
+const {
+  topicTokens: questionTopicTokens,
+  stockTokens: questionStockTokens,
+} = require("./questions");
 
 /* 模拟交易，不收手续费：前端 trade.js 的 FEE 也是 0，两边必须一致。 */
 const FEE_RATE = 0;
@@ -50,6 +54,7 @@ const COLLECTIONS = [
   "tradeWatch",
   "tradeNotes",
   "tradeNoteUploads",
+  "qaQuestions",
   "tradeProfiles",
   "userAccounts",
   "admins",
@@ -173,6 +178,7 @@ module.exports = function createTrade(deps) {
 
   const tradeNoteColl = () => db.collection("tradeNotes");
   const tradeNoteUploadColl = () => db.collection("tradeNoteUploads");
+  const tradeQaColl = () => db.collection("qaQuestions");
 
   function noteImagePrefix(uid) {
     return "/tradeNotes/" + uid + "/";
@@ -512,6 +518,77 @@ module.exports = function createTrade(deps) {
       bytes: saved.bytes + pending.bytes,
       images: saved.images + pending.images,
     };
+  }
+
+  /**
+   * 笔记分享到缠学社区时保存的展示快照。社区列表只展示标题 + 摘要，
+   * 点击「打开笔记」仍进入公开分享页读取最新正文；标签索引覆盖整篇笔记，
+   * 所以笔记里出现但摘要没截到的 $股票 / #话题 也能筛到它。
+   */
+  function noteCommunitySnapshot(n, shareId, now) {
+    const title = String(n.title || "").trim();
+    const plain = noteHtmlToText(n.content || "");
+    const rawPreview =
+      String(n.preview || "").replace(/\s+/g, " ").trim() || plain;
+    const excerpt = rawPreview.slice(0, 160);
+    const tagText = (title ? title + "\n" : "") + plain;
+    const topics = [];
+    const stocks = [];
+    const seenTopic = {};
+    const seenStock = {};
+    for (const t of questionTopicTokens(tagText)) {
+      if (!t || seenTopic[t]) continue;
+      seenTopic[t] = 1;
+      topics.push(t);
+    }
+    for (const s of questionStockTokens(tagText)) {
+      if (!s || seenStock[s]) continue;
+      seenStock[s] = 1;
+      stocks.push(s);
+    }
+    const content = [title || "无标题笔记", excerpt]
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 1200);
+    const images = Array.isArray(n.images) ? n.images : [];
+    return {
+      sourceType: "tradeNote",
+      noteId: String(n._id || ""),
+      noteShareId: String(shareId || ""),
+      noteTitle: title || "无标题笔记",
+      noteExcerpt: excerpt,
+      noteImageCount:
+        Number(n.imageCount) || (Array.isArray(images) ? images.length : 0),
+      noteUpdatedAt: Number(n.updatedAt) || now,
+      content,
+      blocks: content ? [{ type: "text", text: content }] : [],
+      images: [],
+      noteTopics: topics,
+      noteStocks: stocks,
+    };
+  }
+
+  /** 笔记分享之后再编辑：同步社区卡片摘要和标签索引，不重置回复 / 浏览 / 点赞。 */
+  async function syncCommunityNote(note, shareId) {
+    const qid = String(note && note.communityPostId || "");
+    if (!qid) return;
+    try {
+      const { data } = await tradeQaColl().doc(qid).get();
+      if (!data || !data[0]) return;
+      const now = Date.now();
+      await tradeQaColl()
+        .doc(qid)
+        .update(
+          Object.assign(noteCommunitySnapshot(note, shareId, now), {
+            updatedAt: now,
+          })
+        );
+    } catch (e) {
+      console.error(
+        "[trade] syncCommunityNote error:",
+        e && e.message ? e.message : e
+      );
+    }
   }
 
   /** fileID 批量换临时链接（约 2 小时有效），顺序和入参一一对应。 */
@@ -2573,6 +2650,18 @@ module.exports = function createTrade(deps) {
             updatedAt: nowMs,
           });
           if (removed.length) await noteDeleteFiles(removed);
+          await syncCommunityNote(
+            Object.assign({}, old, {
+              _id: id,
+              title,
+              content,
+              preview,
+              images,
+              imageCount,
+              updatedAt: nowMs,
+            }),
+            String(old.shareId || "")
+          );
           await settleNoteUploads(me, images.map((im) => im.fileId));
           return ok({
             noteId: id,
@@ -2618,6 +2707,13 @@ module.exports = function createTrade(deps) {
         if (!n || n.ownerUserId !== me) return fail("not_found");
         // 软删除：进回收站，图片先留着，彻底删除时才删云存储。
         await tradeNoteColl().doc(id).update({ deletedAt: Date.now() });
+        if (n.communityPostId) {
+          try {
+            await tradeQaColl()
+              .doc(String(n.communityPostId))
+              .update({ deleted: true, updatedAt: Date.now() });
+          } catch (e) {}
+        }
         return ok({ deleted: true, trashed: true, usage: await noteUsage(me) });
       }
 
@@ -2631,6 +2727,13 @@ module.exports = function createTrade(deps) {
           deletedAt: 0,
           updatedAt: Date.now(),
         });
+        if (n.communityPostId) {
+          try {
+            await tradeQaColl()
+              .doc(String(n.communityPostId))
+              .update({ deleted: false, updatedAt: Date.now() });
+          } catch (e) {}
+        }
         return ok({ restored: true, usage: await noteUsage(me) });
       }
 
@@ -2641,6 +2744,13 @@ module.exports = function createTrade(deps) {
         const n = data && data[0];
         if (!n || n.ownerUserId !== me) return fail("not_found");
         await tradeNoteColl().doc(id).remove();
+        if (n.communityPostId) {
+          try {
+            await tradeQaColl()
+              .doc(String(n.communityPostId))
+              .update({ deleted: true, updatedAt: Date.now() });
+          } catch (e) {}
+        }
         const ids = (n.images || []).map((im) => im && im.fileId);
         await noteDeleteFiles(ids.concat(noteExtractImageIds(n.content)));
         return ok({ purged: true, usage: await noteUsage(me) });
@@ -2694,6 +2804,97 @@ module.exports = function createTrade(deps) {
         return ok({
           shareId,
           url: "https://aibuilder.top/note.html?s=" + shareId,
+        });
+      }
+
+      if (action === "tradeNoteShareCommunity") {
+        const id = String(event.noteId || "");
+        if (!id) return fail("bad_request");
+        const { data } = await tradeNoteColl().doc(id).get();
+        const n = data && data[0];
+        if (!n || n.ownerUserId !== me || n.deletedAt) {
+          return fail("not_found");
+        }
+        const now = Date.now();
+        let shareId = String(n.shareId || "");
+        if (!shareId) {
+          shareId = crypto.randomBytes(12).toString("hex");
+          await tradeNoteColl().doc(id).update({
+            shareId,
+            sharedAt: now,
+          });
+          n.shareId = shareId;
+        }
+
+        let existing = null;
+        const oldPostId = String(n.communityPostId || "");
+        if (oldPostId) {
+          try {
+            const oldPost = await tradeQaColl().doc(oldPostId).get();
+            existing = oldPost.data && oldPost.data[0] ? oldPost.data[0] : null;
+          } catch (e) {}
+        }
+        if (!existing) {
+          try {
+            const res = await tradeQaColl()
+              .where({ sourceType: "tradeNote", noteId: id })
+              .limit(10)
+              .get();
+            const rows = res.data || [];
+            existing = rows.find((q) => q && q.deleted !== true) || rows[0] || null;
+          } catch (e) {}
+        }
+
+        let acc = null;
+        try {
+          acc = await findAccountByUid(me);
+        } catch (e) {}
+        const authorName = acc && acc.username ? String(acc.username) : "";
+        const snapshot = noteCommunitySnapshot(n, shareId, now);
+        let qid = "";
+        if (existing && existing._id) {
+          qid = String(existing._id);
+          await tradeQaColl()
+            .doc(qid)
+            .update(
+              Object.assign({}, snapshot, {
+                authorUid: me,
+                authorName: authorName || existing.authorName || "",
+                deleted: false,
+                updatedAt: now,
+              })
+            );
+        } else {
+          const added = await tradeQaColl().add(
+            Object.assign({}, snapshot, {
+              kind: "post",
+              authorUid: me,
+              authorName,
+              createdAt: now,
+              updatedAt: now,
+              lastReplyAt: 0,
+              replyCount: 0,
+              coachReplied: false,
+              likeCount: 0,
+              viewCount: 0,
+              deleted: false,
+            })
+          );
+          qid = String((added && (added.id || added._id)) || "");
+        }
+        if (!qid) return fail("server_error");
+        await tradeNoteColl().doc(id).update({
+          communityPostId: qid,
+          communitySharedAt: now,
+        });
+        return ok({
+          shareId,
+          url: "https://aibuilder.top/note.html?s=" + shareId,
+          communityId: qid,
+          communityUrl:
+            "https://aibuilder.top/questions/detail.html?id=" +
+            encodeURIComponent(qid),
+          sharedAt: now,
         });
       }
 

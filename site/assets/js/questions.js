@@ -313,8 +313,9 @@
 
   function onListClick(e) {
     if (!e.target || !e.target.closest) return;
-    // 正文里的 #话题 / $股票 链接继续走筛选；点击其它区域（文字 / 图片 / 空白）进详情。
-    if (e.target.closest('a.qa-hashtag')) return;
+    // 正文里的标签链接、图片链接、笔记分享卡的「打开笔记」都走自己的地址；
+    // 点击卡片其它区域才进详情。
+    if (e.target.closest('a[href]')) return;
     var card = e.target.closest('.qa-feed-card');
     if (!card) return;
     var id = card.getAttribute('data-id') || '';

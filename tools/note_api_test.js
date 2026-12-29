@@ -122,6 +122,15 @@ function makeDb() {
         where(cond) {
           return query([...rows.values()], cond);
         },
+        orderBy(field, dir) {
+          return query([...rows.values()], {}).orderBy(field, dir);
+        },
+        skip(n) {
+          return query([...rows.values()], {}).skip(n);
+        },
+        limit(n) {
+          return query([...rows.values()], {}).limit(n);
+        },
         aggregate() {
           let match = {};
           let group = null;
@@ -214,6 +223,7 @@ async function main() {
   const db = makeDb();
   const storage = makeStorage();
   const createTrade = require('../cloudfunctions/api/trade.js');
+  const createQuestions = require('../cloudfunctions/api/questions.js');
 
   const ok = (data) => ({ ok: true, ...(data || {}) });
   const fail = (code) => ({ ok: false, error: code });
@@ -229,8 +239,9 @@ async function main() {
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9_]/g, '')
-        .slice(0, 20),
+      .slice(0, 20),
   });
+  const qaHandle = createQuestions({ db, ok, fail });
 
   const uid = 'note_test_uid_1';
   db._seed('userAccounts', 'note_test_account_1', {
@@ -558,6 +569,137 @@ async function main() {
       await db.collection('tradeNotes').doc(n._id).remove();
     }
   }
+
+  // ---------------------------------------------------------------- 分享到缠学社区 + 标签聚合
+  const communityNote = await handle(
+    'tradeNoteSave',
+    {
+      token,
+      title: '社区分享测试',
+      content: '<p>' + '一'.repeat(130) + ' $贵州茅台 #缠论</p>',
+    },
+    ''
+  );
+  assert(communityNote.ok && communityNote.noteId, '创建一篇带标签的测试笔记');
+  const communityNoteId = communityNote.noteId;
+  const communityShare = await handle(
+    'tradeNoteShareCommunity',
+    { token, noteId: communityNoteId },
+    ''
+  );
+  assert(
+    communityShare.ok &&
+      communityShare.communityId &&
+      communityShare.communityUrl.indexOf('/questions/detail.html?id=') > 0,
+    '笔记可以分享到缠学社区'
+  );
+  assert(
+    communityShare.shareId &&
+      communityShare.url.indexOf('/note.html?s=' + communityShare.shareId) > 0,
+    '分享到社区同时生成可在微信打开的外链'
+  );
+  let publicShared = await handle(
+    'tradeNotePublicGet',
+    { shareId: communityShare.shareId },
+    ''
+  );
+  assert(
+    publicShared.ok && publicShared.note.content.indexOf('$贵州茅台') >= 0,
+    '公开笔记页能看到正文和标签'
+  );
+  let qaListed = await qaHandle('qaList', { token, stock: '贵州茅台' });
+  let sharedItem =
+    (qaListed.items || []).find((x) => x.id === communityShare.communityId) || null;
+  assert(qaListed.ok && !!sharedItem, '$股票筛选页也显示分享的笔记');
+  assert(
+    sharedItem.sourceType === 'tradeNote' &&
+      sharedItem.noteId === communityNoteId &&
+      sharedItem.noteShareId === communityShare.shareId &&
+      sharedItem.noteTitle === '社区分享测试',
+    '社区列表带笔记来源、标题和公开分享 ID'
+  );
+  assert(
+    sharedItem.noteExcerpt.indexOf('贵州茅台') < 0,
+    '摘要放不下的后半段标签仍能筛到这篇笔记'
+  );
+  qaListed = await qaHandle('qaList', { token, topic: '缠论' });
+  assert(
+    (qaListed.items || []).some((x) => x.id === communityShare.communityId),
+    '#话题筛选页也显示分享的笔记'
+  );
+  const qaHot = await qaHandle('qaHot', { token });
+  assert(
+    qaHot.ok &&
+      qaHot.stocks.some((x) => x.name === '贵州茅台') &&
+      qaHot.topics.some((x) => x.name === '缠论'),
+    '笔记里的 $股票 / #话题进入社区热度标签'
+  );
+  let qaDetail = await qaHandle('qaGet', { token, id: communityShare.communityId });
+  assert(
+    qaDetail.ok && qaDetail.question.sourceType === 'tradeNote',
+    '社区详情接口保留笔记分享信息'
+  );
+  assert(
+    !(await handle('tradeNoteShareCommunity', { token: token2, noteId: communityNoteId }, '')).ok,
+    '不能把别人的笔记分享到社区'
+  );
+  const communityShareAgain = await handle(
+    'tradeNoteShareCommunity',
+    { token, noteId: communityNoteId },
+    ''
+  );
+  assert(
+    communityShareAgain.communityId === communityShare.communityId &&
+      db._all('qaQuestions').filter((q) => q.noteId === communityNoteId).length === 1,
+    '重复分享复用同一条社区内容，不重复创建'
+  );
+
+  r = await handle(
+    'tradeNoteSave',
+    {
+      token,
+      noteId: communityNoteId,
+      title: '社区分享测试',
+      content: '<p>换成 $宁德时代 和 #新话题</p>',
+    },
+    ''
+  );
+  assert(r.ok, '编辑已分享到社区的笔记');
+  qaListed = await qaHandle('qaList', { token, stock: '贵州茅台' });
+  assert(
+    !(qaListed.items || []).some((x) => x.id === communityShare.communityId),
+    '笔记改标签后旧 $股票 筛选不再显示'
+  );
+  qaListed = await qaHandle('qaList', { token, stock: '宁德时代' });
+  assert(
+    (qaListed.items || []).some((x) => x.id === communityShare.communityId && x.noteExcerpt.indexOf('宁德时代') >= 0),
+    '编辑笔记后新 $股票 和摘要同步到社区'
+  );
+  qaListed = await qaHandle('qaList', { token, topic: '新话题' });
+  assert(
+    (qaListed.items || []).some((x) => x.id === communityShare.communityId),
+    '编辑笔记后新 #话题 筛选同步'
+  );
+
+  await handle('tradeNoteDelete', { token, noteId: communityNoteId }, '');
+  qaListed = await qaHandle('qaList', { token, stock: '宁德时代' });
+  assert(
+    !(qaListed.items || []).some((x) => x.id === communityShare.communityId),
+    '笔记进回收站后社区和标签页同步隐藏'
+  );
+  await handle('tradeNoteRestore', { token, noteId: communityNoteId }, '');
+  qaListed = await qaHandle('qaList', { token, stock: '宁德时代' });
+  assert(
+    (qaListed.items || []).some((x) => x.id === communityShare.communityId),
+    '恢复笔记后社区分享重新出现'
+  );
+  await handle('tradeNoteDelete', { token, noteId: communityNoteId }, '');
+  await handle('tradeNotePurge', { token, noteId: communityNoteId }, '');
+  qaListed = await qaHandle('qaList', { token, stock: '宁德时代' });
+  assert(
+    !(qaListed.items || []).some((x) => x.id === communityShare.communityId),
+    '彻底删除笔记后社区分享同步隐藏'
+  );
 
   // ---------------------------------------------------------------- 分享 / 头像
   r = await handle('tradeNoteShare', { token, noteId }, '');
