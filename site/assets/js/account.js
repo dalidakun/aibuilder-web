@@ -230,8 +230,13 @@
     var navImg = $('navAvatar');
     if (navImg) navImg.src = C.readLS(C.AVATAR_KEY) || fallbackAvatar();
     $('profPhone').textContent = a.hasPhone ? a.phoneMasked : '未登记手机号';
-    $('profEmail').textContent = a.email ? C.maskEmail(a.email) : '未绑定';
-    $('profEmail').className = a.email ? '' : 'account-muted';
+    var emailText = a.email ? C.maskEmail(a.email) : '未绑定';
+    ['profEmail', 'profEmailFact'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.textContent = emailText;
+      el.className = a.email ? '' : 'account-muted';
+    });
     $('emailSubmit').textContent = a.email ? '更换' : '绑定';
     $('defaultPwdAlert').hidden = !a.mustChangePassword;
     $('adminLink').hidden = !a.isAdmin;

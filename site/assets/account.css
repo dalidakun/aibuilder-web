@@ -528,16 +528,61 @@ html.page-account-admin-doc::-webkit-scrollbar {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+}
+
+.account-avatar__pick {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.account-avatar__pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
 
 .account-avatar img {
+  display: block;
   width: 88px;
   height: 88px;
   border: 2px solid var(--border);
   border-radius: 50%;
   background: var(--tint-bg);
   object-fit: cover;
+}
+
+.account-avatar__badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 2px 6px rgba(36, 31, 22, 0.18);
+  color: #FBF5E8;
+  pointer-events: none;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.account-avatar__badge svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+
+.account-avatar__pick:hover .account-avatar__badge,
+.account-avatar__pick:focus-visible .account-avatar__badge {
+  background: var(--accent-deep);
+  transform: scale(1.06);
 }
 
 .account-facts {
@@ -1405,6 +1450,16 @@ html.page-account-admin-doc::-webkit-scrollbar {
   .account-avatar img {
     width: 68px;
     height: 68px;
+  }
+
+  .account-avatar__badge {
+    width: 23px;
+    height: 23px;
+  }
+
+  .account-avatar__badge svg {
+    width: 12px;
+    height: 12px;
   }
 
   .account-facts > div {
