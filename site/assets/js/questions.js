@@ -356,11 +356,28 @@
           throw e;
         }).then(function () {
           closeReplySheet(false);
+          bumpFeedReplyCount(q.id);
           C.toast('回复已发布');
-          return load(true);
         });
       }
     });
+  }
+
+  function bumpFeedReplyCount(questionId) {
+    var q = findFeedItem(questionId);
+    var next = null;
+    var cards = document.querySelectorAll('#qaList .qa-feed-card');
+    for (var i = 0; i < cards.length; i += 1) {
+      if ((cards[i].getAttribute('data-id') || '') !== questionId) continue;
+      var trigger = cards[i].querySelector('.qa-feed-reply-trigger');
+      var num = trigger && trigger.querySelector('.qa-feed-stat__num');
+      if (!trigger || !num) continue;
+      next = (Number(num.textContent) || 0) + 1;
+      num.textContent = String(next);
+      trigger.setAttribute('aria-label', '回复 ' + next + ' 条，打开回复输入框');
+      break;
+    }
+    if (q) q.replyCount = next === null ? (Number(q.replyCount) || 0) + 1 : next;
   }
 
   function openReplySheet(q, opener) {
