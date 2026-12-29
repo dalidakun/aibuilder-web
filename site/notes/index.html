@@ -10,7 +10,16 @@
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/notes.css?v={{ASSET_VER}}">
-<script>if(window.self!==window.top)document.documentElement.classList.add('is-embedded');</script>
+<script>
+  if (window.self !== window.top) {
+    document.documentElement.classList.add('is-embedded');
+    try {
+      if (new URLSearchParams(window.location.search).get('embed') === 'account') {
+        document.documentElement.classList.add('is-account-notes');
+      }
+    } catch (e) {}
+  }
+</script>
 </head>
 <body class="notes-page">
 <a class="skip-link" href="#notesMain">跳到主要内容</a>

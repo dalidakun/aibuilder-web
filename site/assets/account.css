@@ -1701,3 +1701,257 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* ================================================================
+   账户侧栏 2.0：可折叠分组、图标选项与更靠左的账户布局
+   ================================================================ */
+
+.page-account-self.is-account-member .account-wrap {
+  max-width: 1320px;
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.account-shell {
+  grid-template-columns: 232px minmax(0, 1000px);
+  gap: 22px;
+}
+
+.account-nav {
+  top: 62px;
+  padding: 10px 8px 8px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #F8F2E5 0%, #F5ECDD 100%);
+  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.055);
+}
+
+.account-nav__list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  overflow: visible;
+}
+
+.account-nav__section {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.account-nav__section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.account-nav__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 9px 7px;
+  border-radius: 8px;
+  color: var(--text-hint);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.16em;
+  list-style: none;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.account-nav__group::-webkit-details-marker {
+  display: none;
+}
+
+.account-nav__group::marker {
+  content: "";
+}
+
+.account-nav__group:hover {
+  background: rgba(236, 226, 202, 0.5);
+  color: var(--text-sec);
+}
+
+.account-nav__group:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.account-nav__chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-hint);
+  transition: transform 0.18s ease;
+}
+
+.account-nav__section[open] > .account-nav__group .account-nav__chevron {
+  transform: rotate(180deg);
+}
+
+.account-nav__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 0 3px;
+}
+
+.account-nav__section:not([open]) > .account-nav__items {
+  display: none;
+}
+
+.account-nav__item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 9px 6px 7px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none !important;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.account-nav__icon {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(226, 213, 185, 0.36);
+  color: var(--text-hint);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.account-nav__icon svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+.account-nav__label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-nav__item:hover {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+.account-nav__item:hover .account-nav__icon {
+  background: rgba(48, 92, 56, 0.11);
+  color: var(--accent-deep);
+}
+
+.account-nav__item.is-on {
+  background: rgba(48, 92, 56, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(48, 92, 56, 0.08);
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+.account-nav__item.is-on .account-nav__icon {
+  background: var(--accent);
+  color: #FBF5E8;
+}
+
+.account-nav__item--danger {
+  color: #8F3526;
+}
+
+.account-nav__item--danger .account-nav__icon {
+  background: rgba(143, 53, 38, 0.07);
+  color: #A65845;
+}
+
+.account-nav__item--danger:hover {
+  background: rgba(143, 53, 38, 0.07);
+  color: #6F2B20;
+}
+
+.account-nav__item--danger:hover .account-nav__icon {
+  background: rgba(143, 53, 38, 0.12);
+  color: #8F3526;
+}
+
+.account-nav__item.is-on .account-nav__badge {
+  background: var(--accent);
+  color: #F7F2E6;
+}
+
+.account-nav__badge {
+  margin-left: 2px;
+}
+
+/* 个人账户里的笔记面板：复用 /notes/ 的列表与正文编辑器。 */
+.acct-panel--notes {
+  padding: 0;
+  overflow: hidden;
+  background: #F7F1E3;
+}
+
+.account-notes-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 22px 26px 15px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.account-notes-head .account-card__title {
+  margin: 0;
+}
+
+.account-notes-head p {
+  margin: 0;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.account-notes-frame {
+  display: block;
+  width: 100%;
+  height: clamp(460px, calc(100vh - 245px), 820px);
+  border: 0;
+  background: #F4ECD9;
+}
+
+@media (max-width: 860px) {
+  .account-nav__section {
+    margin-top: 2px;
+    padding-top: 2px;
+  }
+
+  .account-nav__group {
+    padding: 9px 8px 7px;
+  }
+
+  .account-notes-head {
+    padding: 18px 16px 13px;
+  }
+
+  .account-notes-frame {
+    height: clamp(500px, calc(100vh - 190px), 760px);
+  }
+}

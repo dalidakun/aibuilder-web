@@ -17,6 +17,12 @@
   var MAX_SOURCE_BYTES = 25 * 1024 * 1024;
   var PAGE_SIZE = 50;
   var AUTOSAVE_MS = 60000;
+  var IS_ACCOUNT_EMBED = false;
+  try {
+    IS_ACCOUNT_EMBED =
+      global.self !== global.top &&
+      new URLSearchParams(global.location.search).get('embed') === 'account';
+  } catch (e) {}
 
   var MSG = {
     unauthorized: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
@@ -382,6 +388,8 @@
         renderQuota(j.usage);
         if (append) return;
         if (S.cur) return;
+        // 个人账户的「笔记」面板：先停在列表，点开任意一篇再进入编辑器。
+        if (IS_ACCOUNT_EMBED) return;
         if (S.notes.length) return openNote(S.notes[0].noteId, true);
         newNote(true);
       })
@@ -1333,16 +1341,21 @@
       if (!cd) return;
       // 从走势图复制过来的截图：直接当图片插到光标处，别再当纯文本丢掉。
       var items = cd.items || [];
+      var images = [];
       for (var i = 0; i < items.length; i += 1) {
         if (items[i] && items[i].kind === 'file' && /^image\//.test(items[i].type || '')) {
           var file = items[i].getAsFile();
-          if (file) {
-            e.preventDefault();
-            saveRange();
-            insertImageFile(file);
-            return;
-          }
+          if (file) images.push(file);
         }
+      }
+      if (images.length) {
+        e.preventDefault();
+        saveRange();
+        var chain = Promise.resolve();
+        images.forEach(function (image) {
+          chain = chain.then(function () { return insertImageFile(image); });
+        });
+        return;
       }
       e.preventDefault();
       var text = cd.getData('text/plain') || '';

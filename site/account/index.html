@@ -94,20 +94,77 @@
             </div>
           </div>
           <nav class="account-nav__list" aria-label="个人账户子菜单">
-            <p class="account-nav__group">互动</p>
-            <a class="account-nav__item" href="#coach" data-panel-link="coach">申请教练</a>
-            <a class="account-nav__item" href="#notes" data-panel-link="notes">笔记</a>
-            <a class="account-nav__item" href="#messages" data-panel-link="messages">消息<span class="account-nav__badge" id="navMsgBadge" hidden></span></a>
-            <p class="account-nav__group">安全</p>
-            <a class="account-nav__item" href="#profile" data-panel-link="profile">个人资料</a>
-            <a class="account-nav__item" href="#security" data-panel-link="security">登录密码</a>
-            <a class="account-nav__item" href="#email" data-panel-link="email">绑定邮箱</a>
-            <p class="account-nav__group">更多</p>
-            <a class="account-nav__item" href="#install" data-panel-link="install">安装到桌面</a>
-            <a class="account-nav__item" id="adminLink" href="admin.html" hidden>成员管理</a>
-            <a class="account-nav__item" id="courseAdminLink" href="../pages/admin.html" hidden>报名管理</a>
-            <a class="account-nav__item" id="scripturesLink" href="{{REL}}app/index.html">大正藏经</a>
-            <button type="button" class="account-nav__item account-nav__item--danger" id="logoutBtn">退出登录</button>
+            <details class="account-nav__section" data-nav-section="interact" open>
+              <summary class="account-nav__group">
+                <span>互动</span>
+                <svg class="account-nav__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </summary>
+              <div class="account-nav__items">
+                <a class="account-nav__item" href="#coach" data-panel-link="coach">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M19 8v6M16 11h6"/></svg></span>
+                  <span class="account-nav__label">申请教练</span>
+                </a>
+                <a class="account-nav__item" href="#notes" data-panel-link="notes">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 3v4h6V3M9 11h6M9 15h6M9 19h3"/></svg></span>
+                  <span class="account-nav__label">笔记</span>
+                </a>
+                <a class="account-nav__item" href="#messages" data-panel-link="messages">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H7l-4 2v-4a8.5 8.5 0 1 1 18-6.5z"/><path d="M8 10h8M8 14h5"/></svg></span>
+                  <span class="account-nav__label">消息</span>
+                  <span class="account-nav__badge" id="navMsgBadge" hidden></span>
+                </a>
+              </div>
+            </details>
+
+            <details class="account-nav__section" data-nav-section="security" open>
+              <summary class="account-nav__group">
+                <span>安全</span>
+                <svg class="account-nav__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </summary>
+              <div class="account-nav__items">
+                <a class="account-nav__item" href="#profile" data-panel-link="profile">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+                  <span class="account-nav__label">个人资料</span>
+                </a>
+                <a class="account-nav__item" href="#security" data-panel-link="security">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></span>
+                  <span class="account-nav__label">登录密码</span>
+                </a>
+                <a class="account-nav__item" href="#email" data-panel-link="email">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+                  <span class="account-nav__label">绑定邮箱</span>
+                </a>
+              </div>
+            </details>
+
+            <details class="account-nav__section" data-nav-section="more" open>
+              <summary class="account-nav__group">
+                <span>更多</span>
+                <svg class="account-nav__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </summary>
+              <div class="account-nav__items">
+                <a class="account-nav__item" href="#install" data-panel-link="install">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5L12 12l2.5-2.5"/></svg></span>
+                  <span class="account-nav__label">安装到桌面</span>
+                </a>
+                <a class="account-nav__item" id="adminLink" href="admin.html" hidden>
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                  <span class="account-nav__label">成员管理</span>
+                </a>
+                <a class="account-nav__item" id="courseAdminLink" href="../pages/admin.html" hidden>
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 11l2 2 4-4M9 17h6"/></svg></span>
+                  <span class="account-nav__label">报名管理</span>
+                </a>
+                <a class="account-nav__item" id="scripturesLink" href="{{REL}}app/index.html">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h7a3 3 0 0 1 3 3v12a3 3 0 0 0-3-2H2z"/><path d="M22 5h-7a3 3 0 0 0-3 3v12a3 3 0 0 1 3-2h7z"/></svg></span>
+                  <span class="account-nav__label">大正藏经</span>
+                </a>
+                <button type="button" class="account-nav__item account-nav__item--danger" id="logoutBtn">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></span>
+                  <span class="account-nav__label">退出登录</span>
+                </button>
+              </div>
+            </details>
           </nav>
         </aside>
 
@@ -124,10 +181,13 @@
             <div class="account-coming" role="status">正在设计中</div>
           </section>
 
-          <!-- 笔记 -->
-          <section class="account-card acct-panel" data-panel="notes" hidden aria-labelledby="notesTitle">
-            <h2 class="account-card__title" id="notesTitle">笔记</h2>
-            <div class="account-coming" role="status">正在设计中</div>
+          <!-- 笔记：复用 /notes/ 的列表、正文编辑器与图片上传（同一份个人笔记）。 -->
+          <section class="account-card acct-panel acct-panel--notes" data-panel="notes" hidden aria-labelledby="notesTitle">
+            <div class="account-notes-head">
+              <h2 class="account-card__title" id="notesTitle">笔记</h2>
+              <p>点开任意一篇开始编辑；正文里可以直接粘贴图片，支持多张。</p>
+            </div>
+            <iframe class="account-notes-frame" id="notesFrame" title="我的笔记列表和正文编辑器" src="about:blank" loading="lazy"></iframe>
           </section>
 
           <!-- 个人资料 -->

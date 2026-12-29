@@ -19,7 +19,8 @@
     msgSeq: 0,
     courseSwitchBusy: false,
     courseSwitchSeq: 0,
-    avatarLoaded: false
+    avatarLoaded: false,
+    notesFrameLoaded: false
   };
 
   function h(tag, cls, text) {
@@ -45,6 +46,40 @@
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
   var PANELS = ['coach', 'notes', 'messages', 'profile', 'security', 'email', 'install'];
+  var NAV_OPEN_KEY = 'huideng.account.navOpen.v1';
+
+  function saveNavSections() {
+    var state = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.account-nav__section'), function (section) {
+      state[section.getAttribute('data-nav-section') || ''] = section.open;
+    });
+    C.writeLS(NAV_OPEN_KEY, JSON.stringify(state));
+  }
+
+  function initNavSections() {
+    var saved = null;
+    try { saved = JSON.parse(C.readLS(NAV_OPEN_KEY) || 'null'); } catch (e) {}
+    Array.prototype.forEach.call(document.querySelectorAll('.account-nav__section'), function (section) {
+      var key = section.getAttribute('data-nav-section') || '';
+      if (saved && Object.prototype.hasOwnProperty.call(saved, key)) {
+        section.open = saved[key] !== false;
+      }
+      section.addEventListener('toggle', saveNavSections);
+    });
+  }
+
+  function ensureNotesFrame() {
+    var frame = $('notesFrame');
+    if (!frame || S.notesFrameLoaded) return;
+    S.notesFrameLoaded = true;
+    frame.src = (C.CFG.rel || '') + 'notes/index.html?embed=account';
+  }
+
+  function resetNotesFrame() {
+    var frame = $('notesFrame');
+    S.notesFrameLoaded = false;
+    if (frame) frame.src = 'about:blank';
+  }
 
   function panelFromHash() {
     var h = '';
@@ -60,6 +95,13 @@
     if (!S.account) return;
     if (PANELS.indexOf(name) < 0) name = 'profile';
     S.panel = name;
+
+    var activeLink = document.querySelector('[data-panel-link="' + name + '"]');
+    var activeSection = activeLink && activeLink.closest ? activeLink.closest('.account-nav__section') : null;
+    if (activeSection && !activeSection.open) {
+      activeSection.open = true;
+      saveNavSections();
+    }
 
     Array.prototype.forEach.call(
       document.querySelectorAll('.account-content .acct-panel'),
@@ -79,6 +121,7 @@
 
     if (name === 'email') resetEmailForm();
     if (name === 'messages') syncMessages();
+    if (name === 'notes') ensureNotesFrame();
 
     try {
       if (window.history && window.history.replaceState) {
@@ -105,6 +148,8 @@
   /** 未登录界面：mode = 'login' | 'reset'。 */
   function showAuth(mode) {
     var reset = mode === 'reset';
+    document.body.classList.remove('is-account-member');
+    resetNotesFrame();
     $('authView').hidden = false;
     $('memberView').hidden = true;
     $('loginForm').hidden = reset;
@@ -125,6 +170,7 @@
   }
 
   function showMember() {
+    document.body.classList.add('is-account-member');
     $('authView').hidden = true;
     $('memberView').hidden = false;
     // 消息卡从游客位置（登录卡下面）挪回右侧「消息」面板的位置。
@@ -839,6 +885,7 @@
   function init() {
     S.next = query('next');
     bind();
+    initNavSections();
     C.bindEyes(document);
     if (C.readLS(C.TOKEN_KEY)) loadAccount();
     else showAuth(query('reset') === '1' ? 'reset' : 'login');
