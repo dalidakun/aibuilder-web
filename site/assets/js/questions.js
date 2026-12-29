@@ -494,8 +494,8 @@
       }
       return;
     }
-    // 正文里的标签链接、图片链接、笔记分享卡的「打开笔记」都走自己的地址；
-    // 点击卡片其它区域才进详情。
+  // 正文里的标签链接、图片链接都走自己的地址；点击卡片其它区域才进详情。
+  // 分享笔记在详情页左侧直接展示全文，列表卡不再放二次跳转链接。
     if (e.target.closest('a[href]')) return;
     var card = e.target.closest('.qa-feed-card');
     if (!card) return;

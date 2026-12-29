@@ -1006,10 +1006,6 @@
       (type === 'stock' ? 'stock=' : 'topic=') + encodeURIComponent(name) + sort;
   }
 
-  function noteShareHref(shareId) {
-    return (C.CFG.rel || '') + 'note.html?s=' + encodeURIComponent(String(shareId || ''));
-  }
-
   /** 把正文写进 el：$股票、#话题 变成可点的标签链接，其余保持纯文本（不解析 HTML）。 */
   function appendRichText(el, text) {
     text = String(text == null ? '' : text);
@@ -1045,6 +1041,53 @@
     }
     if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
     return el;
+  }
+
+  /** 把已经渲染好的笔记 HTML 里的文本节点转成可点的 $股票 / #话题 链接（不碰已有链接、脚本和代码）。 */
+  function linkifyElementTags(root) {
+    if (!root || !document.createTreeWalker) return root;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [];
+    var node;
+    while ((node = walker.nextNode())) nodes.push(node);
+    nodes.forEach(function (textNode) {
+      var parent = textNode.parentElement;
+      if (parent && parent.closest && parent.closest('a,script,style,code,pre')) return;
+      var text = textNode.nodeValue || '';
+      TAG_RE.lastIndex = 0;
+      var hasTag = TAG_RE.test(text);
+      TAG_RE.lastIndex = 0;
+      if (!hasTag) return;
+      var frag = document.createDocumentFragment();
+      var last = 0;
+      var changed = false;
+      var m;
+      while ((m = TAG_RE.exec(text)) !== null) {
+        var type = '';
+        if (m[1]) {
+          var before = m.index > 0 ? text.charAt(m.index - 1) : '';
+          if (before && BEFORE_RE.test(before)) continue;
+          type = 'stock';
+        } else if (m[2]) {
+          type = 'topic';
+        }
+        if (!type) continue;
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var name = (type === 'stock' ? m[1] : m[2]).slice(1);
+        var a = document.createElement('a');
+        a.className = 'qa-hashtag qa-hashtag--' + type;
+        a.href = tagHref(type, name);
+        a.textContent = type === 'stock' ? m[1] : m[2];
+        a.title = '查看 ' + (type === 'stock' ? '$' : '#') + name + ' 的相关讨论';
+        frag.appendChild(a);
+        last = TAG_RE.lastIndex;
+        changed = true;
+      }
+      if (!changed) return;
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
+    });
+    return root;
   }
 
   function kindLabel(kind) {
@@ -1182,10 +1225,53 @@
     var when = h('span', 'qa-note-share__when', '笔记更新于 ');
     when.appendChild(timeEl(q.noteUpdatedAt || q.createdAt || 0));
     foot.appendChild(when);
-    var open = h('a', 'qa-note-share__open', '打开笔记 →');
-    open.href = noteShareHref(q.noteShareId);
-    open.setAttribute('aria-label', '打开分享的笔记：' + String(q.noteTitle || '无标题笔记'));
-    foot.appendChild(open);
+    box.appendChild(foot);
+    return box;
+  }
+
+  /** 社区帖子详情左侧：直接渲染分享笔记的完整正文（服务端已清洗，图片链接是临时地址）。 */
+  function noteFullContent(q) {
+    var box = h('div', 'qa-note-full');
+    var top = h('div', 'qa-note-full__top');
+    top.appendChild(h('span', 'qa-note-share__label', '交易笔记'));
+    var imageCount = Number(q.noteImageCount) || 0;
+    if (imageCount) top.appendChild(h('span', 'qa-note-share__meta', '图片 ' + imageCount + ' 张'));
+    box.appendChild(top);
+
+    var title = h('h3', 'qa-note-full__title');
+    appendRichText(title, String(q.noteTitle || '无标题笔记'));
+    box.appendChild(title);
+
+    var body = h('div', 'qa-note-full__body');
+    body.innerHTML = String(q.noteContent || '');
+    body.style.lineHeight = String(Number(q.noteLineHeight) || 1.75);
+    linkifyElementTags(body);
+    var imgs = Array.prototype.slice.call(body.querySelectorAll('img'));
+    var urls = imgs.map(function (img) { return img.currentSrc || img.src || ''; });
+    imgs.forEach(function (img, idx) {
+      if (!img.src) return;
+      img.setAttribute('role', 'button');
+      img.setAttribute('tabindex', '0');
+      img.setAttribute('aria-label', '放大查看笔记图片');
+      img.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openViewer(urls, idx);
+      });
+      img.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          openViewer(urls, idx);
+        }
+      });
+    });
+    box.appendChild(body);
+
+    var foot = h('div', 'qa-note-share__foot');
+    var when = h('span', 'qa-note-share__when', '笔记更新于 ');
+    when.appendChild(timeEl(q.noteUpdatedAt || q.createdAt || 0));
+    foot.appendChild(when);
     box.appendChild(foot);
     return box;
   }
@@ -1288,7 +1374,13 @@
     body.appendChild(head);
 
     if (q.sourceType === 'tradeNote') {
-      body.appendChild(noteShareCard(q, opts.detail === true));
+      if (typeof q.noteContent === 'string') body.appendChild(noteFullContent(q));
+      else {
+        body.appendChild(noteShareCard(q, opts.detail === true));
+        if (opts.detail === true && q.noteLoadError) {
+          body.appendChild(h('p', 'qa-empty qa-note-load-error', '笔记正文加载失败，请刷新重试。'));
+        }
+      }
     } else {
       appendContentBlocks(body, q, opts.detail === true);
     }

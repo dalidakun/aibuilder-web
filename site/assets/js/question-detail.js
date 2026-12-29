@@ -87,7 +87,7 @@
     var n = S.replies.length;
     $('replyCount').textContent = n ? n + ' 条回复' : '还没有回复';
     try {
-      var text = String(S.question.content || '').replace(/\s+/g, ' ').trim().slice(0, 26) ||
+      var text = String(S.question.noteTitle || S.question.content || '').replace(/\s+/g, ' ').trim().slice(0, 26) ||
         (S.question.kind === 'post' ? '帖子' : '提问');
       document.title = text + ' · 缠学社区 · 燃灯';
     } catch (e) {}
@@ -186,35 +186,56 @@
         renderFail('没有找到这条内容', '它可能已被删除，或者链接不正确。');
         return;
       }
-      // 只保留还存在父回复的展开状态。二级及以下回复发布后仍保持收起（点父回复才展开）；
-      // 只有地址明确指向某条回复（?reply= / #reply-）时才自动展开它的祖先，方便定位。
-      var keepExpanded = {};
-      S.replies.forEach(function (r) {
-        if (r && S.expanded[r.id]) keepExpanded[r.id] = true;
-      });
-      S.expanded = keepExpanded;
-      expandAncestors(S.replyToId);
-      var hash = String(window.location.hash || '');
-      if (hash.indexOf('#reply-') === 0) {
-        var hashReplyId = hash.slice(7);
-        try { hashReplyId = decodeURIComponent(hashReplyId); } catch (e) {}
-        expandAncestors(hashReplyId);
-      }
-      if (S.replyToId && !findReply(S.replyToId)) S.replyToId = '';
-      renderQuestion();
-      $('replyCard').hidden = false;
-      setupReplyHost();
-      renderTarget();
+      function finishLoad() {
+        // 只保留还存在父回复的展开状态。二级及以下回复发布后仍保持收起（点父回复才展开）；
+        // 只有地址明确指向某条回复（?reply= / #reply-）时才自动展开它的祖先，方便定位。
+        var keepExpanded = {};
+        S.replies.forEach(function (r) {
+          if (r && S.expanded[r.id]) keepExpanded[r.id] = true;
+        });
+        S.expanded = keepExpanded;
+        expandAncestors(S.replyToId);
+        var hash = String(window.location.hash || '');
+        if (hash.indexOf('#reply-') === 0) {
+          var hashReplyId = hash.slice(7);
+          try { hashReplyId = decodeURIComponent(hashReplyId); } catch (e) {}
+          expandAncestors(hashReplyId);
+        }
+        if (S.replyToId && !findReply(S.replyToId)) S.replyToId = '';
+        renderQuestion();
+        $('replyCard').hidden = false;
+        setupReplyHost();
+        renderTarget();
 
-      if (!S.viewed) {
-        S.viewed = true;
-        C.api('qaView', { id: S.id }).then(function (v) {
-          var count = Number(v && v.viewCount) || S.question.viewCount || 0;
-          S.question.viewCount = count;
-          var el = document.querySelector('#questionCard .qa-view-count');
-          if (el) el.textContent = '浏览 ' + count;
-        }).catch(function () {});
+        if (!S.viewed) {
+          S.viewed = true;
+          C.api('qaView', { id: S.id }).then(function (v) {
+            var count = Number(v && v.viewCount) || S.question.viewCount || 0;
+            S.question.viewCount = count;
+            var el = document.querySelector('#questionCard .qa-view-count');
+            if (el) el.textContent = '浏览 ' + count;
+          }).catch(function () {});
+        }
       }
+
+      // 社区里的「分享笔记」帖：详情页左侧直接显示整篇笔记，不再让用户再点一次「打开笔记」。
+      if (S.question.sourceType === 'tradeNote' && S.question.noteShareId) {
+        return C.api('tradeNotePublicGet', { shareId: S.question.noteShareId })
+          .then(function (nj) {
+            if (nj && nj.note) {
+              S.question.noteContent = String(nj.note.content || '');
+              S.question.noteContentFormat = nj.note.contentFormat || 'html';
+              S.question.noteLineHeight = Number(nj.note.lineHeight) || 1.75;
+              if (nj.note.title) S.question.noteTitle = nj.note.title;
+            }
+            finishLoad();
+          })
+          .catch(function () {
+            S.question.noteLoadError = 'load_failed';
+            finishLoad();
+          });
+      }
+      finishLoad();
     }).catch(function (e) {
       if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
         if (e.code !== 'account_disabled') C.clearLogin();
