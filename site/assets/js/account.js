@@ -849,6 +849,20 @@
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
   }
 
+  var POST_ICON_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7.1L3.5 20l1.5-4.2A8 8 0 1 1 20 11.5Z"/></svg>';
+  var POST_ICON_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+
+  /** 和缠学社区帖子卡片相同的「图标 + 数字」统计（读屏用 aria-label）。 */
+  function postStat(kind, count) {
+    var label = kind === 'reply' ? '回复' : '浏览';
+    var el = h('span', 'my-post-stat my-post-stat--' + kind);
+    el.setAttribute('aria-label', label + ' ' + (Number(count) || 0));
+    el.innerHTML = (kind === 'reply' ? POST_ICON_REPLY : POST_ICON_VIEW) +
+      '<span class="my-post-stat__num"></span>';
+    el.querySelector('.my-post-stat__num').textContent = String(Number(count) || 0);
+    return el;
+  }
+
   function resetMyPosts() {
     S.posts = [];
     S.postsStats = null;
@@ -886,11 +900,8 @@
     if (stats && S.postsStats) {
       stats.hidden = false;
       stats.appendChild(h('span', '', '帖子 ' + (Number(S.postsStats.posts) || 0)));
-      stats.appendChild(h('span', '', '回复 ' + (Number(S.postsStats.replies) || 0)));
-      stats.appendChild(h('span', '', '浏览 ' + (Number(S.postsStats.views) || 0)));
-      if (Number(S.postsStats.likes) > 0) {
-        stats.appendChild(h('span', '', '点赞 ' + Number(S.postsStats.likes)));
-      }
+      stats.appendChild(postStat('reply', S.postsStats.replies));
+      stats.appendChild(postStat('view', S.postsStats.views));
     }
     S.posts.forEach(function (post) {
       var card = h('article', 'my-post');
@@ -899,13 +910,6 @@
       time.dateTime = new Date(Number(post.createdAt) || 0).toISOString();
       time.textContent = C.fmtDate(post.createdAt);
       head.appendChild(time);
-      var counts = [
-        '回复 ' + (Number(post.replyCount) || 0),
-        '浏览 ' + (Number(post.viewCount) || 0),
-      ];
-      if (Number(post.imageCount) > 0) counts.push('图片 ' + Number(post.imageCount) + ' 张');
-      if (Number(post.likeCount) > 0) counts.push('点赞 ' + Number(post.likeCount));
-      head.appendChild(h('span', 'my-post__counts', counts.join(' · ')));
       card.appendChild(head);
 
       var href = (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(post.id);
@@ -913,26 +917,10 @@
       excerpt.href = href;
       card.appendChild(excerpt);
 
-      var replies = post.recentReplies || [];
-      if (!replies.length) {
-        card.appendChild(h('p', 'my-post__noreply', '还没有回复'));
-      } else {
-        var box = h('div', 'my-post__replies');
-        box.appendChild(h('p', 'my-post__replies-title', '最新回复'));
-        replies.forEach(function (reply) {
-          var row = document.createElement('a');
-          row.className = 'my-post__reply';
-          row.href = href + (reply.id ? '#reply-' + encodeURIComponent(reply.id) : '');
-          var who = C.userMeta(reply.authorUid, reply.authorName, reply.authorRole);
-          row.appendChild(h('b', 'my-post__reply-author', who.name));
-          row.appendChild(h('span', 'acc-msg-role acc-msg-role--' + who.role, who.label));
-          row.appendChild(document.createTextNode(
-            '：' + (flatText(reply.content) || (Number(reply.imageCount) > 0 ? '[图片]' : ''))
-          ));
-          box.appendChild(row);
-        });
-        card.appendChild(box);
-      }
+      var postStats = h('div', 'my-post__stats');
+      postStats.appendChild(postStat('reply', post.replyCount));
+      postStats.appendChild(postStat('view', post.viewCount));
+      card.appendChild(postStats);
       list.appendChild(card);
     });
   }
