@@ -176,7 +176,7 @@ body.notes-page {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 2px 3px 6px;
+  padding: 10px 9px 12px;
 }
 
 .notes-list::-webkit-scrollbar,
@@ -198,29 +198,35 @@ body.notes-page {
 }
 
 .notes-item {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 4px;
   width: 100%;
-  margin: 1px 0;
-  padding: 7px 2px 7px 9px;
+  margin: 0 0 9px;
+  padding: 11px 7px 10px 12px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 10px;
+  background: #FBF7EC;
+  box-shadow: 0 2px 7px rgba(54, 42, 24, 0.08), 0 1px 2px rgba(54, 42, 24, 0.05);
   font: inherit;
   color: var(--text);
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
 .notes-item:hover {
-  background: rgba(236, 226, 202, 0.45);
+  background: #FFFCF4;
+  box-shadow: 0 6px 16px rgba(54, 42, 24, 0.11), 0 1px 3px rgba(54, 42, 24, 0.06);
+  transform: translateY(-1px);
 }
 
-/* 当前笔记只换标题颜色，不加整块底色 */
+/* 当前笔记用浅色描边 + 阴影强调，仍保留标题强调色。 */
 .notes-item.is-on,
 .notes-item.is-on:hover {
-  background: transparent;
+  background: #FFFCF4;
+  box-shadow: inset 0 0 0 1px rgba(48, 92, 56, 0.22), 0 5px 15px rgba(48, 92, 56, 0.1);
 }
 
 .notes-item__main {
@@ -244,7 +250,8 @@ body.notes-page {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.45;
   color: var(--text);
 }
@@ -256,12 +263,25 @@ body.notes-page {
 
 .notes-item__title.is-untitled {
   color: var(--text-hint);
-  font-weight: 400;
+  font-weight: 500;
+}
+
+.notes-item__summary {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 4px;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  line-height: 1.65;
+  white-space: normal;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .notes-item__time {
   display: block;
-  margin-top: 2px;
+  margin-top: 5px;
   font-size: 10.5px;
   line-height: 1.4;
   color: var(--text-hint);
@@ -269,9 +289,9 @@ body.notes-page {
 
 .notes-item__dots {
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
+  width: 22px;
+  height: 22px;
+  margin-top: -1px;
   padding: 0;
   border: 0;
   border-radius: 5px;

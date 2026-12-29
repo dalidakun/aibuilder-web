@@ -214,6 +214,7 @@
       row.className = 'notes-item';
       row.setAttribute('role', 'listitem');
       row.setAttribute('data-id', n.noteId);
+      row.setAttribute('data-open', '1');
       if (S.cur && S.cur.noteId === n.noteId) row.classList.add('is-on');
 
       var main = document.createElement('button');
@@ -225,6 +226,13 @@
       title.className = 'notes-item__title' + (n.title ? '' : ' is-untitled');
       title.textContent = n.title || '无标题';
       main.appendChild(title);
+
+      var summary = document.createElement('span');
+      summary.className = 'notes-item__summary';
+      var summaryText = String(n.preview || '').replace(/\s+/g, ' ').trim();
+      summary.textContent =
+        summaryText || (Number(n.imageCount) > 0 ? '图片笔记' : '暂无摘要');
+      main.appendChild(summary);
 
       var time = document.createElement('span');
       time.className = 'notes-item__time';
