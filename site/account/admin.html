@@ -70,8 +70,11 @@
             <button type="button" class="acc-btn acc-btn--small acc-btn--ghost" id="bulkDisableBtn" disabled>批量停用</button>
           </div>
           <div class="admin-bulk__row">
-            <label class="admin-bulk__date" for="bulkExpiryDate">批量设置服务期限</label>
-            <input type="date" id="bulkExpiryDate" aria-label="批量服务期限">
+            <span class="admin-bulk__date">批量设置服务期限</span>
+            <label class="admin-bulk__date" for="bulkStartDate">起始</label>
+            <input type="date" id="bulkStartDate" aria-label="批量服务期限起始">
+            <label class="admin-bulk__date" for="bulkExpiryDate">截止</label>
+            <input type="date" id="bulkExpiryDate" aria-label="批量服务期限截止">
             <button type="button" class="acc-btn acc-btn--small acc-btn--primary" id="bulkExpiryBtn" disabled>设置期限</button>
           </div>
         </div>

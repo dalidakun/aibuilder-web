@@ -297,12 +297,23 @@ async function main() {
   );
   const batchExpiry = expectOk(
     await call("tradeAdminMembersBatch", {
-      token: ownerToken, uids: [memberUid, longAdded.member.uid], serviceExpiresOn: "2031-05-06",
+      token: ownerToken, uids: [memberUid, longAdded.member.uid],
+      serviceStartedOn: "2030-12-01", serviceExpiresOn: "2031-05-06",
     })
   );
   assert.strictEqual(batchExpiry.updated, 2);
+  expectFail(
+    await call("tradeAdminMembersBatch", {
+      token: ownerToken, uids: [memberUid], serviceStartedOn: "2031-05-07", serviceExpiresOn: "2031-05-06",
+    }),
+    "invalid_service_range"
+  );
   const batchList = expectOk(await call("tradeAdminMembers", { token: ownerToken })).members;
-  assert.strictEqual(batchList.filter((m) => m.serviceExpiresOn === "2031-05-06").length, 2, "批量设置服务期限");
+  assert.strictEqual(
+    batchList.filter((m) => m.serviceStartedOn === "2030-12-01" && m.serviceExpiresOn === "2031-05-06").length,
+    2,
+    "批量设置服务期限起始和截止"
+  );
   expectOk(await call("tradeAdminMembersBatch", {
     token: ownerToken, uids: [memberUid], disabled: true,
   }));

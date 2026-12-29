@@ -364,7 +364,9 @@
       var btn = $(id);
       if (btn) btn.disabled = count === 0 || S.bulkBusy;
     });
-    if ($('bulkExpiryDate')) $('bulkExpiryDate').disabled = S.bulkBusy;
+    ['bulkStartDate', 'bulkExpiryDate'].forEach(function (id) {
+      if ($(id)) $(id).disabled = S.bulkBusy;
+    });
   }
 
   function memberSelectChanged(e) {
@@ -400,8 +402,9 @@
       var updated = Number(j.updated) || 0;
       var missing = Number(j.missing) || 0;
       C.toast(successText(updated) + (missing ? '，跳过 ' + missing + ' 位' : ''));
-      if (payload.serviceExpiresOn !== undefined && $('bulkExpiryDate')) {
-        $('bulkExpiryDate').value = '';
+      if (payload.serviceExpiresOn !== undefined) {
+        if ($('bulkStartDate')) $('bulkStartDate').value = '';
+        if ($('bulkExpiryDate')) $('bulkExpiryDate').value = '';
       }
       return loadMembers();
     }).catch(function (e) {
@@ -423,14 +426,26 @@
   }
 
   function bulkSetExpiry() {
-    var input = $('bulkExpiryDate');
-    var date = input ? String(input.value || '').trim() : '';
-    if (!date) {
-      C.toast('请先选择服务期限');
-      if (input) input.focus();
+    var startInput = $('bulkStartDate');
+    var endInput = $('bulkExpiryDate');
+    var start = startInput ? String(startInput.value || '').trim() : '';
+    var end = endInput ? String(endInput.value || '').trim() : '';
+    if (!start) {
+      C.toast('请先选择服务期限起始日期');
+      if (startInput) startInput.focus();
       return;
     }
-    runBatch({ serviceExpiresOn: date }, function (updated) {
+    if (!end) {
+      C.toast('请先选择服务期限截止日期');
+      if (endInput) endInput.focus();
+      return;
+    }
+    if (end < start) {
+      C.toast('服务期限的截止日期不能早于起始日期');
+      if (endInput) endInput.focus();
+      return;
+    }
+    runBatch({ serviceStartedOn: start, serviceExpiresOn: end }, function (updated) {
       return '已为 ' + updated + ' 位成员设置服务期限';
     });
   }

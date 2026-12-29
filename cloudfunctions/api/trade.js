@@ -1812,17 +1812,32 @@ module.exports = function createTrade(deps) {
       (Array.isArray(event.uids) ? event.uids : []).map((v) => String(v || "").trim()).filter(Boolean)
     ));
     if (!uids.length || uids.length > 500) return fail("bad_request");
+    const hasStarted = event.serviceStartedOn !== undefined;
     const hasExpiry = event.serviceExpiresOn !== undefined;
     const hasDisabled = event.disabled === true || event.disabled === false;
-    if (!hasExpiry && !hasDisabled) return fail("bad_request");
+    if (!hasStarted && !hasExpiry && !hasDisabled) return fail("bad_request");
 
     const patch = {};
+    let nextStart = "";
+    let nextEnd = "";
+    if (hasStarted) {
+      const serviceStartedOn = String(event.serviceStartedOn || "").trim();
+      if (serviceStartedOn && !isDateKey(serviceStartedOn)) {
+        return fail("invalid_service_expiry");
+      }
+      patch.serviceStartedOn = serviceStartedOn;
+      nextStart = serviceStartedOn;
+    }
     if (hasExpiry) {
       const serviceExpiresOn = String(event.serviceExpiresOn || "").trim();
       if (serviceExpiresOn && !isDateKey(serviceExpiresOn)) {
         return fail("invalid_service_expiry");
       }
       patch.serviceExpiresOn = serviceExpiresOn;
+      nextEnd = serviceExpiresOn;
+    }
+    if (nextStart && nextEnd && nextEnd < nextStart) {
+      return fail("invalid_service_range");
     }
     if (hasDisabled) {
       const disabled = event.disabled === true;
