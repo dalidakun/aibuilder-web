@@ -253,7 +253,7 @@ html.course-page body::-webkit-scrollbar {
   font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 1.7;
-  text-align: center;
+  text-align: left;
 }
 
 .course-section--intro h2 {
