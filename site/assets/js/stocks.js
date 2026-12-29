@@ -2,7 +2,7 @@
  *
  * 纯静态页面：所有数据由浏览器直接向数据源请求。
  *   - 同花顺金融数据服务 https://fuyao.aicubes.cn（访问者自己的 API Key）
- *   - 同花顺板块分钟线 / 周线 / 板块日线 https://d.10jqka.com.cn（免 Key；被 Referer 校验挡住时周线 / 板块 K 线回退同花顺日线，需要 Key）
+ *   - 同花顺板块分钟线 / 板块日线 https://d.10jqka.com.cn（免 Key；被 Referer 校验挡住时回退同花顺日线，需要 Key）
  *   - 腾讯行情 qt.gtimg.cn / ifzq.gtimg.cn（实时快照、60 分钟线、沪深300 K 线）
  *   - 东方财富数据中心 datacenter-web.eastmoney.com（财务、分红）
  *   - 本地 A 股名称 / 拼音首字母索引 assets/data/stock-initials.json（左侧个股搜索）
@@ -39,9 +39,9 @@
     key: 'stk_ths_key_v1',
     prefs: 'stk_prefs_v1',
     catalog: 'stk_catalog_v1',
-    pool: 'stk_pool_cache_v1',
+    pool: 'stk_pool_cache_v2',
     stock: 'stk_stock_cache_v1',
-    short: 'stk_short_stock_v1',
+    short: 'stk_short_stock_v2',
     board: 'stk_board_cache_v2',
     pinned: 'stk_pinned_compare_v1',
     bottom: 'stk_bottom_compare_v1',
@@ -2843,24 +2843,12 @@
   }
 
   async function fetchBoardWeekly(code, signal) {
-    try {
-      var text = await fetchText(THS_LINE + 'bk_' + code + '/11/last.js', {
-        signal: signal,
-        timeout: 20000,
-        retries: 2,
-        cache: 'default',
-        referrerPolicy: 'strict-origin-when-cross-origin',
-      });
-      var closes = parseD10Closes(text);
-      if (closes.length >= MA) return closes;
-    } catch (e) {
-      if (isAbort(e)) throw e;
-    }
-    // 10jqka 静态周线要求同站 Referer，浏览器从本站直连会被 403：
-    // 用同花顺 5 年指数日线聚合成周线兜底（和全量周线偏离同一套）。
+    // 板块周线偏离只走同花顺近 5 年指数日线，按自然周合成。
+    // 不要优先读 10jqka 周线：单板块按需计算和“计算全部”必须用同一数据源；
+    // 浏览器还可能一直命中 10jqka 的旧 HTTP 缓存，导致不同设备算出不同值。
     if (!state.key) return [];
     try {
-      return weeklyCloses(await fetchDailyBars(code, signal, windowDays('w', MA)));
+      return weeklyCloses(await fetchDailyBars(code, signal, THS_INDEX_MAX_DAYS));
     } catch (e2) {
       if (isAbort(e2)) throw e2;
       return [];
@@ -3015,7 +3003,8 @@
   function weeklyCloses(bars) {
     var map = new Map();
     (bars || []).forEach(function (b) {
-      var day = (new Date(b.t).getUTCDay() + 6) % 7;
+      // date_ms 是上海零点；按上海时区算周一，避免浏览器时区影响。
+      var day = (new Date(b.t + 8 * 3600000).getUTCDay() + 6) % 7;
       var monday = b.t - day * 86400000;
       map.set(monday, b.c);
     });
@@ -3028,7 +3017,7 @@
     if (period === '60') {
       closes = await fetchBoard60(code, signal);
     } else if (period === 'w') {
-      // 10jqka 取不到时 fetchBoardWeekly 内部会用同花顺日线聚合成周线
+      // 和“计算全部”一致：同花顺指数日线按自然周合成
       closes = await fetchBoardWeekly(code, signal);
     } else {
       closes = await fetchDailyBoard(code, signal);
@@ -3113,7 +3102,7 @@
   /**
    * 全部板块的周线偏离：同花顺指数日线单次最多取近 5 年，按周聚合成约 255 根，
    * 刚好够 MA250。10jqka 的周线静态文件现在要求同站 Referer，浏览器从本站
-   * 直接请求会 403，所以这里改走同花顺批量日线，和单板块的周线兜底同一套。
+   * 直接请求会 403，所以这里改走同花顺批量日线，和单板块按需计算同一套。
    */
   async function calcBoardWeeklyRows(boards, signal, onProgress) {
     var rows = [];
