@@ -142,20 +142,12 @@
     return span;
   }
 
-  function referralStatusInfo(status) {
-    if (status === 'paid' || status === 'confirmed') return { label: '已付费', cls: 'is-paid' };
-    if (status === 'cancelled') return { label: '已取消', cls: 'is-cancelled' };
-    return { label: '待处理', cls: 'is-pending' };
-  }
-
   function referralsNode(m) {
     var list = Array.isArray(m.referrals) ? m.referrals : [];
     var box = h('div', 'admin-member__referrals');
     var head = h('div', 'admin-member__referrals-head');
     head.appendChild(h('span', 'admin-member__referrals-title', '推荐过的学员'));
     head.appendChild(h('span', 'admin-member__referrals-chip', '推荐 ' + list.length + ' 人'));
-    var paidCount = Number(m.paidReferralCount) || 0;
-    head.appendChild(h('span', 'admin-member__referrals-chip is-paid', '已付费 ' + paidCount + ' 人'));
     box.appendChild(head);
 
     var ul = h('ul', 'admin-member__referral-list');
@@ -163,8 +155,6 @@
       var li = h('li', 'admin-member__referral');
       li.appendChild(h('span', 'admin-member__referral-name', s.name || '未填写姓名'));
       li.appendChild(h('span', 'admin-member__referral-phone', s.phone || ''));
-      var st = referralStatusInfo(s.status);
-      li.appendChild(h('span', 'admin-member__referral-status ' + st.cls, st.label));
       ul.appendChild(li);
     });
     box.appendChild(ul);

@@ -285,16 +285,15 @@ async function main() {
   });
   await db.collection("courseSignups").add({
     name: "被推荐丁", phone: "13300133004", referrerName: longName, referrerPhone: "13300139999",
-    price: 500, status: "pending", createdAt: Date.now() - 4000,
+    price: 500, status: "paid", createdAt: Date.now() - 4000,
   });
   const longAfterReferrals = expectOk(await call("tradeAdminMembers", { token: ownerToken }))
     .members.find((m) => m.uid === longAdded.member.uid);
-  assert.strictEqual(longAfterReferrals.referralCount, 4, "成员管理返回推荐人数（手机号不匹配时按姓名兜底）");
-  assert.strictEqual(longAfterReferrals.paidReferralCount, 1, "成员管理返回已付费推荐人数");
+  assert.strictEqual(longAfterReferrals.referralCount, 2, "只统计已付费的推荐人数");
   assert.deepStrictEqual(
     longAfterReferrals.referrals.map((s) => s.name).sort(),
-    ["被推荐甲", "被推荐乙", "被推荐丙", "被推荐丁"].sort(),
-    "成员管理返回被推荐的学员信息"
+    ["被推荐甲", "被推荐丁"].sort(),
+    "成员管理只返回已付费的被推荐学员（手机号不匹配时按姓名兜底）"
   );
   assert.strictEqual(
     expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "被推荐甲" })).total,
@@ -305,6 +304,11 @@ async function main() {
     expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "被推荐丁" })).total,
     1,
     "成员管理可以搜索按姓名兜底归属的被推荐学员"
+  );
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "被推荐乙" })).total,
+    0,
+    "未付费的推荐学员不显示也不参与搜索"
   );
   const customExpiry = expectOk(
     await call("tradeAdminMemberUpdate", {

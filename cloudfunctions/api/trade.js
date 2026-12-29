@@ -1599,7 +1599,8 @@ module.exports = function createTrade(deps) {
           : null;
         // 手机号优先；报名时推荐人手机号填错但姓名能对上成员时，姓名兜底归属。
         const owner = phoneOwner || nameOwner;
-        if (owner && owner.uid) {
+        const isPaid = s.status === "paid" || s.status === "confirmed";
+        if (owner && owner.uid && isPaid) {
           const key = String(owner.uid);
           if (!referralsByUid[key]) referralsByUid[key] = [];
           referralsByUid[key].push(s);
@@ -1649,9 +1650,6 @@ module.exports = function createTrade(deps) {
           member.referrerPhone = signup ? String(signup.referrerPhone || "") : "";
           member.referrals = referrals;
           member.referralCount = referrals.length;
-          member.paidReferralCount = referrals.filter(
-            (s) => s.status === "paid" || s.status === "confirmed"
-          ).length;
           return member;
         }),
       total: rows.length,
