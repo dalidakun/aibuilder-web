@@ -47,6 +47,9 @@ function makeDb() {
       if (expected && typeof expected === 'object' && expected.__op === 'gt') {
         return Number(row[k]) > Number(expected.v);
       }
+      if (expected && typeof expected === 'object' && expected.__op === 'lt') {
+        return Number(row[k]) < Number(expected.v);
+      }
       return row[k] === expected;
     });
   }
@@ -90,6 +93,7 @@ function makeDb() {
         sum: (field) => ({ $sum: field }),
       },
       gt: (v) => ({ __op: 'gt', v }),
+      lt: (v) => ({ __op: 'lt', v }),
     },
     collection(name) {
       const rows = store(name);
@@ -228,13 +232,23 @@ async function main() {
         .slice(0, 20),
   });
 
+  const uid = 'note_test_uid_1';
+  db._seed('userAccounts', 'note_test_account_1', {
+    username: 'notetest1',
+    usernameKey: 'notetest1',
+    uid,
+    member: true,
+    salt: 'note-salt-1',
+    passwordHash: 'h:note-salt-1:secret1',
+    hasPassword: true,
+    createdAt: Date.now() - 100000,
+  });
   const reg = await handle(
-    'tradeRegister',
+    'tradeLogin',
     { username: 'notetest1', password: 'secret1' },
     ''
   );
-  assert(reg.ok && reg.token, '注册测试账号并拿到 token');
-  const uid = reg.uid;
+  assert(reg.ok && reg.token, '种子成员账号登录并拿到 token');
   const token = reg.token;
 
   // ---------------------------------------------------------------- 鉴权
@@ -308,7 +322,87 @@ async function main() {
     r.notes[0].preview.indexOf('<') < 0 && r.notes[0].preview.indexOf('\n') < 0,
     '列表预览是纯文字且压掉换行'
   );
-  assert(r.usage.count === 1 && r.usage.bytes === up1.size + up2.size, '用量统计正确');
+  assert(
+    r.usage.count === 1 && r.usage.bytes === up1.size + up2.size + up3.size,
+    '未保存图片也立即计入配额：笔记保存后仍统计 pending 的 up3'
+  );
+  assert(r.usage.images === 3, '用量里的图片数量包含已保存 2 张 + 未保存 1 张');
+  const pendingAfterSave = db._all('tradeNoteUploads').filter((x) => x.ownerUserId === uid);
+  assert(
+    pendingAfterSave.length === 1 && pendingAfterSave[0].fileId === up3.fileId,
+    '保存笔记时把它引用的 uploaded 记录结算掉，只留下未保存的 up3'
+  );
+
+  // 超过 24 小时未保存的上传，在下一次打开笔记列表时自动删文件 + 清账本
+  for (const rec of db._all('tradeNoteUploads')) {
+    if (rec.ownerUserId === uid && rec.fileId === up3.fileId) {
+      db._seed('tradeNoteUploads', rec._id, {
+        ...rec,
+        createdAt: Date.now() - 24 * 60 * 60 * 1000 - 1,
+      });
+    }
+  }
+  storage.deleted.length = 0;
+  r = await handle('tradeNoteList', { token }, '');
+  assert(r.ok, '清理孤儿上传后列表仍可读');
+  assert(storage.deleted.indexOf(up3.fileId) >= 0, '过期未保存上传的云文件被自动清理');
+  assert(
+    db._all('tradeNoteUploads').filter((x) => x.ownerUserId === uid).length === 0,
+    '过期 pending 账本记录也被清理'
+  );
+  assert(
+    r.usage.bytes === up1.size + up2.size,
+    '清理孤儿后配额恢复为已保存用量'
+  );
+
+  // ---------------------------------------------------------------- 更严格的限流
+  const uid3 = 'note_test_uid_3';
+  db._seed('userAccounts', 'note_test_account_3', {
+    username: 'notetest3',
+    usernameKey: 'notetest3',
+    uid: uid3,
+    member: true,
+    salt: 'note-salt-3',
+    passwordHash: 'h:note-salt-3:secret3',
+    hasPassword: true,
+    createdAt: Date.now() - 100000,
+  });
+  const reg3 = await handle(
+    'tradeLogin',
+    { username: 'notetest3', password: 'secret3' },
+    ''
+  );
+  const token3 = reg3.token;
+  let uploadsOk = 0;
+  let uploadDenied = '';
+  for (let i = 0; i < 61; i += 1) {
+    const u = await handle(
+      'tradeNoteUpload',
+      { token: token3, data: JPEG.toString('base64') },
+      ''
+    );
+    if (u.ok) uploadsOk += 1;
+    else {
+      uploadDenied = u.error || 'unknown';
+      break;
+    }
+  }
+  assert(uploadsOk === 60 && uploadDenied === 'rate_limited', '图片上传收紧为每分钟最多 60 张');
+  let savesOk = 0;
+  let saveDenied = '';
+  for (let i = 0; i < 31; i += 1) {
+    const sv = await handle(
+      'tradeNoteSave',
+      { token: token3, title: '限流测试 ' + i, content: 'x' },
+      ''
+    );
+    if (sv.ok) savesOk += 1;
+    else {
+      saveDenied = sv.error || 'unknown';
+      break;
+    }
+  }
+  assert(savesOk === 30 && saveDenied === 'rate_limited', '笔记保存收紧为每分钟最多 30 次');
 
   r = await handle('tradeNoteGet', { token, noteId }, '');
   assert(r.ok && r.note.images.length === 2, '详情返回 2 张图');
@@ -318,8 +412,18 @@ async function main() {
   );
 
   // ---------------------------------------------------------------- 跨用户 / 越权
+  db._seed('userAccounts', 'note_test_account_2', {
+    username: 'notetest2',
+    usernameKey: 'notetest2',
+    uid: 'note_test_uid_2',
+    member: true,
+    salt: 'note-salt-2',
+    passwordHash: 'h:note-salt-2:secret2',
+    hasPassword: true,
+    createdAt: Date.now() - 100000,
+  });
   const reg2 = await handle(
-    'tradeRegister',
+    'tradeLogin',
     { username: 'notetest2', password: 'secret2' },
     ''
   );

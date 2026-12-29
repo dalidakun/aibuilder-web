@@ -36,6 +36,7 @@ const MAX_FILLS = 60; // 成交历史保留条数
 const MAX_PRICE_DRIFT = 0.05; // 上报价与上次已知价的最大偏离
 const RATE_WINDOW = 10 * 1000;
 const RATE_MAX = 30;
+let lastNoteUploadSweepAt = 0;
 
 const COLLECTIONS = [
   "tradeAccounts",
@@ -48,6 +49,7 @@ const COLLECTIONS = [
   "tradeDraw",
   "tradeWatch",
   "tradeNotes",
+  "tradeNoteUploads",
   "tradeProfiles",
   "userAccounts",
   "admins",
@@ -75,17 +77,19 @@ function num(v) {
 // 调用配额已经够用，不额外引入依赖。
 const rateBuckets = new Map();
 
-function rateLimited(key) {
+function rateLimited(key, windowMs, maxCalls) {
   const now = Date.now();
+  const windowSize = windowMs > 0 ? windowMs : RATE_WINDOW;
+  const maxCount = maxCalls > 0 ? maxCalls : RATE_MAX;
   let list = rateBuckets.get(key);
   if (!list) {
     list = [];
     rateBuckets.set(key, list);
   }
   // list[0] 是最新一次，最老的在末尾
-  while (list.length && now - list[list.length - 1] > RATE_WINDOW) list.pop();
+  while (list.length && now - list[list.length - 1] > windowSize) list.pop();
   if (rateBuckets.size > 5000) rateBuckets.clear();
-  if (list.length >= RATE_MAX) return true;
+  if (list.length >= maxCount) return true;
   list.unshift(now);
   return false;
 }
@@ -160,8 +164,15 @@ module.exports = function createTrade(deps) {
   const NOTE_QUOTA_BYTES = 300 * 1024 * 1024;
   const NOTE_IMAGE_MAX_BYTES = 1.5 * 1024 * 1024;
   const NOTE_PAGE_SIZE = 50;
+  const NOTE_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000; // 未保存上传保留 24 小时后清理
+  const NOTE_UPLOAD_SWEEP_INTERVAL_MS = 60 * 1000;
+  const NOTE_UPLOAD_LIMIT_MIN = 60; // 每账号每 60 秒最多上传张数（原 30 张 / 10 秒）
+  const NOTE_UPLOAD_LIMIT_HOUR = 300; // 每账号每小时最多上传张数
+  const NOTE_SAVE_LIMIT_MIN = 30; // 每账号每 60 秒最多保存次数（原 30 次 / 10 秒）
+  const NOTE_SAVE_LIMIT_HOUR = 300; // 每账号每小时最多保存次数
 
   const tradeNoteColl = () => db.collection("tradeNotes");
+  const tradeNoteUploadColl = () => db.collection("tradeNoteUploads");
 
   function noteImagePrefix(uid) {
     return "/tradeNotes/" + uid + "/";
@@ -364,7 +375,7 @@ module.exports = function createTrade(deps) {
    * 求和，笔记再多也是一次查询。聚合不可用时退回逐页扫描（最多 5 万条），
    * 老数据没有 imageBytes 的就按 images[].size 现算。
    */
-  async function noteUsage(uid) {
+  async function noteSavedUsage(uid) {
     let count = 0;
     try {
       const res = await tradeNoteColl()
@@ -437,6 +448,72 @@ module.exports = function createTrade(deps) {
     return { count, bytes, images };
   }
 
+  /**
+   * 已上传但还没被任何保存笔记引用的图片用量。
+   * 上传成功就记一条 tradeNoteUploads，所以未保存图片马上计入配额；
+   * 保存笔记时引用到的上传记录会被删除，之后由笔记自身的 imageBytes 计入。
+   */
+  async function notePendingUsage(uid) {
+    let bytes = 0;
+    let images = 0;
+    try {
+      const res = await tradeNoteUploadColl()
+        .where({ ownerUserId: uid })
+        .count();
+      images = Number(res && res.total) || 0;
+    } catch (e) {
+      console.error("[trade] notePendingUsage count error:", e && e.message ? e.message : e);
+    }
+    try {
+      const $ = db.command.aggregate;
+      const res = await tradeNoteUploadColl()
+        .aggregate()
+        .match({ ownerUserId: uid })
+        .group({ _id: null, bytes: $.sum("$size") })
+        .end();
+      const list = res && (res.list || res.data);
+      if (Array.isArray(list)) {
+        const row = list[0] || {};
+        return { bytes: Math.max(0, Number(row.bytes) || 0), images };
+      }
+    } catch (e) {
+      console.error(
+        "[trade] notePendingUsage aggregate error:",
+        e && e.message ? e.message : e
+      );
+    }
+    let skip = 0;
+    for (let page = 0; page < 20; page += 1) {
+      let rows = [];
+      try {
+        const { data } = await tradeNoteUploadColl()
+          .where({ ownerUserId: uid })
+          .field({ size: true })
+          .skip(skip)
+          .limit(500)
+          .get();
+        rows = data || [];
+      } catch (e) {
+        break;
+      }
+      for (const row of rows) bytes += Math.max(0, Number(row && row.size) || 0);
+      if (rows.length < 500) break;
+      skip += 500;
+    }
+    return { bytes, images };
+  }
+
+  /** 配额用量 = 已保存笔记图片（含回收站） + 已上传未保存的图片。 */
+  async function noteUsage(uid) {
+    const saved = await noteSavedUsage(uid);
+    const pending = await notePendingUsage(uid);
+    return {
+      count: saved.count,
+      bytes: saved.bytes + pending.bytes,
+      images: saved.images + pending.images,
+    };
+  }
+
   /** fileID 批量换临时链接（约 2 小时有效），顺序和入参一一对应。 */
   async function noteTempUrls(fileIds) {
     if (!fileIds.length) return [];
@@ -489,14 +566,139 @@ module.exports = function createTrade(deps) {
   /** 尽力删云存储文件，失败只打日志，不影响笔记本身的增删。 */
   async function noteDeleteFiles(fileIds) {
     const list = (fileIds || []).filter(Boolean);
-    if (!list.length || !app) return;
+    if (!list.length) return true;
+    if (!app) return false;
+    let allOk = true;
     for (let i = 0; i < list.length; i += 50) {
       try {
         await app.deleteFile({ fileList: list.slice(i, i + 50) });
       } catch (e) {
+        allOk = false;
         console.error("[trade] deleteFile error:", e && e.message ? e.message : e);
       }
     }
+    return allOk;
+  }
+
+  /** 保存笔记时，把这次真正引用到的上传记录从 pending 账本里移除。 */
+  async function settleNoteUploads(uid, fileIds) {
+    const ids = Array.from(
+      new Set((fileIds || []).map((x) => String(x || "")).filter(Boolean))
+    );
+    for (const fileId of ids) {
+      try {
+        const { data } = await tradeNoteUploadColl()
+          .where({ ownerUserId: uid, fileId })
+          .limit(20)
+          .get();
+        for (const row of data || []) {
+          try {
+            await tradeNoteUploadColl().doc(row._id).remove();
+          } catch (e) {}
+        }
+      } catch (e) {
+        console.error("[trade] settleNoteUploads error:", e && e.message ? e.message : e);
+      }
+    }
+  }
+
+  /** 当前用户已经保存的笔记所引用的 fileID 集合；扫描失败时返回 null（不能安全清理）。 */
+  async function noteReferencedFileSet(uid) {
+    const found = new Set();
+    let skip = 0;
+    for (let page = 0; page < 100; page += 1) {
+      let rows = [];
+      try {
+        const { data } = await tradeNoteColl()
+          .where({ ownerUserId: uid })
+          .field({ images: true })
+          .skip(skip)
+          .limit(500)
+          .get();
+        rows = data || [];
+      } catch (e) {
+        return null;
+      }
+      for (const note of rows) {
+        for (const im of Array.isArray(note.images) ? note.images : []) {
+          const fileId = String((im && im.fileId) || "");
+          if (fileId) found.add(fileId);
+        }
+      }
+      if (rows.length < 500) return found;
+      skip += 500;
+    }
+    return null;
+  }
+
+  /**
+   * 清理某个账号超过 24 小时还未保存的上传。
+   * 删除前先确认图片没有被任何已保存/回收站笔记引用；万一上传记录还在但笔记已经引用，
+   * 只移除多余的 pending 记录，不删文件。
+   */
+  async function cleanupUserNoteUploads(uid) {
+    const cutoff = Date.now() - NOTE_UPLOAD_TTL_MS;
+    const rows = [];
+    let skip = 0;
+    for (let page = 0; page < 20; page += 1) {
+      let data = [];
+      try {
+        const res = await tradeNoteUploadColl()
+          .where({ ownerUserId: uid })
+          .skip(skip)
+          .limit(500)
+          .get();
+        data = res.data || [];
+      } catch (e) {
+        return 0;
+      }
+      rows.push(...data);
+      if (data.length < 500) break;
+      skip += 500;
+    }
+    const stale = rows.filter(
+      (row) => Number(row && row.createdAt) > 0 && Number(row.createdAt) <= cutoff
+    );
+    if (!stale.length) return 0;
+    const referenced = await noteReferencedFileSet(uid);
+    if (!referenced) return 0;
+    const attached = stale.filter((row) => referenced.has(String(row.fileId || "")));
+    const orphans = stale.filter((row) => !referenced.has(String(row.fileId || "")));
+    for (const row of attached) {
+      try {
+        await tradeNoteUploadColl().doc(row._id).remove();
+      } catch (e) {}
+    }
+    if (!orphans.length) return attached.length;
+    const deleted = await noteDeleteFiles(orphans.map((row) => row.fileId));
+    if (!deleted) return attached.length;
+    for (const row of orphans) {
+      try {
+        await tradeNoteUploadColl().doc(row._id).remove();
+      } catch (e) {}
+    }
+    return attached.length + orphans.length;
+  }
+
+  /** 所有笔记请求共享的惰性清扫：每分钟最多一次，清理其他账号遗留的过期上传。 */
+  async function sweepStaleNoteUploads() {
+    const now = Date.now();
+    if (now - lastNoteUploadSweepAt < NOTE_UPLOAD_SWEEP_INTERVAL_MS) return;
+    lastNoteUploadSweepAt = now;
+    let rows = [];
+    try {
+      const { data } = await tradeNoteUploadColl()
+        .where({ createdAt: _.lt(now - NOTE_UPLOAD_TTL_MS) })
+        .limit(100)
+        .get();
+      rows = data || [];
+    } catch (e) {
+      return;
+    }
+    const owners = Array.from(
+      new Set(rows.map((row) => row && row.ownerUserId).filter(Boolean))
+    );
+    for (const uid of owners) await cleanupUserNoteUploads(uid);
   }
 
   // ---------------- 账户 ----------------
@@ -2237,6 +2439,8 @@ module.exports = function createTrade(deps) {
       // ==================== 交易笔记（网页端私有） ====================
 
       if (action === "tradeNoteList") {
+        await sweepStaleNoteUploads();
+        await cleanupUserNoteUploads(me);
         const pageSize = Math.min(
           Math.max(Number(event.pageSize) || NOTE_PAGE_SIZE, 1),
           100
@@ -2307,7 +2511,13 @@ module.exports = function createTrade(deps) {
       }
 
       if (action === "tradeNoteSave") {
-        if (rateLimited("note-save:" + me)) return fail("rate_limited");
+        if (
+          rateLimited("note-save-min:" + me, 60 * 1000, NOTE_SAVE_LIMIT_MIN) ||
+          rateLimited("note-save-hour:" + me, 60 * 60 * 1000, NOTE_SAVE_LIMIT_HOUR)
+        ) {
+          return fail("rate_limited");
+        }
+        await sweepStaleNoteUploads();
         const title = String(event.title == null ? "" : event.title)
           .trim()
           .slice(0, NOTE_MAX_TITLE);
@@ -2363,6 +2573,7 @@ module.exports = function createTrade(deps) {
             updatedAt: nowMs,
           });
           if (removed.length) await noteDeleteFiles(removed);
+          await settleNoteUploads(me, images.map((im) => im.fileId));
           return ok({
             noteId: id,
             title,
@@ -2387,6 +2598,7 @@ module.exports = function createTrade(deps) {
           updatedAt: nowMs,
           deletedAt: 0,
         });
+        await settleNoteUploads(me, images.map((im) => im.fileId));
         return ok({
           noteId: (res && (res.id || res._id)) || "",
           title,
@@ -2510,7 +2722,14 @@ module.exports = function createTrade(deps) {
 
       if (action === "tradeNoteUpload") {
         if (!app) return fail("storage_unavailable");
-        if (rateLimited("note-up:" + me)) return fail("rate_limited");
+        if (
+          rateLimited("note-up-min:" + me, 60 * 1000, NOTE_UPLOAD_LIMIT_MIN) ||
+          rateLimited("note-up-hour:" + me, 60 * 60 * 1000, NOTE_UPLOAD_LIMIT_HOUR)
+        ) {
+          return fail("rate_limited");
+        }
+        await sweepStaleNoteUploads();
+        await cleanupUserNoteUploads(me);
         const raw = String(event.data || "");
         if (!raw) return fail("empty_image");
         // base64 会膨胀 4/3；先按字符串长度挡掉超大包，别等 Buffer 分配完才发现。
@@ -2544,6 +2763,32 @@ module.exports = function createTrade(deps) {
         const up = await app.uploadFile({ cloudPath, fileContent: buf });
         const fileId = (up && up.fileID) || "";
         if (!fileId) return fail("upload_failed");
+        const uploadId = crypto.randomBytes(12).toString("hex");
+        try {
+          await tradeNoteUploadColl().add({
+            _id: uploadId,
+            ownerUserId: me,
+            fileId,
+            size: buf.length,
+            createdAt: Date.now(),
+          });
+        } catch (e) {
+          await noteDeleteFiles([fileId]);
+          return fail("upload_failed");
+        }
+        // 并发上传时前面的检查可能同时通过；记完 pending 再复核一次，超了就回滚。
+        try {
+          const after = await noteUsage(me);
+          if (after.bytes > NOTE_QUOTA_BYTES) {
+            try {
+              await tradeNoteUploadColl().doc(uploadId).remove();
+            } catch (e) {}
+            await noteDeleteFiles([fileId]);
+            return fail("storage_quota");
+          }
+        } catch (e) {
+          console.error("[trade] note upload quota recheck error:", e && e.message ? e.message : e);
+        }
         return ok({ fileId, size: buf.length });
       }
 
