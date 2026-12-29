@@ -1535,6 +1535,11 @@ html.is-account-notes .notes-editor {
   padding: 0 20px 0 18px;
 }
 
+/* 个人账户里侧栏贴着容器上沿，工具栏不能再沿用独立笔记页的 6px 上外边距。 */
+html.is-account-notes .notes-toolrow {
+  margin-top: 0;
+}
+
 @media (min-width: 700px) {
   html.is-account-notes .notes-side {
     width: 268px !important;
