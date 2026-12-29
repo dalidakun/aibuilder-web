@@ -2006,3 +2006,16 @@
     margin-left: auto;
   }
 }
+
+/* 个人账户登录后：左右两侧的内容外框全部去掉，只保留内容本身和必要控件边界。 */
+.page-account-self #memberView .account-nav,
+.page-account-self #memberView .account-card,
+.page-account-self #memberView .account-alert,
+.page-account-self #memberView .account-course-switch,
+.page-account-self #memberView .account-currentemail,
+.page-account-self #memberView .account-coming,
+.page-account-self #memberView .acc-msg-item,
+.page-account-self #memberView .account-more__item {
+  border: 0;
+  box-shadow: none;
+}
