@@ -1581,16 +1581,28 @@ module.exports = function createTrade(deps) {
       return fail("load_failed");
     }
     let signupByPhone = {};
-    let referralsByReferrerPhone = {};
+    let referralsByUid = {};
+    const membersByPhone = {};
+    const membersByName = {};
+    for (const a of rows) {
+      if (a.phone) membersByPhone[String(a.phone)] = a;
+      if (a.username) membersByName[String(a.username).trim().toLowerCase()] = a;
+    }
     try {
       const { data: signups } = await db.collection("courseSignups").limit(1000).get();
       for (const s of signups || []) {
         if (!s) continue;
         if (s.phone) signupByPhone[String(s.phone)] = s;
-        if (s.referrerPhone) {
-          const key = String(s.referrerPhone);
-          if (!referralsByReferrerPhone[key]) referralsByReferrerPhone[key] = [];
-          referralsByReferrerPhone[key].push(s);
+        const phoneOwner = s.referrerPhone ? membersByPhone[String(s.referrerPhone)] : null;
+        const nameOwner = s.referrerName
+          ? membersByName[String(s.referrerName).trim().toLowerCase()]
+          : null;
+        // 手机号优先；报名时推荐人手机号填错但姓名能对上成员时，姓名兜底归属。
+        const owner = phoneOwner || nameOwner;
+        if (owner && owner.uid) {
+          const key = String(owner.uid);
+          if (!referralsByUid[key]) referralsByUid[key] = [];
+          referralsByUid[key].push(s);
         }
       }
     } catch (e) {}
@@ -1599,7 +1611,7 @@ module.exports = function createTrade(deps) {
       rows = rows.filter(
         (a) => {
           const signup = signupByPhone[String(a.phone || "")];
-          const referrals = referralsByReferrerPhone[String(a.phone || "")] || [];
+          const referrals = referralsByUid[String(a.uid || "")] || [];
           return (
             String(a.username || "").toLowerCase().includes(q) ||
             String(a.phone || "").includes(q) ||
@@ -1623,7 +1635,7 @@ module.exports = function createTrade(deps) {
         .map((a) => {
           const member = memberView(a, uidMap);
           const signup = signupByPhone[String(a.phone || "")];
-          const referrals = (referralsByReferrerPhone[String(a.phone || "")] || [])
+          const referrals = (referralsByUid[String(a.uid || "")] || [])
             .slice()
             .sort((x, y) => (Number(y.createdAt) || 0) - (Number(x.createdAt) || 0))
             .map((s) => ({

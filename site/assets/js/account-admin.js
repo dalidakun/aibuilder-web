@@ -295,7 +295,7 @@
       var acts = h('div', 'admin-member__acts');
       acts.setAttribute('role', 'group');
       acts.setAttribute('aria-label', '成员操作');
-      var edit = iconButton(ICON_EDIT, '编辑成员', 'is-primary', 'edit');
+      var edit = iconButton(ICON_EDIT, '编辑成员', '', 'edit');
       edit.addEventListener('click', function () {
         S.editing = m.uid;
         renderList();
