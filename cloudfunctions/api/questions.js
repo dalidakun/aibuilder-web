@@ -431,6 +431,17 @@ module.exports = function createQuestions(deps) {
     return rows.filter((q) => q && q.deleted !== true);
   }
 
+  /** 当前仍可见的主帖（用于过滤已删除帖子 / 笔记的旧消息和未读数）。 */
+  async function liveQuestionMap() {
+    try {
+      const map = new Map();
+      for (const q of await loadQuestions()) map.set(String(q._id || ""), q);
+      return map;
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function loadReplies() {
     try {
       const rows = await loadAll(replies);
@@ -963,6 +974,29 @@ module.exports = function createQuestions(deps) {
     return ok({ id: added.id, createdAt: ts, byAdmin: admin === true, parentId });
   }
 
+  /** 删除自己的普通帖子；笔记分享帖要删除原笔记，走 tradeNoteDelete。 */
+  async function deleteQuestion(event, uid) {
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("bad_request");
+    let q = null;
+    try {
+      const doc = await questions().doc(id).get();
+      q = doc.data && doc.data[0];
+    } catch (e) {}
+    if (!q || q.deleted === true) return fail("question_not_found");
+    if (String(q.authorUid || "") !== String(uid)) return fail("not_found");
+    if (q.sourceType === "tradeNote" || q.noteId || q.noteShareId) {
+      return fail("bad_request");
+    }
+    const ts = Date.now();
+    try {
+      await questions().doc(id).update({ deleted: true, deletedAt: ts, updatedAt: ts });
+    } catch (e) {
+      return fail("server_error");
+    }
+    return ok({ id, deleted: true });
+  }
+
   async function viewQuestion(event) {
     const id = String(event.id || "").trim();
     if (!id || id.length > 128) return fail("question_not_found");
@@ -1025,22 +1059,21 @@ module.exports = function createQuestions(deps) {
     } catch (e) {
       return fail("load_failed");
     }
+    rows = rows.filter(
+      (n) => n && String(n.recipientUid || "") === uid && n.read !== true
+    );
+    // 删除帖子 / 笔记后，旧回复和 @ 消息也不显示（数量归零由 qaUnread 同步处理）。
+    const qById = (await liveQuestionMap()) || {};
+    if (qById instanceof Map) {
+      rows = rows.filter((n) => qById.has(String(n.questionId || "")));
+    }
     rows = rows
-      .filter((n) => n && String(n.recipientUid || "") === uid && n.read !== true)
       .sort((a, b) => num(b.createdAt) - num(a.createdAt))
       .slice(0, 100);
-    // 旧通知没有 targetType / targetTitle：按 questionId 找到原帖补出“回复的是帖子还是笔记”。
-    const qById = {};
-    if (rows.some((n) => !n.targetType || !n.targetTitle)) {
-      try {
-        const allQ = await loadQuestions();
-        for (const q of allQ) qById[String(q._id || "")] = q;
-      } catch (e) {}
-    }
     const avatars = await loadAvatars(rows.map((n) => n.actorUid));
     return ok({
       items: rows.map((n) => {
-        const q = qById[String(n.questionId || "")] || null;
+        const q = qById instanceof Map ? qById.get(String(n.questionId || "")) || null : null;
         const targetType =
           n.targetType === "note" ||
           (!n.targetType && q && q.sourceType === "tradeNote")
@@ -1099,9 +1132,12 @@ module.exports = function createQuestions(deps) {
     } catch (e) {
       return fail("load_failed");
     }
+    const live = await liveQuestionMap();
     let count = 0;
     for (const n of rows) {
-      if (n && String(n.recipientUid || "") === uid && n.read !== true) count += 1;
+      if (!n || String(n.recipientUid || "") !== uid || n.read === true) continue;
+      if (live && !live.has(String(n.questionId || ""))) continue;
+      count += 1;
     }
     return ok({ count });
   }
@@ -1207,6 +1243,7 @@ module.exports = function createQuestions(deps) {
 
       if (action === "qaAsk") return await askQuestion(event, uid, acc, admin);
       if (action === "qaReply") return await replyQuestion(event, uid, acc, admin);
+      if (action === "qaDelete") return await deleteQuestion(event, uid);
       if (action === "qaLike") return await likeQuestion(event, uid, acc, admin);
       if (action === "qaInbox") return await inbox(uid);
       if (action === "qaInboxRead") return await inboxRead(event, uid);

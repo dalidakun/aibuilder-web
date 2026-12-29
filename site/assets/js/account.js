@@ -8,7 +8,6 @@
 
   var C = window.AccountCommon;
   var $ = function (id) { return document.getElementById(id); };
-  var MSG_POLL_MS = 30000;
   var msgLastLoadAt = 0;
 
   var S = {
@@ -924,6 +923,11 @@
       time.dateTime = new Date(Number(post.createdAt) || 0).toISOString();
       time.textContent = C.fmtDate(post.createdAt);
       head.appendChild(time);
+      var del = h('button', 'my-post__delete', '删除');
+      del.type = 'button';
+      del.setAttribute('aria-label', '删除这篇帖子');
+      del.addEventListener('click', function () { deleteMyPost(post, del); });
+      head.appendChild(del);
       card.appendChild(head);
 
       var href = (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(post.id);
@@ -936,6 +940,32 @@
       postStats.appendChild(postStat('view', post.viewCount));
       card.appendChild(postStats);
       list.appendChild(card);
+    });
+  }
+
+  function deleteMyPost(post, btn) {
+    if (!post || !post.id || !S.account) return;
+    if (!window.confirm('确定删除这篇帖子吗？删除后帖子及其回复都不再显示。')) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '删除中…';
+    }
+    C.api('qaDelete', { id: post.id }).then(function () {
+      S.posts = S.posts.filter(function (x) { return x.id !== post.id; });
+      if (S.postsStats) {
+        S.postsStats.posts = Math.max(0, (Number(S.postsStats.posts) || 0) - 1);
+        S.postsStats.replies = Math.max(0, (Number(S.postsStats.replies) || 0) - (Number(post.replyCount) || 0));
+        S.postsStats.views = Math.max(0, (Number(S.postsStats.views) || 0) - (Number(post.viewCount) || 0));
+      }
+      renderMyPosts();
+      C.toast('帖子已删除');
+      loadMyPosts();
+    }).catch(function (e) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '删除';
+      }
+      C.toast('删除失败：' + C.msgOf(e && e.code));
     });
   }
 
@@ -1045,7 +1075,6 @@
     });
     window.addEventListener('resize', syncNotesHeight);
     window.addEventListener('load', syncNotesHeight);
-    window.setInterval(refreshMessagesIfStale, MSG_POLL_MS);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) refreshMessagesIfStale();
     });

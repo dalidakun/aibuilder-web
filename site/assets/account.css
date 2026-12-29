@@ -898,6 +898,32 @@ html.page-account-admin-doc::-webkit-scrollbar {
   font-size: 12px;
 }
 
+.my-post__delete {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #8F3526;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.my-post__delete:hover {
+  background: rgba(143, 53, 38, 0.08);
+}
+
+.my-post__delete:focus-visible {
+  outline: 2px solid #8F3526;
+  outline-offset: 1px;
+}
+
+.my-post__delete:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .my-post__excerpt {
   display: block;
   margin-top: 6px;

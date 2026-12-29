@@ -822,6 +822,58 @@ async function main() {
   const others = await qaHandle('qaMyPosts', { token: token2 });
   assert(others.ok && others.total === 0, '别人的帖子不出现在我的帖子里');
 
+  // ---------------------------------------------------------------- 删除帖子 / 笔记：社区与消息一起隐藏
+  let blockedDelete = await qaHandle('qaDelete', { token: token2, id: myPostId });
+  assert(!blockedDelete.ok && blockedDelete.error === 'not_found', '不能删除别人的帖子');
+  let sharedDelete = await qaHandle('qaDelete', { token, id: notifyShare.communityId });
+  assert(!sharedDelete.ok && sharedDelete.error === 'bad_request', '笔记分享帖不能走普通帖子删除接口');
+  let beforeDeleteUnread = await qaHandle('qaUnread', { token });
+  assert(beforeDeleteUnread.ok && beforeDeleteUnread.count === 2, '删除前作者有帖子和笔记的未读回复消息');
+
+  let deletedPost = await qaHandle('qaDelete', { token, id: myPostId });
+  assert(deletedPost.ok && deletedPost.deleted === true, '帖子作者可以删除自己的帖子');
+  let afterDeleteList = await qaHandle('qaList', { token });
+  assert(
+    !(afterDeleteList.items || []).some((x) => x.id === myPostId),
+    '删除帖子后缠学社区列表不再显示'
+  );
+  let deletedDetail = await qaHandle('qaGet', { token, id: myPostId });
+  assert(!deletedDetail.ok && deletedDetail.error === 'question_not_found', '删除后帖子详情和回复都打不开');
+  let afterDeleteMine = await qaHandle('qaMyPosts', { token });
+  assert(afterDeleteMine.ok && afterDeleteMine.total === 0, '删除后我的帖子列表也不再显示');
+  let afterDeleteInbox = await qaHandle('qaInbox', { token });
+  assert(
+    !(afterDeleteInbox.items || []).some((x) => x.questionId === myPostId),
+    '删除帖子后它的回复和 @ 消息不再显示'
+  );
+  let mentionGone = await qaHandle('qaInbox', { token: token3 });
+  assert(
+    !(mentionGone.items || []).some((x) => x.questionId === myPostId),
+    '其他用户的 @ 提醒也不指向已删除的帖子'
+  );
+  let afterDeleteUnread = await qaHandle('qaUnread', { token });
+  assert(
+    afterDeleteUnread.ok && afterDeleteUnread.count === 1,
+    '删除帖子后未读消息数同步排除它的旧回复'
+  );
+
+  let deletedNote = await handle('tradeNoteDelete', { token, noteId: notifyNote.noteId }, '');
+  assert(deletedNote.ok && deletedNote.trashed === true, '笔记可以从笔记列表删除到回收站');
+  let afterNoteDeleteList = await qaHandle('qaList', { token });
+  assert(
+    !(afterNoteDeleteList.items || []).some((x) => x.id === notifyShare.communityId),
+    '删除笔记后已分享到缠学社区的笔记不再显示'
+  );
+  let deletedNoteDetail = await qaHandle('qaGet', { token, id: notifyShare.communityId });
+  assert(!deletedNoteDetail.ok && deletedNoteDetail.error === 'question_not_found', '删除笔记后笔记回复也不显示');
+  let afterNoteDeleteInbox = await qaHandle('qaInbox', { token });
+  assert(
+    !(afterNoteDeleteInbox.items || []).some((x) => x.questionId === notifyShare.communityId),
+    '删除笔记后关于它的回复 / @ 消息不再显示'
+  );
+  let afterNoteDeleteUnread = await qaHandle('qaUnread', { token });
+  assert(afterNoteDeleteUnread.ok && afterNoteDeleteUnread.count === 0, '删除笔记后相关未读消息数归零');
+
   // ---------------------------------------------------------------- 分享 / 头像
   r = await handle('tradeNoteShare', { token, noteId }, '');
   assert(r.ok && r.shareId && r.url.indexOf('/note.html?s=') > 0, '生成分享链接');
