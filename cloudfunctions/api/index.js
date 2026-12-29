@@ -194,8 +194,11 @@ const {
   COURSE_STEP_RATE,
   COURSE_OPEN_THRESHOLD,
   COURSE_STARTING_PAID,
+  COURSE_SESSION_THRESHOLD,
   coursePriceForCount,
   courseNextThreshold,
+  courseSessionByKey,
+  courseSessionStats,
 } = require("./course-config");
 
 // ─────────────────────────────────────────────────────────────
@@ -1336,6 +1339,41 @@ exports.main = async (event, context) => {
     } catch (e) {
       return false;
     }
+  }
+
+  // 网课报名的公开信息：价格档位 + 每个上课场次的已付费人数 / 开课日期。
+  // 场次只统计 status === "paid" 的报名（管理员在后台标记已付费后才算），
+  // 满 20 人的场次在报满日之后的下一个星期一开课（规则见 course-config.js）。
+  async function buildCourseInfo() {
+    await ensureCourseCollections();
+    const paidRes = await courseSignups.where({ status: "paid" }).count();
+    const paid = Number(paidRes.total) || 0;
+    const cumulative = COURSE_STARTING_PAID + paid;
+    const nextThreshold = courseNextThreshold(cumulative);
+    let paidRows = [];
+    try {
+      const paidListRes = await courseSignups
+        .where({ status: "paid" })
+        .limit(1000)
+        .get();
+      paidRows = paidListRes.data || [];
+    } catch (e) {}
+    return {
+      // 管理员可以在后台打开 / 关闭报名；没有设置时默认开启。
+      registrationOpen: await courseRegistrationOpen(),
+      price: coursePriceForCount(cumulative),
+      paidCount: paid,
+      cumulative,
+      openThreshold: COURSE_OPEN_THRESHOLD,
+      nextThreshold,
+      nextPrice: coursePriceForCount(nextThreshold),
+      basePrice: COURSE_BASE_PRICE,
+      firstThreshold: COURSE_FIRST_THRESHOLD,
+      stepPeople: COURSE_STEP_PEOPLE,
+      increasePct: Math.round((COURSE_STEP_RATE - 1) * 100),
+      sessionThreshold: COURSE_SESSION_THRESHOLD,
+      sessions: courseSessionStats(paidRows, now()),
+    };
   }
 
   // 判断是否为管理员：控制台数据库 → admins 集合中是否存在 { uid: 该用户 uid }。
@@ -5300,37 +5338,24 @@ exports.main = async (event, context) => {
       }
 
       // ==================== 网课报名 ====================
-      // 公开接口：当前报名价、累计已付费人数、下一档门槛与价格。不再分期，随时开放。
+      // 公开接口：当前报名价、累计已付费人数、下一档门槛与价格，
+      // 以及三个上课场次各自的已付费人数 / 开课日期。不再分期，随时开放。
       case "courseInfo": {
-        await ensureCourseCollections();
-        const paidRes = await courseSignups.where({ status: "paid" }).count();
-        const paid = Number(paidRes.total) || 0;
-        const cumulative = COURSE_STARTING_PAID + paid;
-        const nextThreshold = courseNextThreshold(cumulative);
-        return ok({
-          // 管理员可以在后台打开 / 关闭报名；没有设置时默认开启。
-          registrationOpen: await courseRegistrationOpen(),
-          price: coursePriceForCount(cumulative),
-          paidCount: paid,
-          cumulative,
-          openThreshold: COURSE_OPEN_THRESHOLD,
-          nextThreshold,
-          nextPrice: coursePriceForCount(nextThreshold),
-          basePrice: COURSE_BASE_PRICE,
-          firstThreshold: COURSE_FIRST_THRESHOLD,
-          stepPeople: COURSE_STEP_PEOPLE,
-          increasePct: Math.round((COURSE_STEP_RATE - 1) * 100),
-        });
+        return ok(await buildCourseInfo());
       }
 
-      // 新生报名：姓名、手机号、推荐人姓名和推荐人手机号均为必填。
+      // 新生报名：上课场次、姓名、手机号、推荐人姓名和推荐人手机号均为必填。
+      // 场次只能是 morning / afternoon / evening（早上 / 下午 / 晚上场次）。
       // 新报名默认「待处理」，管理员改成「已付费」后才计入累计人数。
       case "courseSignup": {
         await ensureCourseCollections();
+        const session = String(event.session || "").trim();
         const name = String(event.name || "").trim().slice(0, 30);
         const phone = String(event.phone || "").replace(/\s+/g, "");
         const referrerName = String(event.referrerName || "").trim().slice(0, 30);
         const referrerPhone = String(event.referrerPhone || "").replace(/\s+/g, "");
+        if (!session) return fail("empty_session");
+        if (!courseSessionByKey(session)) return fail("invalid_session");
         if (!name) return fail("empty_name");
         if (!/^1[3-9]\d{9}$/.test(phone)) return fail("invalid_phone");
         if (!referrerName) return fail("empty_referrer_name");
@@ -5350,20 +5375,12 @@ exports.main = async (event, context) => {
           phone,
           referrerName,
           referrerPhone,
+          session,
           price,
           status: "pending",
           createdAt: now(),
         });
-        const nextThreshold = courseNextThreshold(cumulative);
-        return ok({
-          price,
-          paidCount: paid,
-          cumulative,
-          openThreshold: COURSE_OPEN_THRESHOLD,
-          registrationOpen: true,
-          nextThreshold,
-          nextPrice: coursePriceForCount(nextThreshold),
-        });
+        return ok(await buildCourseInfo());
       }
 
       // ==================== 反馈 ====================

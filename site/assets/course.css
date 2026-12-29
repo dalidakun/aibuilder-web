@@ -261,6 +261,153 @@ html.course-page body::-webkit-scrollbar {
   line-height: 1.65;
 }
 
+/* 上课场次：三个可选的单选项（早上 / 下午 / 晚上），卡片上带实时报名进度。 */
+.course-sessions {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.course-sessions__legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.course-sessions__legend i {
+  color: var(--seal);
+  font-style: normal;
+}
+
+.course-sessions__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.course-session {
+  position: relative;
+  display: block;
+  min-width: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.course-session__radio {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.course-session__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: 100%;
+  padding: 11px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.course-session:hover .course-session__body {
+  border-color: var(--accent);
+}
+
+.course-session__radio:checked + .course-session__body {
+  border-color: var(--accent);
+  background: #edf3e5;
+  box-shadow: 0 0 0 2px rgba(48, 92, 56, 0.16);
+}
+
+.course-session__radio:focus-visible + .course-session__body {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.course-session__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding-right: 24px;
+}
+
+.course-session__name {
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.course-session__time {
+  color: var(--accent-deep);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.course-session__every {
+  color: var(--text-hint);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.course-session__progress {
+  display: block;
+  height: 5px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tint-bg);
+}
+
+.course-session__progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.course-session__count,
+.course-session__state {
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.course-session__count {
+  margin-top: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.course-session.is-filled .course-session__state {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+.course-sessions__note {
+  margin-top: 9px;
+  color: var(--text-hint);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .course-form {
   display: flex;
   flex-direction: column;
@@ -452,6 +599,10 @@ html.course-page body::-webkit-scrollbar {
   min-width: 0;
 }
 
+.course-dialog__info > .course-dialog__info-wide {
+  grid-column: 1 / -1;
+}
+
 .course-dialog__info span {
   display: block;
   margin-bottom: 2px;
@@ -624,6 +775,10 @@ p.course-mode__promise {
 
   .course-mode__card {
     padding: 16px;
+  }
+
+  .course-sessions__grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
 

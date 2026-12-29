@@ -1,12 +1,20 @@
 /* 网课报名（/pages/index.html）
  * 不再分期、不设截止时间，随时可以报名；报名需要姓名、手机号、推荐人姓名和手机号。
  * 价格按累计已付费人数分档：500 元起，累计满 40 人后每增加 20 人，新报名上涨 20%。
+ * 每天三场（早上 09:00 / 下午 15:00 / 晚上 19:00，各约一小时），报名时必选一个场次；
+ * 某个场次报满 20 人（已付费）后，在之后的星期一开课，人数与开课日期由 courseInfo 返回。
  */
 (function () {
   'use strict';
 
   var CFG = window.__COURSE_API__ || {};
   var SIGNUP_KEY = 'huideng.course.signup.v2';
+
+  var SESSION_FALLBACK = [
+    { key: 'morning', label: '早上场次', startTime: '09:00', endTime: '10:00' },
+    { key: 'afternoon', label: '下午场次', startTime: '15:00', endTime: '16:00' },
+    { key: 'evening', label: '晚上场次', startTime: '19:00', endTime: '20:00' },
+  ];
 
   var FALLBACK = {
     price: 500,
@@ -20,6 +28,21 @@
     stepPeople: 20,
     increasePct: 20,
     registrationOpen: true,
+    sessionThreshold: 20,
+    sessions: SESSION_FALLBACK.map(function (s) {
+      return {
+        key: s.key,
+        label: s.label,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        threshold: 20,
+        paidCount: 0,
+        remaining: 20,
+        filled: false,
+        startDate: '',
+        started: false,
+      };
+    }),
   };
 
   var info = copy(FALLBACK);
@@ -33,6 +56,8 @@
     self_referral: '推荐人不能是本人。',
     already_signed: '这个手机号已经提交过报名。',
     not_open: '报名还未开启。',
+    empty_session: '请选择上课场次。',
+    invalid_session: '请选择有效的上课场次。',
   };
 
   function $(id) {
@@ -76,6 +101,72 @@
     if (el) el.textContent = text;
   }
 
+  function sessionList() {
+    return Array.isArray(info.sessions) && info.sessions.length ? info.sessions : FALLBACK.sessions;
+  }
+
+  function sessionDef(key) {
+    var list = sessionList();
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].key === key) return list[i];
+    }
+    return null;
+  }
+
+  function sessionText(key) {
+    var s = sessionDef(key);
+    if (!s) return '—';
+    return s.label + ' ' + s.startTime + '–' + s.endTime;
+  }
+
+  function weekdayLabel(dateKey) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+    if (!m) return '';
+    var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    if (isNaN(d.getTime())) return '';
+    return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getUTCDay()];
+  }
+
+  function fmtSessionDate(dateKey) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+    if (!m) return String(dateKey || '');
+    var nowYear = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear();
+    var head = Number(m[1]) === nowYear ? '' : m[1] + '年';
+    return head + Number(m[2]) + '月' + Number(m[3]) + '日（' + weekdayLabel(dateKey) + '）';
+  }
+
+  function renderSessions() {
+    sessionList().forEach(function (s) {
+      var card = document.querySelector('.course-session[data-session="' + s.key + '"]');
+      if (!card) return;
+      var threshold = Number(s.threshold) || Number(info.sessionThreshold) || 20;
+      var count = Math.max(0, Number(s.paidCount) || 0);
+      var filled = s.filled === true || count >= threshold;
+      var bar = card.querySelector('[data-session-bar]');
+      var countEl = card.querySelector('[data-session-count]');
+      var stateEl = card.querySelector('[data-session-state]');
+      if (bar) bar.style.width = Math.min(100, Math.round((count / threshold) * 100)) + '%';
+      if (countEl) {
+        countEl.textContent = filled
+          ? '已报 ' + count + ' 人 · 已报满'
+          : '已报 ' + count + ' / ' + threshold + ' 人';
+      }
+      if (stateEl) {
+        if (!filled) {
+          stateEl.textContent = '还差 ' + Math.max(0, threshold - count) + ' 人，报满后下周一开课';
+        } else if (s.startDate) {
+          stateEl.textContent = s.started === true
+            ? '已开课 · ' + fmtSessionDate(s.startDate) + '起'
+            : '已报满 · ' + fmtSessionDate(s.startDate) + '开课';
+        } else {
+          stateEl.textContent = '已报满 · 报满后的下周一开课';
+        }
+      }
+      card.classList.toggle('is-filled', filled);
+      card.classList.toggle('is-started', s.started === true);
+    });
+  }
+
   function loadSavedSignup() {
     try {
       var raw = localStorage.getItem(SIGNUP_KEY);
@@ -95,6 +186,7 @@
         phone: data.phone,
         referrerName: data.referrerName,
         referrerPhone: data.referrerPhone,
+        session: data.session,
         price: info.price,
         at: Date.now(),
       }));
@@ -111,6 +203,7 @@
     var s = signup || {};
     setText('courseInfoName', s.name || '—');
     setText('courseInfoPhone', s.phone || '—');
+    setText('courseInfoSession', sessionText(s.session));
     setText('courseInfoReferrerName', s.referrerName || '—');
     setText('courseInfoReferrerPhone', s.referrerPhone || '—');
   }
@@ -129,8 +222,10 @@
     if (kicker) kicker.classList.toggle('is-closed', !open);
     var currentCount = $('courseCurrentCount');
     if (currentCount) currentCount.hidden = !open;
+    var threshold = Number(info.sessionThreshold) || 20;
     setText('courseSignupLead', open
-      ? '随时可报名，满 ' + (Number(info.openThreshold) || 20) + ' 人即开课。填写姓名、手机号和推荐人信息即可提交。'
+      ? '每天三场，选一个适合你的时间；每个场次报满 ' + threshold +
+        ' 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。'
       : '报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(Number(info.paidCount) || 0));
     setText('courseCumulative', String(Number(info.cumulative) || 0));
@@ -141,6 +236,7 @@
       ' 人起，每增加 ' + (Number(info.stepPeople) || 20) +
       ' 人，新报名价格在上一档基础上上涨 ' + (Number(info.increasePct) || 20) +
       '%。已提交报名的价格保持不变。');
+    renderSessions();
     syncSubmitButton();
     syncViewButton();
   }
@@ -167,6 +263,8 @@
   }
 
   function validate(data) {
+    if (!data.session) return 'empty_session';
+    if (!sessionDef(data.session)) return 'invalid_session';
     if (!data.name) return 'empty_name';
     if (!/^1[3-9]\d{9}$/.test(data.phone)) return 'invalid_phone';
     if (!data.referrerName) return 'empty_referrer_name';
@@ -206,7 +304,9 @@
       formMsg('报名还未开启。', 'err');
       return;
     }
+    var selected = document.querySelector('#courseForm input[name="session"]:checked');
     var data = {
+      session: selected ? String(selected.value || '') : '',
       name: value('courseName'),
       phone: value('coursePhone'),
       referrerName: value('courseReferrerName'),

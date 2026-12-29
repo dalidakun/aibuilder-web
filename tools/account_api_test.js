@@ -283,7 +283,7 @@ async function main() {
   assert.strictEqual(added.member.serviceExpiresOn, "");
   const paidSignup = await db.collection("courseSignups").add({
     name: "张三", phone: "13800138000", referrerName: "李老师", referrerPhone: "13700137000",
-    price: 500, status: "pending", createdAt: Date.now(),
+    price: 500, status: "pending", session: "morning", createdAt: Date.now(),
   });
   expectOk(await call("tradeCourseAdminStatus", { token: ownerToken, id: paidSignup.id, status: "paid" }));
   const membersAfterPaid = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
@@ -301,6 +301,18 @@ async function main() {
   const adminCourseRow = adminCourseList.signups.find((s) => s.id === paidSignup.id);
   assert.strictEqual(adminCourseRow.referrerName, "李老师", "报名管理列表返回推荐人姓名");
   assert.strictEqual(adminCourseRow.referrerPhone, "13700137000", "报名管理列表返回推荐人手机号");
+  assert.strictEqual(adminCourseRow.session, "morning", "报名管理列表返回上课场次");
+  assert.strictEqual(adminCourseList.sessionThreshold, 20, "报名管理列表返回场次门槛");
+  assert.strictEqual(
+    adminCourseList.sessionStats.find((s) => s.key === "morning").paidCount,
+    1,
+    "已付费的早场报名计入早场人数"
+  );
+  assert.strictEqual(
+    adminCourseList.sessionStats.find((s) => s.key === "afternoon").paidCount,
+    0,
+    "其他场次不受影响"
+  );
   await db.collection("courseSignups").add({
     name: "被推荐甲", phone: "13300133001", referrerName: longName, referrerPhone: longPhone,
     price: 500, status: "paid", createdAt: Date.now() - 1000,
@@ -317,6 +329,52 @@ async function main() {
     name: "被推荐丁", phone: "13300133004", referrerName: longName, referrerPhone: "13300139999",
     price: 500, status: "paid", createdAt: Date.now() - 4000,
   });
+  // 管理员可以给旧报名（没有场次）指定 / 修改场次，指定后计入该场次已付费人数。
+  const listBeforeSession = expectOk(await call("tradeCourseAdminList", { token: ownerToken }));
+  const oldPaidRow = listBeforeSession.signups.find((s) => s.phone === "13300133001");
+  assert.strictEqual(oldPaidRow.session, "", "旧报名没有场次时返回空串");
+  assert.strictEqual(
+    expectOk(await call("tradeCourseAdminSession", {
+      token: ownerToken, id: oldPaidRow.id, session: "afternoon",
+    })).session,
+    "afternoon"
+  );
+  const listAfterSession = expectOk(await call("tradeCourseAdminList", { token: ownerToken }));
+  assert.strictEqual(
+    listAfterSession.signups.find((s) => s.id === oldPaidRow.id).session,
+    "afternoon",
+    "报名管理列表显示管理员指定的场次"
+  );
+  assert.strictEqual(
+    listAfterSession.sessionStats.find((s) => s.key === "afternoon").paidCount,
+    1,
+    "指定场次后计入该场次已付费人数"
+  );
+  assert.strictEqual(
+    listAfterSession.sessionStats.find((s) => s.key === "morning").paidCount,
+    1,
+    "原来场次的人数不受影响"
+  );
+  expectFail(
+    await call("tradeCourseAdminSession", { token: ownerToken, id: oldPaidRow.id, session: "noon" }),
+    "bad_request"
+  );
+  expectFail(
+    await call("tradeCourseAdminSession", { token: ownerToken, id: "missing", session: "evening" }),
+    "not_found"
+  );
+  expectFail(
+    await call("tradeCourseAdminSession", { token: "not-a-token", id: oldPaidRow.id, session: "evening" }),
+    "unauthorized"
+  );
+  // 传空串可以清空场次。
+  expectOk(await call("tradeCourseAdminSession", { token: ownerToken, id: oldPaidRow.id, session: "" }));
+  assert.strictEqual(
+    expectOk(await call("tradeCourseAdminList", { token: ownerToken }))
+      .sessionStats.find((s) => s.key === "afternoon").paidCount,
+    0,
+    "清空场次后不再计入该场次"
+  );
   const longAfterReferrals = expectOk(await call("tradeAdminMembers", { token: ownerToken }))
     .members.find((m) => m.uid === longAdded.member.uid);
   assert.strictEqual(longAfterReferrals.referralCount, 2, "只统计已付费的推荐人数");

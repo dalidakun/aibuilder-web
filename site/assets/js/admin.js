@@ -1,7 +1,10 @@
 /* 网课报名管理页（/pages/admin.html）
  * 复用网页端账户登录态（huideng.trade.token）；只有 admins 集合里的管理员能查看。
  * 报名不再分期、不设截止时间；报名名单显示推荐人信息并支持搜索和导出。
- * 数据接口：tradeLogin / tradeCourseAdminList / tradeCourseAdminStatus / tradeCourseAdminDelete。
+ * 每天三场（早上 / 下午 / 晚上），学员报名时选场次；每个场次已付费满 20 人后，
+ * 在之后的星期一开课。管理员可在名单里给报名记录指定 / 修改场次。
+ * 数据接口：tradeLogin / tradeCourseAdminList / tradeCourseAdminStatus /
+ *          tradeCourseAdminSession / tradeCourseAdminDelete。
  */
 (function () {
   'use strict';
@@ -17,11 +20,18 @@
     cancelled: { label: '已取消', cls: 'bad' },
   };
 
+  var SESSION_FALLBACK = [
+    { key: 'morning', label: '早上场次', startTime: '09:00', endTime: '10:00' },
+    { key: 'afternoon', label: '下午场次', startTime: '15:00', endTime: '16:00' },
+    { key: 'evening', label: '晚上场次', startTime: '19:00', endTime: '20:00' },
+  ];
+
   var state = {
     token: '',
     user: '',
     uid: '',
     signups: [],
+    sessions: [],
     query: '',
     loading: false,
   };
@@ -61,6 +71,40 @@
     function p(n) { return String(n).padStart(2, '0'); }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
       ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function fmtDateKey(dateKey) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''));
+    if (!m) return String(dateKey || '');
+    var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    var week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getUTCDay()];
+    return m[1] + '-' + m[2] + '-' + m[3] + '（' + week + '）';
+  }
+
+  function sessionDefs() {
+    if (state.sessions && state.sessions.length) return state.sessions;
+    return SESSION_FALLBACK.map(function (s) {
+      return {
+        key: s.key,
+        label: s.label,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        threshold: 20,
+        paidCount: 0,
+        remaining: 20,
+        filled: false,
+        startDate: '',
+        started: false,
+      };
+    });
+  }
+
+  function sessionLabel(key) {
+    var list = sessionDefs();
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].key === key) return list[i].label;
+    }
+    return '';
   }
 
   function normalizeStatus(status) {
@@ -155,6 +199,7 @@
     state.user = '';
     state.uid = '';
     state.signups = [];
+    state.sessions = [];
     writeLS(LS_TOKEN, '');
     writeLS(LS_USER, '');
     writeLS(LS_UID, '');
@@ -173,14 +218,62 @@
       '<div><span>已付费</span><strong>' + paid + '</strong></div>';
   }
 
+  function renderSessions() {
+    var box = $('adminSessions');
+    if (!box) return;
+    var defs = sessionDefs();
+    box.innerHTML = defs.map(function (s) {
+      var threshold = Number(s.threshold) || 20;
+      var count = Math.max(0, Number(s.paidCount) || 0);
+      var filled = s.filled === true || count >= threshold;
+      var pct = Math.min(100, Math.round((count / threshold) * 100));
+      var summary;
+      if (!filled) {
+        summary = '还差 ' + Math.max(0, threshold - count) + ' 人，报满后下周一开课';
+      } else if (s.startDate) {
+        summary = s.started === true
+          ? '已开课 · 自 ' + fmtDateKey(s.startDate) + '起'
+          : '已报满 · ' + fmtDateKey(s.startDate) + '开课';
+      } else {
+        summary = '已报满 · 报满后的下周一开课';
+      }
+      return '<div class="admin-session' + (filled ? ' is-filled' : '') + '">' +
+        '<div class="admin-session__head"><strong>' + esc(s.label) + '</strong>' +
+        '<span>' + esc(s.startTime + '–' + s.endTime) + '</span></div>' +
+        '<div class="admin-session__count">已付费 <strong>' + count + '</strong> / ' + threshold + ' 人</div>' +
+        '<div class="admin-session__bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="admin-session__state">' + esc(summary) + '</div>' +
+        '</div>';
+    }).join('');
+    var note = $('adminSessionsNote');
+    if (note) {
+      var unassigned = state.signups.filter(function (s) {
+        return normalizeStatus(s.status) === 'paid' && !s.session;
+      }).length;
+      note.hidden = unassigned === 0;
+      note.textContent = unassigned
+        ? '另有 ' + unassigned + ' 名已付费学员还没有选择场次，可在下方报名列表中为他们指定场次，指定后计入对应场次。'
+        : '';
+    }
+  }
+
   function filteredSignups() {
     var q = state.query.trim().toLowerCase();
     if (!q) return state.signups;
     return state.signups.filter(function (s) {
-      return [s.name, s.phone, s.referrerName, s.referrerPhone].some(function (v) {
+      return [s.name, s.phone, s.referrerName, s.referrerPhone, sessionLabel(s.session) || '未选场次'].some(function (v) {
         return String(v || '').toLowerCase().indexOf(q) >= 0;
       });
     });
+  }
+
+  function sessionOptions(current) {
+    var out = '<option value=""' + (current ? '' : ' selected') + '>未选</option>';
+    sessionDefs().forEach(function (s) {
+      out += '<option value="' + esc(s.key) + '"' + (current === s.key ? ' selected' : '') +
+        '>' + esc(s.label) + '</option>';
+    });
+    return out;
   }
 
   function renderSignups() {
@@ -197,6 +290,8 @@
       var badgeCls = st.cls ? ' admin-badge--' + st.cls : '';
       return '<tr data-id="' + esc(s.id) + '">' +
         '<td>' + esc(fmtTime(s.createdAt)) + '</td>' +
+        '<td><select class="admin-status-select admin-session-select" data-session-id="' + esc(s.id) +
+          '" aria-label="上课场次">' + sessionOptions(s.session || '') + '</select></td>' +
         '<td class="admin-strong">' + esc(s.name) + '</td>' +
         '<td>' + esc(s.phone) + '</td>' +
         '<td>' + esc(s.referrerName || '—') + '</td>' +
@@ -215,6 +310,7 @@
 
   function renderAll() {
     renderStats();
+    renderSessions();
     renderSignups();
   }
 
@@ -244,6 +340,7 @@
         return;
       }
       state.signups = res.signups || [];
+      state.sessions = res.sessionStats || [];
       showPanel();
       renderAll();
       setMsg('已更新', 'ok');
@@ -342,6 +439,32 @@
     });
   }
 
+  function sessionChanged(e) {
+    var sel = e.target && e.target.closest ? e.target.closest('[data-session-id]') : null;
+    if (!sel) return;
+    var id = sel.getAttribute('data-session-id');
+    var old = '';
+    for (var i = 0; i < state.signups.length; i += 1) {
+      if (state.signups[i].id === id) { old = state.signups[i].session || ''; break; }
+    }
+    var next = sel.value || '';
+    setMsg('正在保存场次…', '');
+    api('tradeCourseAdminSession', { id: id, session: next }).then(function (res) {
+      if (!res || !res.ok) {
+        sel.value = old;
+        setMsg('场次保存失败：' + ((res && res.error) || '未知错误'), 'err');
+        return;
+      }
+      for (var j = 0; j < state.signups.length; j += 1) {
+        if (state.signups[j].id === id) { state.signups[j].session = next; break; }
+      }
+      return loadList();
+    }, function () {
+      sel.value = old;
+      setMsg('网络不稳定，场次未保存。', 'err');
+    });
+  }
+
   function csvCell(v) {
     var s = String(v == null ? '' : v);
     return '"' + s.replace(/"/g, '""') + '"';
@@ -353,10 +476,11 @@
       setMsg('暂无报名可导出。', 'err');
       return;
     }
-    var out = [['报名时间', '姓名', '手机号', '推荐人姓名', '推荐人手机号', '价格(元)', '状态']];
+    var out = [['报名时间', '上课场次', '姓名', '手机号', '推荐人姓名', '推荐人手机号', '价格(元)', '状态']];
     rows.forEach(function (s) {
       out.push([
         fmtTime(s.createdAt),
+        sessionLabel(s.session) || '未选',
         s.name,
         s.phone,
         s.referrerName,
@@ -405,6 +529,7 @@
     var body = $('adminSignupBody');
     if (body) {
       body.addEventListener('change', statusChanged);
+      body.addEventListener('change', sessionChanged);
     }
     if (state.token) loadList();
     else showLogin();

@@ -293,6 +293,94 @@
   line-height: 1.2;
 }
 
+/* 上课场次：三个场次的已付费人数 / 进度 / 开课日期 */
+.admin-sessions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-session {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--tint-bg);
+}
+
+.admin-session__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+
+.admin-session__head strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-session__head span {
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-session__count {
+  margin-top: 5px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.admin-session__count strong {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.admin-session__bar {
+  height: 5px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border-soft);
+}
+
+.admin-session__bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.admin-session__state {
+  margin-top: 5px;
+  color: var(--text-sec);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.admin-session.is-filled .admin-session__state {
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+
+.admin-sessions__note {
+  margin-top: 10px;
+  color: #8a5d13;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-session-select {
+  max-width: 120px;
+}
+
 .admin-card__head {
   display: flex;
   align-items: center;
@@ -314,7 +402,7 @@
 }
 
 .admin-search {
-  width: 240px;
+  width: 280px;
   max-width: 100%;
 }
 
@@ -630,6 +718,10 @@
 
   .admin-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-sessions {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-search {

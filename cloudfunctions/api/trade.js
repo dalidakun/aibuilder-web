@@ -28,6 +28,11 @@ const {
   topicTokens: questionTopicTokens,
   stockTokens: questionStockTokens,
 } = require("./questions");
+const {
+  COURSE_SESSION_THRESHOLD,
+  courseSessionByKey,
+  courseSessionStats,
+} = require("./course-config");
 
 /* 模拟交易，不收手续费：前端 trade.js 的 FEE 也是 0，两边必须一致。 */
 const FEE_RATE = 0;
@@ -2332,17 +2337,39 @@ module.exports = function createTrade(deps) {
       if (action === "tradeCourseAdminList") {
         if (!(await isCourseAdmin(me))) return fail("forbidden");
         const signupsRes = await db.collection("courseSignups").limit(1000).get();
-        const signups = (signupsRes.data || []).map((s) => ({
+        const rawSignups = signupsRes.data || [];
+        const signups = rawSignups.map((s) => ({
           id: s._id,
           name: s.name || "",
           phone: s.phone || "",
           referrerName: s.referrerName || "",
           referrerPhone: s.referrerPhone || "",
+          session: s.session || "",
           price: Number(s.price) || 0,
           status: s.status || "pending",
           createdAt: s.createdAt || 0,
         })).sort((a, b) => b.createdAt - a.createdAt);
-        return ok({ signups, registrationOpen: await courseRegistrationOpen() });
+        return ok({
+          signups,
+          registrationOpen: await courseRegistrationOpen(),
+          sessionThreshold: COURSE_SESSION_THRESHOLD,
+          sessionStats: courseSessionStats(rawSignups, Date.now()),
+        });
+      }
+
+      // 管理员给报名记录指定 / 修改上课场次；session 传空串表示「未选场次」。
+      // 不会改 updatedAt：旧数据没有 paidAt 时用它当付费时间兜底，不能因为改场次而变。
+      if (action === "tradeCourseAdminSession") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        const id = String(event.id || "");
+        const session = String(event.session || "").trim();
+        if (!id) return fail("bad_request");
+        if (session && !courseSessionByKey(session)) return fail("bad_request");
+        const { data } = await db.collection("courseSignups").doc(id).get();
+        const row = data && data[0];
+        if (!row) return fail("not_found");
+        await db.collection("courseSignups").doc(id).update({ session });
+        return ok({ id, session });
       }
 
       if (action === "tradeCourseAdminRegistration") {
