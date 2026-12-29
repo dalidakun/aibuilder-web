@@ -1465,6 +1465,27 @@ a:hover {
     gap: 7px;
     min-height: 32px;
     padding: 2px 6px 2px 3px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 手机端点头像不动颜色 / 不画焦点框：头像只是跳转入口。 */
+  .topnav__account,
+  .topnav__account * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .topnav__account:hover,
+  .topnav__account:active,
+  .topnav__account:focus,
+  .topnav__account:focus-visible {
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .topnav__account--static #menuAccount[aria-expanded="true"] {
+    background: transparent;
+    color: inherit;
   }
 
   .topnav__account-avatar {
