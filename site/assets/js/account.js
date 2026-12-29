@@ -94,21 +94,21 @@
     if (!shell) return;
     var desktop = true;
     try { desktop = window.matchMedia('(min-width: 861px)').matches; } catch (e) { desktop = window.innerWidth > 860; }
-    var fit = !!(S.account && S.panel === 'notes' && desktop && nav);
+    var usable = !!(S.account && desktop && nav);
+    var fit = !!(usable && S.panel === 'notes');
     shell.classList.toggle('is-notes-fit', fit);
-    if (!fit) {
+    if (!usable) {
       shell.style.removeProperty('--account-nav-h');
       return;
     }
-    var height;
-    if (shell.classList.contains('is-nav-collapsed')) {
-      // 折叠后的菜单变成底部横条；右侧笔记区保持展开菜单时的高度，不被压扁。
+    // 折叠后的窄图标栏按展开菜单的高度撑开，按钮才能停在同一条水平线上；
+    // 右侧笔记区也用这个高度，不会因为侧栏折叠而被压矮。
+    var collapsed = shell.classList.contains('is-nav-collapsed');
+    if (collapsed) {
       shell.classList.remove('is-nav-collapsed');
-      height = nav.getBoundingClientRect().height;
-      shell.classList.add('is-nav-collapsed');
-    } else {
-      height = nav.getBoundingClientRect().height;
     }
+    var height = nav.getBoundingClientRect().height;
+    if (collapsed) shell.classList.add('is-nav-collapsed');
     shell.style.setProperty('--account-nav-h', Math.round(height) + 'px');
   }
 

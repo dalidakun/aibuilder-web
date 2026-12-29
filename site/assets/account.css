@@ -1927,37 +1927,19 @@ html.page-account-self-doc::-webkit-scrollbar {
 }
 
 .account-shell.is-nav-collapsed {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: 50px minmax(0, 1fr);
   gap: 12px;
-  align-items: stretch;
 }
 
 .account-shell.is-nav-collapsed .account-nav {
-  order: 2;
-  position: static;
-  top: auto;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 14px;
-}
-
-.account-shell.is-nav-collapsed .account-content {
-  order: 1;
-  width: 100%;
+  min-height: var(--account-nav-h, auto);
+  padding: 10px 5px 8px;
 }
 
 .account-shell.is-nav-collapsed .account-nav__user {
-  flex: 0 0 auto;
   justify-content: center;
-  padding: 0 4px 0 0;
-  margin: 0;
-  border: 0;
+  padding: 4px 0 9px;
+  margin-bottom: 0;
 }
 
 .account-shell.is-nav-collapsed .account-nav__who {
@@ -1969,49 +1951,19 @@ html.page-account-self-doc::-webkit-scrollbar {
   height: 32px;
 }
 
-.account-shell.is-nav-collapsed .account-nav__list {
-  flex: 1 1 auto;
-  flex-direction: row;
-  align-items: center;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.account-shell.is-nav-collapsed .account-nav__list::-webkit-scrollbar {
-  display: none;
-}
-
-.account-shell.is-nav-collapsed .account-nav__section {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: row;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-}
-
 .account-shell.is-nav-collapsed .account-nav__group {
   display: none;
 }
 
 .account-shell.is-nav-collapsed .account-nav__items {
-  flex: 0 0 auto;
-  flex-direction: row;
-  align-items: center;
   gap: 2px;
   padding: 0;
 }
 
 .account-shell.is-nav-collapsed .account-nav__item {
   position: relative;
-  flex: 0 0 auto;
   justify-content: center;
   gap: 0;
-  width: 36px;
-  min-height: 36px;
   padding: 6px 0;
 }
 
@@ -2034,7 +1986,7 @@ html.page-account-self-doc::-webkit-scrollbar {
 
 .account-shell.is-nav-collapsed .account-nav__foot {
   flex: 0 0 auto;
-  margin: 0;
+  margin-top: auto;
   padding: 0;
   border-top: 0;
 }
@@ -2095,6 +2047,11 @@ html.page-account-self-doc::-webkit-scrollbar {
 
   .account-notes-frame {
     height: clamp(500px, calc(100vh - 190px), 760px);
+  }
+
+  .account-shell.is-nav-collapsed .account-nav {
+    width: 50px;
+    margin-left: auto;
   }
 
 }
