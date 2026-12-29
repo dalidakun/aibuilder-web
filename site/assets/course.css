@@ -246,6 +246,20 @@ html.course-page body::-webkit-scrollbar {
   white-space: nowrap;
 }
 
+.course-benefits__promise {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #edf3e5;
+  color: var(--accent-deep);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.75;
+  text-align: center;
+}
+
 .course-section--intro h2 {
   margin-bottom: 12px;
 }
