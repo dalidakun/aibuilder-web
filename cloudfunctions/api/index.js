@@ -1341,28 +1341,49 @@ exports.main = async (event, context) => {
     }
   }
 
+  // 累计已付费报名人数：按全部报名合计，不分场次（早上 / 下午 / 晚上都一样）。
+  // 只要管理员标记为已付费就计入，包括旧数据里还没选场次的报名；
+  // 旧状态 confirmed 在后台同样显示为「已付费」，一并计入。
+  async function coursePaidTotal() {
+    let total = 0;
+    for (const status of ["paid", "confirmed"]) {
+      const res = await courseSignups.where({ status }).count();
+      total += Number(res.total) || 0;
+    }
+    return total;
+  }
+
   // 网课报名的公开信息：价格档位 + 每个上课场次的已付费人数 / 开课日期。
-  // 场次只统计 status === "paid" 的报名（管理员在后台标记已付费后才算），
+  // 累计人数（cumulative）统计全部已付费报名，与场次无关；
+  // 当前报名人数（paidCount）= 早上 + 下午 + 晚上三个场次的已付费人数合计，
+  // 只算选了有效场次的已付费报名（管理员在后台标记已付费后才算）；
   // 满 20 人的场次在报满日之后的下一个星期一开课（规则见 course-config.js）。
   async function buildCourseInfo() {
     await ensureCourseCollections();
-    const paidRes = await courseSignups.where({ status: "paid" }).count();
-    const paid = Number(paidRes.total) || 0;
+    const paid = await coursePaidTotal();
     const cumulative = COURSE_STARTING_PAID + paid;
     const nextThreshold = courseNextThreshold(cumulative);
     let paidRows = [];
     try {
-      const paidListRes = await courseSignups
-        .where({ status: "paid" })
-        .limit(1000)
-        .get();
-      paidRows = paidListRes.data || [];
+      for (const status of ["paid", "confirmed"]) {
+        const listRes = await courseSignups
+          .where({ status })
+          .limit(1000)
+          .get();
+        paidRows = paidRows.concat(listRes.data || []);
+      }
     } catch (e) {}
+    const sessions = courseSessionStats(paidRows, now());
+    // 当前报名人数以三个场次的已付费人数为准，确保与价格区块旁显示的各场次合计一致。
+    const paidCount = sessions.reduce(
+      (total, s) => total + (Number(s.paidCount) || 0),
+      0
+    );
     return {
       // 管理员可以在后台打开 / 关闭报名；没有设置时默认开启。
       registrationOpen: await courseRegistrationOpen(),
       price: coursePriceForCount(cumulative),
-      paidCount: paid,
+      paidCount,
       cumulative,
       openThreshold: COURSE_OPEN_THRESHOLD,
       nextThreshold,
@@ -1372,7 +1393,7 @@ exports.main = async (event, context) => {
       stepPeople: COURSE_STEP_PEOPLE,
       increasePct: Math.round((COURSE_STEP_RATE - 1) * 100),
       sessionThreshold: COURSE_SESSION_THRESHOLD,
-      sessions: courseSessionStats(paidRows, now()),
+      sessions,
     };
   }
 
@@ -5366,8 +5387,7 @@ exports.main = async (event, context) => {
         const dup = await courseSignups.where({ phone }).limit(1).get();
         if (dup.data && dup.data.length) return fail("already_signed");
 
-        const paidRes = await courseSignups.where({ status: "paid" }).count();
-        const paid = Number(paidRes.total) || 0;
+        const paid = await coursePaidTotal();
         const cumulative = COURSE_STARTING_PAID + paid;
         const price = coursePriceForCount(cumulative);
         await courseSignups.add({

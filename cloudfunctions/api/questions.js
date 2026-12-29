@@ -26,6 +26,7 @@
  *   qaList   {offset?, limit?, topic?, stock?, sort?} 成员 / 管理员；最新 / 最热 + 回复链
  *   qaPreview {}                                     公开；仅返回最多 8 条帖子的脱敏摘要，给未登录登录墙做模糊背景
  *   qaGet    {id}                                     成员 / 管理员
+ *   qaUserProfile {uid? | name?, tab?, offset?, limit?} 成员 / 管理员；某用户的帖子和分享到社区的笔记
  *   qaHot    {}                                       成员 / 管理员；热门 $股票 / #话题
  *   qaView   {id}                                     成员 / 管理员；浏览数 +1
  *   qaAsk    {token, content, images?, kind?}         学员 / 管理员
@@ -256,6 +257,64 @@ module.exports = function createQuestions(deps) {
       out.push(best.acc);
     }
     return out;
+  }
+
+  /** 会收到「提问」消息的管理员 uid：admins 集合登记的 uid + 用户名为 randeng 的账号。 */
+  async function listAdminRecipientUids() {
+    const uids = new Set();
+    let accounts = [];
+    try {
+      const res = await db.collection("admins").limit(1000).get();
+      for (const a of res.data || []) {
+        const adminUid = String((a && a.uid) || "");
+        if (adminUid) uids.add(adminUid);
+      }
+    } catch (e) {}
+    try {
+      const res = await db.collection("userAccounts").limit(1000).get();
+      accounts = res.data || [];
+    } catch (e) {}
+    for (const acc of accounts) {
+      if (acc && acc.uid && String(acc.username || "").toLowerCase() === "randeng") {
+        uids.add(String(acc.uid));
+      }
+    }
+    const disabled = new Set(
+      accounts
+        .filter((acc) => acc && acc.disabled === true)
+        .map((acc) => String(acc.uid || ""))
+    );
+    return [...uids].filter((adminUid) => adminUid && !disabled.has(adminUid));
+  }
+
+  /** 学员点「提问」发帖后，给每个管理员写一条该帖子的 question 消息。 */
+  async function notifyAdminsQuestion(opts) {
+    const notified = new Set();
+    const actorUid = String(opts.actorUid || "");
+    for (const recipientUid of await listAdminRecipientUids()) {
+      if (!recipientUid || recipientUid === actorUid) continue;
+      try {
+        await notifications().add({
+          recipientUid,
+          actorUid: opts.actorUid,
+          actorName: opts.actorName || "",
+          type: "question",
+          questionId: opts.questionId || "",
+          replyId: "",
+          parentId: "",
+          content: opts.content || "",
+          imageCount: num(opts.imageCount),
+          targetType: "post",
+          targetTitle: String(opts.targetTitle || "").slice(0, 120),
+          createdAt: opts.createdAt,
+          read: false,
+        });
+        notified.add(recipientUid);
+      } catch (e) {
+        console.error("[qa] create question notification failed:", e && e.message ? e.message : e);
+      }
+    }
+    return notified;
   }
 
   async function notifyMentions(opts) {
@@ -623,7 +682,23 @@ module.exports = function createQuestions(deps) {
       hasFilterTag(q, filter, byQuestion.get(String(q._id || "")) || [])
     );
 
-    const sort = event.sort === "hot" ? "hot" : (event.sort === "all" ? "all" : "latest");
+    const sort = event.sort === "hot"
+      ? "hot"
+      : event.sort === "all"
+        ? "all"
+        : event.sort === "teacher"
+          ? "teacher"
+          : "latest";
+    if (sort === "teacher") {
+      // 「老师」选项：只留下老师发布的帖子和分享的笔记（不区分 kind / sourceType）。
+      rows = rows.filter((q) => authorRoleFor(q.authorUid, q.authorName) === "teacher");
+    }
+    // 自定义「人物」选项：按作者 uid 只看这个人的帖子和分享的笔记。
+    const authorUid = String(event.authorUid || "").trim();
+    if (authorUid) {
+      if (authorUid.length > 128) return fail("bad_request");
+      rows = rows.filter((q) => String(q.authorUid || "") === authorUid);
+    }
     rows.sort((a, b) => {
       if (sort === "hot") {
         // 最热 = 回复次数多的在前；回复数相同再按发布 / 最后回复的新旧。
@@ -788,6 +863,73 @@ module.exports = function createQuestions(deps) {
     });
   }
 
+  /** 社区分享的笔记帖子（普通帖子看源字段；旧数据看 noteId / noteShareId）。 */
+  function isSharedNoteQuestion(q) {
+    return !!(q && (q.sourceType === "tradeNote" || q.noteId || q.noteShareId));
+  }
+
+  /**
+   * 用户主页：只返回这个用户的普通帖子和分享到社区的笔记（未分享的私人笔记不返回）。
+   * uid 来自头像链接；name 来自帖子正文里的 @姓名，支持 @李艳坤 别名和「@张三你好」这种前缀写法。
+   * tab: all（默认）/ posts / notes；按发布时间倒序分页。
+   */
+  async function userProfile(event, viewerUid) {
+    const uidParam = String(event.uid || "").trim();
+    const nameParam = String(event.name || "").trim().replace(/^@+/, "");
+    let acc = null;
+    if (uidParam) {
+      if (uidParam.length > 128) return fail("user_not_found");
+      acc = await findAccount(uidParam);
+    }
+    if (!acc && nameParam) {
+      const list = await resolveMentionAccounts("@" + nameParam, "");
+      if (list.length) acc = list[0];
+    }
+    if (!acc || !acc.uid) return fail("user_not_found");
+
+    const targetUid = String(acc.uid);
+    const rawName = String(acc.username || "").trim();
+    const role = authorRoleFor(targetUid, rawName);
+    const displayName = role === "teacher" ? "李艳坤" : (rawName || "学员");
+
+    const all = await loadQuestions();
+    const authored = all.filter((q) => String(q.authorUid || "") === targetUid);
+    const sortNewest = (a, b) => {
+      const d = num(b.createdAt) - num(a.createdAt);
+      return d !== 0 ? d : String(b._id || "").localeCompare(String(a._id || ""));
+    };
+    const posts = authored.filter((q) => !isSharedNoteQuestion(q)).sort(sortNewest);
+    const notes = authored.filter(isSharedNoteQuestion).sort(sortNewest);
+    const tab = event.tab === "posts" ? "posts" : (event.tab === "notes" ? "notes" : "all");
+    const rows =
+      tab === "posts"
+        ? posts
+        : (tab === "notes" ? notes : posts.concat(notes).sort(sortNewest));
+    const total = rows.length;
+    const offset = Math.max(0, Math.floor(Number(event.offset) || 0));
+    const limit = Math.min(50, Math.max(1, Math.floor(Number(event.limit) || 20)));
+    const page = rows.slice(offset, offset + limit);
+
+    const liked = await likedSetFor(viewerUid);
+    const avatars = await loadAvatars([targetUid]);
+    const avatar = avatars[targetUid] || "";
+    const items = page.map((q) =>
+      questionSummary(q, { liked: liked.has(String(q._id || "")) })
+    );
+    for (const it of items) it.authorAvatar = avatar;
+
+    return ok({
+      user: { uid: targetUid, name: rawName, displayName, role, avatar },
+      tab,
+      counts: { all: posts.length + notes.length, posts: posts.length, notes: notes.length },
+      items,
+      total,
+      offset,
+      limit,
+      hasMore: offset + items.length < total,
+    });
+  }
+
   /**
    * 未登录登录墙的模糊背景：只返回最近动态的 8 条帖子的摘要字段，
    * 不返回回复、图片、正文 blocks 或完整正文，不能当成可读接口使用。
@@ -829,10 +971,11 @@ module.exports = function createQuestions(deps) {
       return fail("rate_limited");
     }
     const ts = Date.now();
+    const kind = normalizeKind(event.kind);
     const added = await questions().add({
       authorUid: uid,
       authorName: acc.username || "",
-      kind: normalizeKind(event.kind),
+      kind,
       content: c.content,
       images: c.images,
       blocks: c.blocks,
@@ -845,6 +988,20 @@ module.exports = function createQuestions(deps) {
       viewCount: 0,
       deleted: false,
     });
+    // 点「提问」发出来的帖子（kind === "question"）要给管理员发消息；
+    // 普通「仅发布」（kind === "post"）不发，除非正文 @ 了某人。
+    let questionNotified = new Set();
+    if (kind === "question") {
+      questionNotified = await notifyAdminsQuestion({
+        actorUid: uid,
+        actorName: acc.username || "",
+        questionId: added.id,
+        content: c.content ? c.content.slice(0, 180) : (c.images.length ? "[图片]" : ""),
+        imageCount: c.images.length,
+        targetTitle: c.content ? excerptOf(c.content) : (c.images.length ? "[图片]" : ""),
+        createdAt: ts,
+      });
+    }
     await notifyMentions({
       text: c.content,
       actorUid: uid,
@@ -856,8 +1013,9 @@ module.exports = function createQuestions(deps) {
       content: c.content.slice(0, 180),
       imageCount: c.images.length,
       createdAt: ts,
+      skip: questionNotified,
     });
-    return ok({ id: added.id, createdAt: ts, kind: normalizeKind(event.kind) });
+    return ok({ id: added.id, createdAt: ts, kind });
   }
 
   async function replyQuestion(event, uid, acc, admin) {
@@ -1088,7 +1246,12 @@ module.exports = function createQuestions(deps) {
             : "");
         return {
           id: n._id,
-          type: n.type === "mention" ? "mention" : "reply",
+          type:
+            n.type === "mention"
+              ? "mention"
+              : n.type === "question"
+                ? "question"
+                : "reply",
           targetType,
           targetTitle: String(targetTitle || "").slice(0, 120),
           questionId: n.questionId || "",
@@ -1238,6 +1401,7 @@ module.exports = function createQuestions(deps) {
       if (action === "qaList") return await listQuestions(event);
       if (action === "qaGet") return await getQuestion(event);
       if (action === "qaMyPosts") return await myPosts(event, uid);
+      if (action === "qaUserProfile") return await userProfile(event, uid);
       if (action === "qaHot") return await hotDiscussions(event);
       if (action === "qaView") return await viewQuestion(event);
 

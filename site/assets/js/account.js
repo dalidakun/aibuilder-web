@@ -346,6 +346,15 @@
         (S.next === 'ask' ? '#ask' : '');
       return;
     }
+    if (S.next === 'user') {
+      var whoUid = query('uid') || '';
+      var whoName = query('name') || '';
+      window.location.href = (C.CFG.rel || '') + 'questions/user.html' +
+        (whoUid
+          ? '?uid=' + encodeURIComponent(whoUid)
+          : (whoName ? '?name=' + encodeURIComponent(whoName) : ''));
+      return;
+    }
     if (S.next === 'question') {
       var qid = query('qid') || '';
       var rid = query('reply') || '';
@@ -654,8 +663,10 @@
     S.msgs.forEach(function (item) {
       var isCommunity = item.source === 'community';
       var isMention = isCommunity && item.type === 'mention';
+      var isQuestion = isCommunity && item.type === 'question';
       var card = h('article', 'acc-msg-item');
       if (isMention) card.classList.add('acc-msg-item--mention');
+      if (isQuestion) card.classList.add('acc-msg-item--question');
       var head = h('div', 'acc-msg-head');
       var whoName = '';
       var user = null;
@@ -685,6 +696,8 @@
         var what = '';
         if (isMention) {
           what = item.replyId ? '在回复中 @ 了你' : '在帖子中 @ 了你';
+        } else if (isQuestion) {
+          what = '向你提了一个问题';
         } else if (item.parentId) {
           what = '回复了你的回复';
         } else {

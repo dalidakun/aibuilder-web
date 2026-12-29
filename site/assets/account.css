@@ -843,7 +843,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   background: var(--accent-deep);
 }
 
-.acc-msg-item--mention {
+.acc-msg-item--mention,
+.acc-msg-item--question {
   background: #F3F6EC;
 }
 

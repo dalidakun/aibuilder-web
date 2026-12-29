@@ -1,7 +1,7 @@
 // 网课报名价格与上课场次配置：不再分期，报名随时开放。
 // 累计已付费人数达到门槛后，新报名价格按档位上涨；已提交报名的价格保持不变。
 //
-// 上课场次：每天三场（早上 / 下午 / 晚上），每场约一小时。
+// 上课场次：每天三场（早上 / 下午 / 晚上），每天 1-2 小时、连续 5 天。
 // 学员报名时选择一个场次；某个场次的已付费人数达到 20 人后，
 // 在达到 20 人那一天的「之后一个星期一」开课（按北京时间算；周一当天报满则顺延到下周一）。
 const COURSE_BASE_PRICE = 500;
@@ -85,6 +85,12 @@ function courseSessionByKey(key) {
   return null;
 }
 
+/** 是否已付费：当前状态写 paid，旧数据里的 confirmed 在后台同样显示为「已付费」。 */
+function courseIsPaidStatus(status) {
+  const s = String(status || "");
+  return s === "paid" || s === "confirmed";
+}
+
 /** 报名记录变成「已付费」的时间：优先 paidAt，旧数据退回 updatedAt / createdAt。 */
 function courseSessionPaidAt(row) {
   return (
@@ -104,7 +110,7 @@ function courseSessionStats(rows, nowMs) {
   const nowValue = Number(nowMs) || Date.now();
   const todayKey = courseDateKey(nowValue);
   const paid = (Array.isArray(rows) ? rows : []).filter(
-    (r) => r && r.status === "paid" && courseSessionByKey(r.session)
+    (r) => r && courseIsPaidStatus(r.status) && courseSessionByKey(r.session)
   );
   return COURSE_SESSIONS.map((def) => {
     const list = paid.filter((r) => r.session === def.key);
@@ -155,5 +161,6 @@ module.exports = {
   courseDateKey,
   courseNextMondayKey,
   courseSessionByKey,
+  courseIsPaidStatus,
   courseSessionStats,
 };

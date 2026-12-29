@@ -195,6 +195,12 @@
   font-size: 13.5px;
 }
 
+.qa-composer__ask {
+  height: 38px;
+  padding: 0 22px;
+  font-size: 13.5px;
+}
+
 /* ---------------------------------------------------------------- 提问列表 */
 
 .qa-list {
@@ -240,6 +246,27 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
+}
+
+.qa-avatar-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  text-decoration: none;
+}
+
+.qa-avatar-link:hover {
+  text-decoration: none;
+}
+
+.qa-avatar-link:hover .qa-avatar,
+.qa-avatar-link:focus-visible .qa-avatar {
+  box-shadow: 0 0 0 2px rgba(48, 92, 56, 0.28);
+}
+
+.qa-avatar-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .qa-item__meta,
@@ -937,7 +964,8 @@ html.qa-viewer-open body {
   font-size: 11.5px;
 }
 
-.community-compose .qa-composer__submit {
+.community-compose .qa-composer__submit,
+.community-compose .qa-composer__ask {
   height: 31px;
   padding: 0 17px;
   font-size: 13px;
@@ -1124,12 +1152,16 @@ html.qa-viewer-open body {
 
 .qa-sort {
   display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--tint-bg);
 }
 
 .qa-sort__btn {
+  flex: 0 0 auto;
   padding: 4px 12px;
   border: 0;
   border-radius: 999px;
@@ -1150,6 +1182,10 @@ html.qa-viewer-open body {
 .qa-sort__btn.is-on {
   background: var(--accent);
   color: #F7F2E6;
+}
+
+.qa-sort__add {
+  color: var(--accent-deep);
 }
 
 .qa-feed-sub {
@@ -1264,6 +1300,32 @@ html.qa-viewer-open body {
   color: var(--accent-deep);
 }
 
+.qa-author-link {
+  position: relative;
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* 姓名右侧 / 上下多留一点可点范围，不影响排版。 */
+.qa-author-link::after {
+  position: absolute;
+  inset: -4px -5px;
+  border-radius: 5px;
+  content: "";
+}
+
+a.qa-author-link:hover {
+  color: var(--accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.qa-author-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .qa-node__head time {
   margin-left: auto;
   color: var(--text-hint);
@@ -1366,6 +1428,17 @@ html.qa-viewer-open body {
 }
 
 a.qa-hashtag:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.qa-mention {
+  color: var(--accent-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.qa-mention:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1616,6 +1689,7 @@ button.qa-stat {
 .qa-composer__seg::placeholder {
   color: #B3A88F;
   font-size: 13.5px;
+  white-space: pre-line;
 }
 
 .qa-composer__seg:disabled {
@@ -2630,6 +2704,11 @@ body.qa-composer-fullscreen-open {
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+
+  /* 手机端「仅发布」和「提问」两个按钮要留在同一行，提示文字可收缩省略。 */
+  .community-compose .qa-composer__hint {
+    flex: 1 1 0;
+  }
 }
 
 @media (max-width: 760px) {
@@ -2871,4 +2950,338 @@ body.qa-reply-sheet-open {
   .qa-reply-sheet__panel {
     transition: none;
   }
+}
+
+/* ---------------------------------------------------------------- 用户主页 */
+
+.qa-user-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 8px;
+}
+
+.qa-user-tab__count {
+  margin-left: 3px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
+.qa-sort__btn.is-on .qa-user-tab__count {
+  opacity: 0.88;
+}
+
+.qa-user-error {
+  margin: 4px 2px;
+}
+
+@media (max-width: 640px) {
+  .qa-user-toolbar {
+    margin-top: 2px;
+  }
+}
+
+/* ---------------------------------------------------------------- 自定义选项：添加人物 / 股票 */
+
+.qa-add-dialog {
+  width: min(92vw, 400px);
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 20px 56px rgba(36, 31, 22, 0.18);
+}
+
+.qa-add-dialog::backdrop {
+  background: rgba(36, 31, 22, 0.28);
+}
+
+.qa-add-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.qa-add-dialog__title {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.qa-add-dialog__types {
+  display: flex;
+  gap: 8px;
+}
+
+.qa-add-dialog__type {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.qa-add-dialog__type input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.qa-add-dialog__type span {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text-sec);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.qa-add-dialog__type input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #F7F2E6;
+}
+
+.qa-add-dialog__type input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.qa-add-dialog__label {
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.qa-add-dialog__input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #FBF7EC;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.qa-add-dialog__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: #FDFAF2;
+  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+}
+
+.qa-add-dialog__msg {
+  color: #9B3B2B;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.qa-add-dialog__msg[hidden] {
+  display: none;
+}
+
+.qa-add-dialog__existing {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.qa-add-dialog__sub {
+  margin-bottom: 8px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.qa-add-dialog__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qa-add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 11px;
+  border-radius: 999px;
+  background: var(--tint-bg);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.qa-add-chip__del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-sec);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qa-add-chip__del:hover {
+  background: rgba(155, 59, 43, 0.1);
+  color: #9B3B2B;
+}
+
+.qa-add-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* ---------------------------------------------------------------- 帖子分享到微信 */
+
+.qa-feed-share-trigger {
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.qa-feed-share-trigger:hover {
+  background: rgba(48, 92, 56, 0.08);
+  color: var(--accent-deep);
+}
+
+.qa-feed-share-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.qa-share-label {
+  font-size: 12.5px;
+}
+
+.qa-share-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 6200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(36, 31, 22, 0.28);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.qa-share-modal[hidden] {
+  display: none !important;
+}
+
+.qa-share-modal__box {
+  position: relative;
+  width: min(320px, 100%);
+  padding: 22px 20px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 24px 60px rgba(36, 31, 22, 0.2);
+  text-align: center;
+}
+
+.qa-share-modal__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qa-share-modal__close:hover {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+.qa-share-modal__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.qa-share-modal__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.qa-share-modal__hint {
+  margin: 6px 0 12px;
+  color: var(--text-hint);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.qa-share-modal__qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 0 auto 10px;
+  object-fit: contain;
+}
+
+.qa-share-modal__url {
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--tint-bg);
+  color: var(--text-sec);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.qa-share-modal__actions {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.qa-share-modal__copy {
+  height: 36px;
+  padding: 0 18px;
+  font-size: 13px;
 }

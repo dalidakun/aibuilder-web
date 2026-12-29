@@ -597,6 +597,7 @@ NAV_CURRENT = {
     "stocks/sector/index.html": "chan",
     "questions/index.html": "community",
     "questions/detail.html": "community",
+    "questions/user.html": "community",
 }
 
 # 子菜单里哪一项高亮（选股工具的四个子项 / 股票108课 / 网课报名）。

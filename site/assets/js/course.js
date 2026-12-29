@@ -1,7 +1,7 @@
 /* 网课报名（/pages/index.html）
  * 不再分期、不设截止时间，随时可以报名；报名需要姓名、手机号、推荐人姓名和手机号。
  * 价格按累计已付费人数分档：500 元起，累计满 40 人后每增加 20 人，新报名上涨 20%。
- * 每天三场（早上 09:00 / 下午 15:00 / 晚上 19:00，每天约一小时、连续 5 天），报名时必选一个场次；
+ * 每天三场（早上 09:00 / 下午 15:00 / 晚上 19:00，每天 1-2 小时、连续 5 天），报名时必选一个场次；
  * 某个场次报满 20 人（已付费）后，在之后的星期一开课，人数与开课日期由 courseInfo 返回。
  */
 (function () {
@@ -103,6 +103,13 @@
 
   function sessionList() {
     return Array.isArray(info.sessions) && info.sessions.length ? info.sessions : FALLBACK.sessions;
+  }
+
+  // 当前报名人数 = 早上 + 下午 + 晚上三个场次的已付费人数合计。
+  function sessionPaidTotal() {
+    return sessionList().reduce(function (total, s) {
+      return total + Math.max(0, Number(s && s.paidCount) || 0);
+    }, 0);
   }
 
   function sessionDef(key) {
@@ -224,10 +231,10 @@
     if (currentCount) currentCount.hidden = !open;
     var threshold = Number(info.sessionThreshold) || 20;
     setText('courseSignupLead', open
-      ? '每天三场，每天约 1 小时、连续 5 天，选一个适合你的时间；每个场次报满 ' + threshold +
+      ? '每天三场，每天 1-2 小时、连续 5 天，选一个适合你的时间；每个场次报满 ' + threshold +
         ' 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。'
       : '报名还未开启，请稍后再来。');
-    setText('coursePaidCount', String(Number(info.paidCount) || 0));
+    setText('coursePaidCount', String(sessionPaidTotal()));
     setText('courseCumulative', String(Number(info.cumulative) || 0));
     setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
     setText('courseNextPrice', fmtPrice(info.nextPrice));

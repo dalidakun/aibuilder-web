@@ -11,10 +11,12 @@
 const assert = require("assert");
 const Module = require("module");
 const {
+  COURSE_STARTING_PAID,
   COURSE_SESSIONS,
   COURSE_SESSION_THRESHOLD,
   courseDateKey,
   courseNextMondayKey,
+  courseIsPaidStatus,
   courseSessionByKey,
   courseSessionStats,
 } = require("../cloudfunctions/api/course-config.js");
@@ -202,7 +204,7 @@ function testConfig() {
       ["afternoon", "下午场次", "15:00", "16:00"],
       ["evening", "晚上场次", "19:00", "20:00"],
     ],
-    "早上 9 点、下午 15 点、晚上 19 点，各约一小时"
+    "早上 9 点、下午 15 点、晚上 19 点，每天 1-2 小时、连续 5 天"
   );
   assert.strictEqual(courseSessionByKey("morning").label, "早上场次");
   assert.strictEqual(courseSessionByKey("noon"), null, "未知场次不算合法");
@@ -315,6 +317,17 @@ function testConfig() {
   legacy.push({ ...row(19), paidAt: 0, updatedAt: 0, createdAt: Date.UTC(2026, 11, 24, 2, 0, 0) });
   stats = courseSessionStats(legacy, mondayMorning);
   assert.strictEqual(stats[0].startDate, "2026-12-28", "旧数据没有 paidAt 时用 createdAt 兜底");
+
+  // 旧状态 confirmed 在后台同样显示为「已付费」，场次进度也照常计入。
+  stats = courseSessionStats(
+    [row(0), { ...row(1), status: "confirmed" }, { ...row(2), status: "pending" }],
+    mondayMorning
+  );
+  assert.strictEqual(stats[0].paidCount, 2, "paid 和旧状态 confirmed 都算已付费");
+  assert.strictEqual(courseIsPaidStatus("paid"), true);
+  assert.strictEqual(courseIsPaidStatus("confirmed"), true);
+  assert.strictEqual(courseIsPaidStatus("pending"), false);
+  assert.strictEqual(courseIsPaidStatus("cancelled"), false);
 }
 
 // ───────────────────────── courseInfo / courseSignup 测试 ─────────────────────────
@@ -393,6 +406,12 @@ async function testCourseApi() {
     const row = byPhone(phone);
     await db.collection("courseSignups").doc(row._id).update({ status: "paid", paidAt });
   };
+  // 当前报名人数必须始终等于三个场次已付费人数之和。
+  const assertCurrentCount = (r) => {
+    const total = r.sessions.reduce((sum, s) => sum + (Number(s.paidCount) || 0), 0);
+    assert.strictEqual(r.paidCount, total, "当前报名人数 = 三个场次已付费人数合计");
+    return total;
+  };
 
   // 早场先付 19 人：未满，没有开课日期。
   const base = Date.now() - 3 * 3600 * 1000;
@@ -406,6 +425,12 @@ async function testCourseApi() {
   assert.strictEqual(res.sessions[0].filled, false);
   assert.strictEqual(res.sessions[0].startDate, "");
   assert.strictEqual(res.paidCount, 19, "全局已付费人数照常统计");
+  assertCurrentCount(res);
+  assert.strictEqual(
+    res.cumulative,
+    COURSE_STARTING_PAID + 19,
+    "累计报名人数 = 历史 37 人 + 全部已付费 19 人"
+  );
 
   // 下午场 3 人已付费：各自独立，早场还是 19 人。
   for (let i = 21; i <= 23; i += 1) {
@@ -417,6 +442,13 @@ async function testCourseApi() {
   assert.strictEqual(res.sessions[1].filled, false);
   assert.strictEqual(res.sessions[1].startDate, "");
   assert.strictEqual(res.sessions[2].paidCount, 0, "晚场还没人付费");
+  assert.strictEqual(res.paidCount, 22, "全局已付费人数合并所有场次");
+  assertCurrentCount(res);
+  assert.strictEqual(
+    res.cumulative,
+    COURSE_STARTING_PAID + 22,
+    "累计报名人数不分场次：早场 19 + 下午场 3 都要计入"
+  );
 
   // 早场第 20 人付费（报满）：之后的下一个周一开课。
   const t20 = base + 20 * 60000;
@@ -431,6 +463,12 @@ async function testCourseApi() {
   assert.strictEqual(morning.started, expectedStart <= courseDateKey(Date.now()));
   assert.strictEqual(res.sessions[1].paidCount, 3, "下午场不受早场报满影响");
   assert.strictEqual(res.paidCount, 23);
+  assertCurrentCount(res);
+  assert.strictEqual(
+    res.cumulative,
+    COURSE_STARTING_PAID + 23,
+    "累计报名人数继续把三个场次的已付费报名合并计算"
+  );
 
   // 第 21 个早场报名：报名时已经选了早场；变成已付费后仍算早场，开课日期不变。
   res = await callMain(signupBody(25, "morning"));
@@ -441,6 +479,30 @@ async function testCourseApi() {
   res = await callMain({ action: "courseInfo" });
   assert.strictEqual(res.sessions[0].paidCount, 21);
   assert.strictEqual(res.sessions[0].startDate, expectedStart, "第 21 人不会改变已确定的开课日期");
+  assert.strictEqual(res.paidCount, 24);
+  assertCurrentCount(res);
+  assert.strictEqual(res.cumulative, COURSE_STARTING_PAID + 24, "第 21 个早场已付费同样计入累计");
+
+  // 累计人数不分场次：管理员清空 / 改场次不影响累计人数；
+  // 但当前报名人数只看三个场次的已付费合计，没有场次的已付费报名不计入。
+  const afternoonRow = byPhone("13800000021");
+  await db.collection("courseSignups").doc(afternoonRow._id).update({ session: "" });
+  res = await callMain({ action: "courseInfo" });
+  assert.strictEqual(res.paidCount, 23, "当前报名人数不含没有场次的已付费报名");
+  assert.strictEqual(assertCurrentCount(res), 23, "清空场次后当前报名人数随场次合计减少");
+  assert.strictEqual(res.cumulative, COURSE_STARTING_PAID + 24, "没有场次也照样计入累计报名人数");
+  assert.strictEqual(res.sessions[1].paidCount, 2, "未选场次只影响该场次的进度");
+  await db.collection("courseSignups").doc(afternoonRow._id).update({ session: "afternoon" });
+
+  // 旧数据里的 confirmed 状态在后台也显示为「已付费」，同样计入累计与场次进度。
+  const morningRow = byPhone("13800000025");
+  await db.collection("courseSignups").doc(morningRow._id).update({ status: "confirmed" });
+  res = await callMain({ action: "courseInfo" });
+  assert.strictEqual(res.paidCount, 24, "confirmed 视同已付费计入全局");
+  assertCurrentCount(res);
+  assert.strictEqual(res.cumulative, COURSE_STARTING_PAID + 24, "confirmed 视同已付费计入累计");
+  assert.strictEqual(res.sessions[0].paidCount, 21, "confirmed 视同已付费计入场次进度");
+  await db.collection("courseSignups").doc(morningRow._id).update({ status: "paid" });
 
   // 管理员关闭报名后，不能再报名（已有功能回归）。
   await db.collection("courseRegistration").doc("global").set({ open: false, updatedAt: Date.now() });

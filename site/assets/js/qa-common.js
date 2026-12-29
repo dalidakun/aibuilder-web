@@ -36,6 +36,16 @@
     return 'detail.html?id=' + encodeURIComponent(id);
   }
 
+  /** 用户主页链接：头像用 uid；帖子正文里的 @姓名 用 name（后端兼容老师别名与前缀写法）。 */
+  function userHrefByUid(uid) {
+    return (C.CFG.rel || '') + 'questions/user.html?uid=' + encodeURIComponent(String(uid || ''));
+  }
+
+  function userHrefByName(name) {
+    return (C.CFG.rel || '') + 'questions/user.html?name=' +
+      encodeURIComponent(String(name || '').replace(/^@+/, '').trim());
+  }
+
   function fmtWhen(ts) {
     var n = Number(ts) || 0;
     if (!n) return '';
@@ -359,6 +369,7 @@
     var seq = 0;
     var blocks = [{ id: 'blk' + (++seq), type: 'text', text: '' }];
     var busy = false;
+    var busyAction = '';
     var activeId = blocks[0].id;
     var placeholderText = opts.placeholder || '';
     var draftKey = opts.draftKey || '';
@@ -395,13 +406,21 @@
     full.setAttribute('aria-pressed', 'false');
     full.title = '全屏输入';
     full.innerHTML = ICON_FULL;
-    var submit = h('button', 'acc-btn acc-btn--primary qa-composer__submit', opts.submitLabel || '发布');
+    var submitClass = opts.submitClass || 'acc-btn--primary';
+    var submit = h('button', 'acc-btn ' + submitClass + ' qa-composer__submit', opts.submitLabel || '发布');
     submit.type = 'button';
+    var altLabel = String(opts.altSubmitLabel || '');
+    var altSubmit = null;
+    if (altLabel && typeof opts.onAltSubmit === 'function') {
+      altSubmit = h('button', 'acc-btn ' + (opts.altSubmitClass || 'acc-btn--primary') + ' qa-composer__ask', altLabel);
+      altSubmit.type = 'button';
+    }
     tools.appendChild(file);
     tools.appendChild(pick);
     tools.appendChild(hint);
     tools.appendChild(full);
     tools.appendChild(submit);
+    if (altSubmit) tools.appendChild(altSubmit);
     el.appendChild(tools);
 
     function textBlockById(id) {
@@ -473,7 +492,15 @@
         ? '已添加 ' + n + '/3 张 · 点击图片可放大'
         : '可直接粘贴截图 · 最多 3 张';
       submit.disabled = busy;
-      submit.textContent = busy ? (opts.busyLabel || '发布中…') : (opts.submitLabel || '发布');
+      submit.textContent = busy && busyAction !== 'alt'
+        ? (opts.busyLabel || '发布中…')
+        : (opts.submitLabel || '发布');
+      if (altSubmit) {
+        altSubmit.disabled = busy;
+        altSubmit.textContent = busy && busyAction === 'alt'
+          ? (opts.altBusyLabel || (altLabel + '中…'))
+          : altLabel;
+      }
       Array.prototype.forEach.call(editor.querySelectorAll('.qa-composer__seg'), function (ta) {
         ta.disabled = busy;
       });
@@ -881,8 +908,9 @@
       }
     });
 
-    function setBusy(v) {
+    function setBusy(v, action) {
       busy = !!v;
+      busyAction = busy ? String(action || '') : '';
       updateTools();
     }
 
@@ -908,7 +936,7 @@
       try { target.focus(); } catch (e) {}
     }
 
-    function submitNow() {
+    function runSubmit(action) {
       if (busy) return;
       var data = collectBlocks();
       if (!data.length) {
@@ -916,9 +944,11 @@
         focus();
         return;
       }
-      setBusy(true);
+      setBusy(true, action);
       Promise.resolve()
-        .then(function () { return opts.onSubmit(data); })
+        .then(function () {
+          return action === 'alt' ? opts.onAltSubmit(data) : opts.onSubmit(data);
+        })
         .then(function () { setBusy(false); })
         .catch(function (e) {
           setBusy(false);
@@ -926,7 +956,11 @@
         });
     }
 
+    function submitNow() { runSubmit('submit'); }
     submit.addEventListener('click', submitNow);
+    if (altSubmit) {
+      altSubmit.addEventListener('click', function () { runSubmit('alt'); });
+    }
     full.addEventListener('click', function () { setFullscreen(!fullscreen); });
     el.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && fullscreen) {
@@ -971,6 +1005,7 @@
       setPlaceholder: function (text) {
         placeholderText = text || '';
         applyPlaceholders();
+        autoGrowAll();
       }
     };
   }
@@ -978,22 +1013,33 @@
   // 成功后自动清空，再交给页面（列表页跳详情，详情页刷新回复链）。
   function composer(opts) {
     var raw = opts.onSubmit;
+    var rawAlt = opts.onAltSubmit;
     var comp;
-    comp = createComposer(Object.assign({}, opts, {
+    var wrapped = Object.assign({}, opts, {
       onSubmit: function (blocks) {
         return Promise.resolve(raw(blocks)).then(function (res) {
           comp.clear();
           return res;
         });
       }
-    }));
+    });
+    if (typeof rawAlt === 'function') {
+      wrapped.onAltSubmit = function (blocks) {
+        return Promise.resolve(rawAlt(blocks)).then(function (res) {
+          comp.clear();
+          return res;
+        });
+      };
+    }
+    comp = createComposer(wrapped);
     return comp;
   }
 
   // ---------------------------------------------------------------- 缠学社区：帖子 / 标签 / 回复链
 
   // $股票：$ 后直到空白 / 标点；#话题：# 后直到空白 / 标点（和 App 的标记规则一致）
-  var TAG_RE = /(\$[^\s#$，。！？,;:!?（）()@\[\]]+)|(#([^\s#，。！？,;:!?（）()]+))/g;
+  // $股票 / #话题 / @姓名（@姓名 与云函数 mentionTokens 的字符范围一致）。
+  var TAG_RE = /(\$[^\s#$，。！？,;:!?（）()@\[\]]+)|(#([^\s#，。！？,;:!?（）()]+))|([@＠]([A-Za-z0-9_\u4e00-\u9fa5]{2,}))/g;
   var BEFORE_RE = /[0-9A-Za-z\u4e00-\u9fa5]/;
 
   function tagHref(type, name) {
@@ -1036,6 +1082,20 @@
         ta.textContent = m[2];
         ta.title = '查看 #' + tname + ' 的相关讨论';
         el.appendChild(ta);
+      } else if (m[4]) {
+        var beforeMention = m.index > 0 ? text.charAt(m.index - 1) : '';
+        if (beforeMention && /[A-Za-z0-9_]/.test(beforeMention)) {
+          // 邮箱等 a@b 不算 @用户。
+          el.appendChild(document.createTextNode(m[4]));
+        } else {
+          var mentionName = m[5];
+          var ma = document.createElement('a');
+          ma.className = 'qa-mention';
+          ma.href = userHrefByName(mentionName);
+          ma.textContent = m[4];
+          ma.title = '查看 @' + mentionName + ' 的主页';
+          el.appendChild(ma);
+        }
       }
       last = TAG_RE.lastIndex;
     }
@@ -1070,15 +1130,26 @@
           type = 'stock';
         } else if (m[2]) {
           type = 'topic';
+        } else if (m[4]) {
+          var beforeMention = m.index > 0 ? text.charAt(m.index - 1) : '';
+          if (beforeMention && /[A-Za-z0-9_]/.test(beforeMention)) continue;
+          type = 'mention';
         }
         if (!type) continue;
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        var name = (type === 'stock' ? m[1] : m[2]).slice(1);
+        var name = type === 'mention' ? m[5] : (type === 'stock' ? m[1] : m[2]).slice(1);
         var a = document.createElement('a');
-        a.className = 'qa-hashtag qa-hashtag--' + type;
-        a.href = tagHref(type, name);
-        a.textContent = type === 'stock' ? m[1] : m[2];
-        a.title = '查看 ' + (type === 'stock' ? '$' : '#') + name + ' 的相关讨论';
+        if (type === 'mention') {
+          a.className = 'qa-mention';
+          a.href = userHrefByName(name);
+          a.textContent = m[4];
+          a.title = '查看 @' + name + ' 的主页';
+        } else {
+          a.className = 'qa-hashtag qa-hashtag--' + type;
+          a.href = tagHref(type, name);
+          a.textContent = type === 'stock' ? m[1] : m[2];
+          a.title = '查看 ' + (type === 'stock' ? '$' : '#') + name + ' 的相关讨论';
+        }
         frag.appendChild(a);
         last = TAG_RE.lastIndex;
         changed = true;
@@ -1171,7 +1242,28 @@
     img.src = item.authorAvatar || ((C.CFG.rel || '') + 'assets/icon.png');
     img.loading = 'lazy';
     img.decoding = 'async';
-    return img;
+    var link = document.createElement('a');
+    link.className = 'qa-avatar-link';
+    link.href = item.authorUid
+      ? userHrefByUid(item.authorUid)
+      : userHrefByName(who.name || item.authorName || '');
+    link.title = '查看 ' + who.name + ' 的主页';
+    link.setAttribute('aria-label', '查看 ' + who.name + ' 的主页');
+    link.appendChild(img);
+    return link;
+  }
+
+  /** 头像右侧的姓名：同样链接到该用户主页，点击范围更大。 */
+  function authorNameNode(item, extraClass) {
+    var who = C.userMeta(item.authorUid, item.authorName, item.authorRole);
+    var link = document.createElement('a');
+    link.className = 'qa-node__name qa-author-link' + (extraClass ? ' ' + extraClass : '');
+    link.href = item.authorUid
+      ? userHrefByUid(item.authorUid)
+      : userHrefByName(who.name || item.authorName || '');
+    link.title = '查看 ' + who.name + ' 的主页';
+    link.textContent = who.name;
+    return link;
   }
 
   function roleTag(meta) {
@@ -1180,6 +1272,7 @@
 
   var STAT_ICON_REPLY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7.1L3.5 20l1.5-4.2A8 8 0 1 1 20 11.5Z"/></svg>';
   var STAT_ICON_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+  var STAT_ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M5 13.5v4.2A1.3 1.3 0 0 0 6.3 19h11.4a1.3 1.3 0 0 0 1.3-1.3v-4.2"/></svg>';
 
   /** 指标改用图标 + 数字（不显示「回复 / 浏览」文字）；aria-label 保留读屏语义。 */
   function statSpan(kind, count, asButton) {
@@ -1190,6 +1283,18 @@
     el.innerHTML = (kind === 'reply' ? STAT_ICON_REPLY : STAT_ICON_VIEW) + '<span class="qa-feed-stat__num"></span>';
     el.querySelector('.qa-feed-stat__num').textContent = String(Number(count) || 0);
     return el;
+  }
+
+  /** 帖子指标里的「分享」按钮：点击弹出微信分享二维码。 */
+  function shareButton(id) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'qa-feed-stat qa-feed-share-trigger';
+    btn.setAttribute('data-share-id', String(id || ''));
+    btn.setAttribute('aria-label', '分享到微信');
+    btn.title = '分享到微信';
+    btn.innerHTML = STAT_ICON_SHARE + '<span class="qa-share-label">分享</span>';
+    return btn;
   }
 
   var FEED_TEXT_LIMIT = 100;
@@ -1291,7 +1396,7 @@
     var body = h('div', 'qa-feed-body');
     var head = h('div', 'qa-node__head');
     var who = C.userMeta(q.authorUid, q.authorName, q.authorRole);
-    head.appendChild(h('b', 'qa-node__name', who.name));
+    head.appendChild(authorNameNode(q));
     head.appendChild(roleTag(who));
     head.appendChild(timeEl(q.createdAt));
     body.appendChild(head);
@@ -1332,6 +1437,7 @@
     replyStat.setAttribute('aria-label', '回复 ' + (Number(q.replyCount) || 0) + ' 条，打开回复输入框');
     stats.appendChild(replyStat);
     stats.appendChild(statSpan('view', q.viewCount));
+    stats.appendChild(shareButton(q.id));
     body.appendChild(stats);
 
     card.appendChild(body);
@@ -1365,7 +1471,7 @@
     var head = h('div', 'qa-node__head');
     head.appendChild(avatarNode(q, 'qa-avatar--root'));
     var who = C.userMeta(q.authorUid, q.authorName, q.authorRole);
-    head.appendChild(h('b', 'qa-node__name', who.name));
+    head.appendChild(authorNameNode(q));
     head.appendChild(roleTag(who));
     head.appendChild(timeEl(q.createdAt));
     body.appendChild(head);
@@ -1387,6 +1493,7 @@
     var viewStat = statSpan('view', q.viewCount);
     viewStat.classList.add('qa-view-count');
     foot.appendChild(viewStat);
+    foot.appendChild(shareButton(q.id));
     var actions = h('span', 'qa-node__actions');
     var replyA = h('a', 'qa-node__reply', '回复');
     replyA.href = detailHref(q.id) + '#replyForm';
@@ -1415,7 +1522,7 @@
 
     var body = h('div', 'qa-node__body');
     var head = h('div', 'qa-node__head');
-    head.appendChild(h('b', 'qa-node__name', who.name));
+    head.appendChild(authorNameNode(r));
     head.appendChild(roleTag(who));
     var pid = String(r.parentId || '');
     if (pid) {
@@ -1540,6 +1647,167 @@
     return thread;
   }
 
+  // ---------------------------------------------------------------- 帖子分享到微信
+
+  var shareModal = null;
+  var shareLastFocus = null;
+
+  /** 帖子公开链接：统一指向 /questions/detail.html?id=<帖子 id>。 */
+  function postShareUrl(id) {
+    var rel = C.CFG.rel || '';
+    try {
+      return new URL(rel + 'questions/detail.html?id=' + encodeURIComponent(String(id || '')), window.location.href).href;
+    } catch (e) {
+      return 'https://aibuilder.top/questions/detail.html?id=' + encodeURIComponent(String(id || ''));
+    }
+  }
+
+  function copyShareUrl(text, input) {
+    function done() {
+      try { C.toast('链接已复制'); } catch (e) {}
+    }
+    function fallback() {
+      try {
+        if (input) {
+          input.focus();
+          input.select();
+        }
+        if (document.execCommand('copy')) done();
+        else if (input) C.toast('请长按链接复制');
+      } catch (e) {
+        if (input) C.toast('请长按链接复制');
+      }
+    }
+    if (window.navigator && window.navigator.clipboard && window.navigator.clipboard.writeText) {
+      window.navigator.clipboard.writeText(text).then(done, fallback);
+      return;
+    }
+    fallback();
+  }
+
+  function ensureShareModal() {
+    if (shareModal) return shareModal;
+    var modal = h('div', 'qa-share-modal');
+    modal.id = 'qaShareModal';
+    modal.hidden = true;
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'qaShareTitle');
+
+    var box = h('div', 'qa-share-modal__box');
+    var close = h('button', 'qa-share-modal__close', '×');
+    close.type = 'button';
+    close.id = 'qaShareClose';
+    close.setAttribute('aria-label', '关闭分享');
+    close.title = '关闭';
+    box.appendChild(close);
+
+    var title = h('h3', 'qa-share-modal__title', '分享到微信');
+    title.id = 'qaShareTitle';
+    box.appendChild(title);
+    box.appendChild(h('p', 'qa-share-modal__hint', '扫二维码，或复制链接发到微信。'));
+
+    var qr = document.createElement('img');
+    qr.className = 'qa-share-modal__qr';
+    qr.id = 'qaShareQr';
+    qr.alt = '分享二维码';
+    qr.width = 200;
+    qr.height = 200;
+    box.appendChild(qr);
+
+    var input = document.createElement('input');
+    input.className = 'qa-share-modal__url';
+    input.id = 'qaShareUrl';
+    input.type = 'text';
+    input.readOnly = true;
+    input.setAttribute('aria-label', '帖子链接');
+    box.appendChild(input);
+
+    var actions = h('div', 'qa-share-modal__actions');
+    var copy = h('button', 'acc-btn acc-btn--primary qa-share-modal__copy', '复制链接');
+    copy.type = 'button';
+    copy.id = 'qaShareCopy';
+    actions.appendChild(copy);
+    box.appendChild(actions);
+    modal.appendChild(box);
+
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closePostShare();
+    });
+    close.addEventListener('click', closePostShare);
+    copy.addEventListener('click', function () {
+      copyShareUrl(String(input.value || ''), input);
+    });
+    document.body.appendChild(modal);
+    shareModal = modal;
+    return modal;
+  }
+
+  function openPostShare(id) {
+    var postId = String(id || '');
+    if (!postId) return;
+    var modal = ensureShareModal();
+    var url = postShareUrl(postId);
+    var input = modal.querySelector('#qaShareUrl');
+    var qr = modal.querySelector('#qaShareQr');
+    if (input) input.value = url;
+    if (qr) {
+      qr.removeAttribute('src');
+      try {
+        if (window.qrcode) {
+          var code = window.qrcode(0, 'M');
+          code.addData(url);
+          code.make();
+          qr.src = code.createDataURL(5, 8);
+        }
+      } catch (e) {}
+    }
+    shareLastFocus = document.activeElement;
+    modal.hidden = false;
+    window.setTimeout(function () {
+      var copy = modal.querySelector('#qaShareCopy');
+      if (copy) { try { copy.focus(); } catch (e) {} }
+    }, 0);
+  }
+
+  function closePostShare() {
+    if (!shareModal || shareModal.hidden) return;
+    shareModal.hidden = true;
+    var prev = shareLastFocus;
+    shareLastFocus = null;
+    if (prev && document.body.contains(prev)) {
+      try { prev.focus(); } catch (e) {}
+    }
+  }
+
+  /** 捕获阶段处理「分享」按钮：不会触发帖子卡片的进详情点击。 */
+  function installShareTrigger() {
+    if (document.__qaShareTrigger) return;
+    document.__qaShareTrigger = true;
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      var btn = e.target.closest('.qa-feed-share-trigger');
+      if (!btn) return;
+      var id = btn.getAttribute('data-share-id') || '';
+      if (!id) {
+        var card = btn.closest('[data-id]');
+        if (card) id = card.getAttribute('data-id') || '';
+      }
+      if (!id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPostShare(id);
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && shareModal && !shareModal.hidden) {
+        e.preventDefault();
+        closePostShare();
+      }
+    });
+  }
+
+  installShareTrigger();
+
   window.QaCommon = {
     MAX_IMAGES: MAX_IMAGES,
     h: h,
@@ -1556,6 +1824,11 @@
     createComposer: createComposer,
     composer: composer,
     tagHref: tagHref,
+    userHrefByUid: userHrefByUid,
+    userHrefByName: userHrefByName,
+    postShareUrl: postShareUrl,
+    openPostShare: openPostShare,
+    closePostShare: closePostShare,
     appendRichText: appendRichText,
     appendContentBlocks: appendContentBlocks,
     renderFeedPost: renderFeedPost,

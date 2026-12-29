@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="page-qa-doc">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用户主页 · 缠学社区 · {{SITE_NAME}}</title>
+<meta name="description" content="缠学社区用户主页：只显示该用户发布的帖子和分享到社区的笔记。">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#E9DFC7">
+<link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/qa.css?v={{ASSET_VER}}">
+</head>
+<body class="page-account page-qa page-community page-qa-user">
+<a class="skip-link" href="#qaMain">跳到主要内容</a>
+
+{{SITE_NAV}}
+
+<main class="account-main" id="qaMain">
+  <div class="account-wrap">
+    <h1 class="sr-only">用户主页</h1>
+
+    <section class="qa-access-gate qa-access-gate--detail" id="communityGate" aria-labelledby="communityGateTitle" hidden>
+      <div class="qa-access-gate__box">
+        <h2 class="qa-access-gate__title" id="communityGateTitle">你还未登录</h2>
+        <p class="qa-access-gate__text" id="communityGateText">请登录成员账号后查看缠学社区内容。</p>
+        <a class="acc-btn acc-btn--primary" id="communityGateLogin" href="../account/index.html?next=user" hidden>去登录</a>
+      </div>
+    </section>
+
+    <p class="qa-empty qa-user-error" id="userError" hidden></p>
+
+    <div class="qa-user" id="userContent" hidden>
+      <div class="qa-user-toolbar">
+        <div class="qa-sort" id="userTabs" role="tablist" aria-label="用户内容分类">
+          <button type="button" class="qa-sort__btn is-on" data-tab="all" role="tab" aria-selected="true">全部<span class="qa-user-tab__count" data-count="all"></span></button>
+          <button type="button" class="qa-sort__btn" data-tab="posts" role="tab" aria-selected="false">帖子<span class="qa-user-tab__count" data-count="posts"></span></button>
+          <button type="button" class="qa-sort__btn" data-tab="notes" role="tab" aria-selected="false">笔记<span class="qa-user-tab__count" data-count="notes"></span></button>
+        </div>
+        <button type="button" class="qa-refresh-btn" id="userRefresh" aria-label="刷新" title="刷新">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.8L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.8L20 15"/><path d="M20 20v-5h-5"/></svg>
+        </button>
+      </div>
+
+      <div class="qa-feed" id="userList">
+        <p class="qa-empty">正在加载内容…</p>
+      </div>
+      <div class="qa-more-wrap">
+        <button type="button" class="acc-btn acc-btn--ghost qa-more" id="userMore" hidden>加载更多</button>
+      </div>
+      <p class="qa-list-note" id="userNote" hidden></p>
+    </div>
+  </div>
+</main>
+
+<div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
+
+<script>
+  window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
+</script>
+<script src="{{REL}}assets/js/qrcode.min.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/qa-common.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/question-user.js?v={{ASSET_VER}}"></script>
+</body>
+</html>

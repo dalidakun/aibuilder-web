@@ -237,7 +237,8 @@ html.course-page body::-webkit-scrollbar {
 
 .course-benefit p {
   color: var(--text);
-  font-size: 15px;
+  /* 三列较窄时随视口略缩小，保证「线上陪跑 1 年的服务期限，」不被折成三行。 */
+  font-size: clamp(13.5px, 1.82vw, 15px);
   font-weight: 600;
   line-height: 1.75;
 }
@@ -744,6 +745,27 @@ html.course-page body::-webkit-scrollbar {
   line-height: 1.65;
 }
 
+.course-mode__head p .course-mode__highlight {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--tint-bg);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+@media (min-width: 761px) {
+  .course-mode__head p .course-mode__highlight {
+    white-space: nowrap;
+  }
+}
+
 .course-mode__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -866,6 +888,10 @@ p.course-mode__promise {
 
   .course-benefit {
     padding: 14px 16px;
+  }
+
+  .course-benefit p {
+    font-size: 15px;
   }
 
   .course-sessions__grid {

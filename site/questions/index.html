@@ -51,6 +51,8 @@
             <button type="button" class="qa-sort__btn is-on" data-sort="all" aria-pressed="true">全部</button>
             <button type="button" class="qa-sort__btn" data-sort="latest" aria-pressed="false">最新</button>
             <button type="button" class="qa-sort__btn" data-sort="hot" aria-pressed="false">最热</button>
+            <button type="button" class="qa-sort__btn" data-sort="teacher" aria-pressed="false">老师</button>
+            <button type="button" class="qa-sort__btn qa-sort__add" id="sortAddBtn" aria-label="添加自定义选项" title="添加人物或股票选项">添加+</button>
           </div>
           <button type="button" class="qa-refresh-btn" id="refreshBtn" aria-label="刷新" title="刷新">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.8L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.8L20 15"/><path d="M20 20v-5h-5"/></svg>
@@ -91,9 +93,31 @@
   </section>
 </div>
 
+<dialog id="sortAddDialog" class="qa-add-dialog" aria-labelledby="sortAddTitle">
+  <form id="sortAddForm" class="qa-add-dialog__body" novalidate>
+    <h2 id="sortAddTitle" class="qa-add-dialog__title">添加选项</h2>
+    <div class="qa-add-dialog__types" role="radiogroup" aria-label="要添加的类型">
+      <label class="qa-add-dialog__type"><input type="radio" name="sortAddType" value="person" checked><span>人物</span></label>
+      <label class="qa-add-dialog__type"><input type="radio" name="sortAddType" value="stock"><span>股票</span></label>
+    </div>
+    <label class="qa-add-dialog__label" id="sortAddLabel" for="sortAddInput">人物姓名</label>
+    <input id="sortAddInput" class="qa-add-dialog__input" type="text" maxlength="50" autocomplete="off" spellcheck="false" placeholder="输入姓名">
+    <p class="qa-add-dialog__msg" id="sortAddMsg" role="alert" hidden></p>
+    <div id="sortAddExistingWrap" class="qa-add-dialog__existing" hidden>
+      <p class="qa-add-dialog__sub">已添加的选项</p>
+      <div id="sortAddExisting" class="qa-add-dialog__chips"></div>
+    </div>
+    <div class="qa-add-dialog__actions">
+      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="sortAddCancel">取消</button>
+      <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="sortAddOk">添加</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
   window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
 </script>
+<script src="{{REL}}assets/js/qrcode.min.js?v={{ASSET_VER}}"></script>
 <script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
 <script src="{{REL}}assets/js/qa-common.js?v={{ASSET_VER}}"></script>
 <script src="{{REL}}assets/js/questions.js?v={{ASSET_VER}}"></script>

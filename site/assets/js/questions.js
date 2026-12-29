@@ -1,5 +1,5 @@
 /* 缠学社区列表页（/questions/）：
- * 顶部一个图文输入框 + 帖子流（全部 / 最新 / 最热 切换）；卡片点击进详情，回复图标从底部弹层直接回复。
+ * 顶部一个图文输入框 + 帖子流（全部 / 最新 / 最热 / 老师 切换）；卡片点击进详情，回复图标从底部弹层直接回复。
  * 参考 App 的菩提空间，但不显示话题 / 推荐 / 关注等 App 顶部栏目。 */
 (function () {
   'use strict';
@@ -7,8 +7,15 @@
   var C = window.AccountCommon;
   var Q = window.QaCommon;
   var $ = function (id) { return document.getElementById(id); };
-  var ASK_PLACEHOLDER = '请在这里提问或者发帖，擅用$股票和#话题，方便查看';
+  var ASK_PLACEHOLDER = [
+    '输入$股票名称，进入股票聚焦',
+    '输入@姓名，可提及某人',
+    '输入#话题，进入讨论'
+  ].join('\n');
   var FILTER_PLACEHOLDER = '请在这里输入内容';
+  var CUSTOM_TABS_KEY_PREFIX = 'huideng.qa.customTabs.v1.';
+  var CUSTOM_TABS_MAX = 12;
+  var STOCK_NAME_RE = /^[^\s#$＄，。！？,;:!?（）()@\[\]]+$/;
 
   var S = {
     items: [],
@@ -19,6 +26,8 @@
     composer: null,
     filter: null,
     sort: 'all',
+    customTabs: [],
+    custom: null,
     hot: { stocks: [], topics: [] },
     justPostedId: ''
   };
@@ -52,16 +61,69 @@
     var sort = query('sort');
     if (sort === 'hot') return 'hot';
     if (sort === 'latest') return 'latest';
+    if (sort === 'teacher') return 'teacher';
     return 'all';
+  }
+
+  function customTabsKey() {
+    return CUSTOM_TABS_KEY_PREFIX + encodeURIComponent(C.readLS(C.USER_KEY) || '');
+  }
+
+  function readCustomTabs() {
+    var raw = C.readLS(customTabsKey());
+    if (!raw) return [];
+    try {
+      var list = JSON.parse(raw);
+      if (!Array.isArray(list)) return [];
+      var out = [];
+      var seen = {};
+      list.forEach(function (item) {
+        if (!item || typeof item !== 'object') return;
+        var entry = null;
+        if (item.type === 'person' && item.uid) {
+          var uid = String(item.uid).trim().slice(0, 128);
+          var label = String(item.label || item.name || '').trim().slice(0, 30);
+          if (uid && label) entry = { id: 'person:' + uid, type: 'person', uid: uid, label: label };
+        } else if (item.type === 'stock' && item.name) {
+          var name = String(item.name).replace(/^[$＄]+/, '').trim().slice(0, 24);
+          if (name && STOCK_NAME_RE.test(name)) entry = { id: 'stock:' + name, type: 'stock', name: name, label: '$' + name };
+        }
+        if (!entry || seen[entry.id]) return;
+        seen[entry.id] = true;
+        out.push(entry);
+      });
+      return out.slice(0, CUSTOM_TABS_MAX);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveCustomTabs() {
+    C.writeLS(customTabsKey(), JSON.stringify(S.customTabs));
+  }
+
+  function customTabById(id) {
+    for (var i = 0; i < S.customTabs.length; i += 1) {
+      if (S.customTabs[i].id === id) return S.customTabs[i];
+    }
+    return null;
   }
 
   function readFilterAndSortUrl() {
     try {
       var p = new URLSearchParams(window.location.search);
-      if (S.filter) p.set(S.filter.type, S.filter.name);
-      else { p.delete('topic'); p.delete('stock'); }
-      if (S.sort === 'all') p.delete('sort');
-      else p.set('sort', S.sort);
+      if (S.custom) {
+        p.set('tab', S.custom.id);
+        p.delete('sort');
+        p.delete('topic');
+        p.delete('stock');
+      } else {
+        p.delete('tab');
+        if (S.filter) p.set(S.filter.type, S.filter.name);
+        else { p.delete('topic'); p.delete('stock'); }
+        if (S.sort === 'all') p.delete('sort');
+        else p.set('sort', S.sort);
+      }
       var qs = p.toString();
       history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
     } catch (e) {}
@@ -77,7 +139,13 @@
     // 点击 $ / # 进入筛选页后，顶部不再重复「正在查看 …」提示；用「全部」按钮可以退出筛选。
     if (bar) bar.hidden = true;
     if (!S.filter) {
-      if (title) title.textContent = '全部帖子';
+      if (title) {
+        title.textContent = S.custom
+          ? (S.custom.type === 'person'
+            ? S.custom.label + ' 的帖子和笔记'
+            : '关于 ' + S.custom.label + ' 的帖子')
+          : (S.sort === 'teacher' ? '老师的帖子和笔记' : '全部帖子');
+      }
       if (S.composer) S.composer.setPlaceholder(ASK_PLACEHOLDER);
       renderHot();
       return;
@@ -190,11 +258,16 @@
     var list = $('qaList');
     list.innerHTML = '';
     if (!S.items.length) {
-      list.appendChild(Q.h(
-        'p',
-        'qa-empty',
-        S.filter ? '这个标签下还没有帖子，来发第一条吧。' : '还没有帖子，来发第一条吧。'
-      ));
+      var emptyText = S.filter ? '这个标签下还没有帖子，来发第一条吧。' : '还没有帖子，来发第一条吧。';
+      if (S.sort === 'teacher') {
+        emptyText = S.filter ? '这个标签下还没有老师的帖子或笔记。' : '老师还没有发帖或分享笔记。';
+      }
+      if (S.custom) {
+        emptyText = S.custom.type === 'stock'
+          ? '还没有关于 ' + S.custom.label + ' 的帖子。'
+          : S.custom.label + ' 还没有发帖或分享笔记。';
+      }
+      list.appendChild(Q.h('p', 'qa-empty', emptyText));
       return;
     }
     S.items.forEach(function (q) {
@@ -218,8 +291,15 @@
       $('moreBtn').hidden = true;
       $('listNote').hidden = true;
     }
-    var params = { offset: reset ? 0 : S.offset, limit: S.limit, sort: S.sort };
-    if (S.filter) params[S.filter.type] = S.filter.name;
+    var params = { offset: reset ? 0 : S.offset, limit: S.limit };
+    if (S.custom) {
+      params.sort = 'latest';
+      if (S.custom.type === 'person') params.authorUid = S.custom.uid;
+      else params.stock = S.custom.name;
+    } else {
+      params.sort = S.sort;
+      if (S.filter) params[S.filter.type] = S.filter.name;
+    }
 
     return C.api('qaList', params).then(function (j) {
       var items = (j && j.items) || [];
@@ -231,8 +311,19 @@
       $('moreBtn').hidden = !(j && j.hasMore);
       $('listNote').hidden = !(S.items.length && !(j && j.hasMore));
       if (j && !j.hasMore && S.items.length) {
-        $('listNote').textContent = '已加载全部 ' + S.total + ' 条帖子 · ' +
-          (S.sort === 'hot' ? '按回复数排序' : (S.sort === 'all' ? '按最近动态排序' : '按发布时间排序'));
+        var orderNote;
+        if (S.custom) {
+          orderNote = '按发布时间排序 · ' + (S.custom.type === 'stock'
+            ? '只显示 ' + S.custom.label + ' 的帖子'
+            : '只显示 ' + S.custom.label + ' 的帖子和笔记');
+        } else {
+          orderNote = S.sort === 'hot'
+            ? '按回复数排序'
+            : (S.sort === 'all'
+              ? '按最近动态排序'
+              : (S.sort === 'teacher' ? '按发布时间排序 · 只显示老师的帖子和笔记' : '按发布时间排序'));
+        }
+        $('listNote').textContent = '已加载全部 ' + S.total + ' 条帖子 · ' + orderNote;
       }
     }).catch(function (e) {
       if (reset) {
@@ -429,65 +520,307 @@
 
   function mountComposer() {
     if (S.composer) return;
+    function send(kind, blocks) {
+      return C.api('qaAsk', { blocks: withFilterTag(blocks), kind: kind }).then(function (j) {
+        // 发帖成功不跳详情、不刷新页面：切回最新、清掉筛选，原地拉回列表（新帖在最上面）。
+        S.filter = null;
+        S.sort = 'latest';
+        S.justPostedId = j.id || '';
+        renderFilterBar();
+        renderSort();
+        readFilterAndSortUrl();
+        renderHot();
+        $('filterClear').href = 'index.html?sort=latest';
+        return load(true).then(function () {
+          loadHot();
+          C.toast(kind === 'question' ? '已提问' : '已发布');
+          var fresh = $('qaList').querySelector('.qa-feed-item.is-new');
+          if (fresh) {
+            try { fresh.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+            window.setTimeout(function () {
+              fresh.classList.remove('is-new');
+              if (S.justPostedId === j.id) S.justPostedId = '';
+            }, 2400);
+          }
+          return j;
+        });
+      });
+    }
     S.composer = Q.composer({
       placeholder: S.filter ? FILTER_PLACEHOLDER : ASK_PLACEHOLDER,
       ariaLabel: '发布内容',
-      submitLabel: '发布',
+      submitLabel: '仅发布',
+      submitClass: 'acc-btn--ghost',
       busyLabel: '发布中…',
+      altSubmitLabel: '提问',
+      altBusyLabel: '提问中…',
       rows: 4,
       draftKey: 'huideng.qa.draft.post.v1.' + encodeURIComponent(C.readLS(C.USER_KEY) || ''),
       onSubmit: function (blocks) {
-        return C.api('qaAsk', { blocks: withFilterTag(blocks) }).then(function (j) {
-          // 发帖成功不跳详情、不刷新页面：切回最新、清掉筛选，原地拉回列表（新帖在最上面）。
-          S.filter = null;
-          S.sort = 'latest';
-          S.justPostedId = j.id || '';
-          renderFilterBar();
-          renderSort();
-          readFilterAndSortUrl();
-          renderHot();
-          $('filterClear').href = 'index.html?sort=latest';
-          return load(true).then(function () {
-            loadHot();
-            C.toast('已发布');
-            var fresh = $('qaList').querySelector('.qa-feed-item.is-new');
-            if (fresh) {
-              try { fresh.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
-              window.setTimeout(function () {
-                fresh.classList.remove('is-new');
-                if (S.justPostedId === j.id) S.justPostedId = '';
-              }, 2400);
-            }
-            return j;
-          });
-        });
-      }
+        return send('post', blocks);
+      },
+      onAltSubmit: function (blocks) {
+        return send('question', blocks);
+      },
     });
     $('composerHost').appendChild(S.composer.el);
   }
 
-  // ---------------------------------------------------------------- 排序（全部 / 最新 / 最热）
+  // ---------------------------------------------------------------- 排序 / 筛选（全部 / 最新 / 最热 / 老师 / 自定义）
 
   function renderSort() {
-    Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
-      var on = b.getAttribute('data-sort') === S.sort;
+    Array.prototype.forEach.call(document.querySelectorAll('#sortTabs .qa-sort__btn[data-sort]'), function (b) {
+      var on = !S.custom && b.getAttribute('data-sort') === S.sort;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#sortTabs .qa-sort__custom'), function (b) {
+      var on = !!(S.custom && b.getAttribute('data-custom-key') === S.custom.id);
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
   function setSort(sort) {
-    var next = sort === 'hot' ? 'hot' : (sort === 'latest' ? 'latest' : 'all');
+    var next = sort === 'hot' ? 'hot' : (sort === 'latest' ? 'latest' : (sort === 'teacher' ? 'teacher' : 'all'));
     var clearFilter = next === 'all' && !!S.filter;
-    if (next === S.sort && !clearFilter) return;
+    var hadCustom = !!S.custom;
+    if (next === S.sort && !clearFilter && !hadCustom) return;
     S.sort = next;
+    S.custom = null;
     if (clearFilter) S.filter = null;
     renderSort();
     readFilterAndSortUrl();
-    if (clearFilter) renderFilterBar();
+    if (clearFilter || hadCustom) renderFilterBar();
+    if (!S.filter) {
+      var title = $('listTitle');
+      if (title) title.textContent = next === 'teacher' ? '老师的帖子和笔记' : '全部帖子';
+    }
     renderHot();
     $('filterClear').href = 'index.html' + (S.sort === 'all' ? '' : '?sort=' + S.sort);
     load(true);
+  }
+
+  function renderCustomTabs() {
+    var host = $('sortTabs');
+    var addBtn = $('sortAddBtn');
+    if (!host || !addBtn) return;
+    Array.prototype.forEach.call(host.querySelectorAll('.qa-sort__custom'), function (b) {
+      if (b.parentNode) b.parentNode.removeChild(b);
+    });
+    S.customTabs.forEach(function (item) {
+      var b = Q.h('button', 'qa-sort__btn qa-sort__custom', item.label);
+      b.type = 'button';
+      b.setAttribute('data-custom-key', item.id);
+      b.setAttribute('aria-pressed', 'false');
+      b.title = item.type === 'stock'
+        ? '只看 ' + item.label + ' 的帖子'
+        : '只看 ' + item.label + ' 的帖子和笔记';
+      b.addEventListener('click', function () { selectCustomTab(item.id); });
+      host.insertBefore(b, addBtn);
+    });
+    renderSort();
+  }
+
+  function selectCustomTab(id) {
+    var item = customTabById(id);
+    if (!item) return;
+    if (S.custom && S.custom.id === id && !S.filter) return;
+    S.custom = item;
+    S.filter = null;
+    renderSort();
+    readFilterAndSortUrl();
+    renderFilterBar();
+    $('filterClear').href = 'index.html';
+    load(true);
+  }
+
+  function removeCustomTab(id) {
+    var item = customTabById(id);
+    if (!item) return;
+    var wasActive = !!(S.custom && S.custom.id === id);
+    S.customTabs = S.customTabs.filter(function (x) { return x.id !== id; });
+    saveCustomTabs();
+    if (wasActive) {
+      S.custom = null;
+      S.sort = 'all';
+      S.filter = null;
+      readFilterAndSortUrl();
+      renderCustomTabs();
+      renderFilterBar();
+      $('filterClear').href = 'index.html';
+      load(true);
+    } else {
+      renderCustomTabs();
+    }
+    renderSortAddExisting();
+    C.toast('已移除「' + item.label + '」');
+  }
+
+  // ---------------------------------------------------------------- 添加自定义选项（人物 / 股票）
+
+  var addBusy = false;
+
+  function sortAddType() {
+    var checked = document.querySelector('#sortAddForm input[name="sortAddType"]:checked');
+    return checked && checked.value === 'stock' ? 'stock' : 'person';
+  }
+
+  function setSortAddMsg(text) {
+    var el = $('sortAddMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+
+  function updateSortAddDialog() {
+    var stock = sortAddType() === 'stock';
+    var label = $('sortAddLabel');
+    var input = $('sortAddInput');
+    if (label) label.textContent = stock ? '股票名称' : '人物姓名';
+    if (input) {
+      input.placeholder = stock ? '输入股票名称，比如 燕京啤酒' : '输入姓名';
+    }
+    setSortAddMsg('');
+  }
+
+  function renderSortAddExisting() {
+    var wrap = $('sortAddExistingWrap');
+    var box = $('sortAddExisting');
+    if (!wrap || !box) return;
+    box.innerHTML = '';
+    wrap.hidden = !S.customTabs.length;
+    S.customTabs.forEach(function (item) {
+      var chip = Q.h('span', 'qa-add-chip');
+      chip.appendChild(Q.h('span', 'qa-add-chip__label', item.label));
+      var del = Q.h('button', 'qa-add-chip__del', '×');
+      del.type = 'button';
+      del.setAttribute('aria-label', '移除 ' + item.label);
+      del.title = '移除 ' + item.label;
+      del.addEventListener('click', function () { removeCustomTab(item.id); });
+      chip.appendChild(del);
+      box.appendChild(chip);
+    });
+  }
+
+  function openSortAddDialog() {
+    var dlg = $('sortAddDialog');
+    if (!dlg) return;
+    var form = $('sortAddForm');
+    if (form && form.reset) form.reset();
+    updateSortAddDialog();
+    renderSortAddExisting();
+    if (typeof dlg.showModal === 'function') {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute('open', '');
+    }
+    window.setTimeout(function () {
+      var input = $('sortAddInput');
+      if (input) {
+        try { input.focus(); } catch (e) {}
+      }
+    }, 20);
+  }
+
+  function closeSortAddDialog() {
+    var dlg = $('sortAddDialog');
+    if (!dlg) return;
+    if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+    else dlg.removeAttribute('open');
+  }
+
+  function addCustomTab(item) {
+    if (!item) return false;
+    if (customTabById(item.id)) {
+      setSortAddMsg('已经添加过「' + item.label + '」了。');
+      return false;
+    }
+    if (S.customTabs.length >= CUSTOM_TABS_MAX) {
+      setSortAddMsg('最多添加 ' + CUSTOM_TABS_MAX + ' 个选项。');
+      return false;
+    }
+    S.customTabs.push(item);
+    saveCustomTabs();
+    renderCustomTabs();
+    renderSortAddExisting();
+    closeSortAddDialog();
+    C.toast('已添加「' + item.label + '」');
+    selectCustomTab(item.id);
+    return true;
+  }
+
+  function submitSortAdd(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (addBusy) return;
+    var type = sortAddType();
+    var input = $('sortAddInput');
+    var raw = input ? String(input.value || '').trim() : '';
+    if (!raw) {
+      setSortAddMsg(type === 'stock' ? '请输入股票名称。' : '请输入人物姓名。');
+      if (input) input.focus();
+      return;
+    }
+    if (type === 'stock') {
+      var name = raw.replace(/^[$＄]+/, '').trim();
+      if (!name || name.length > 24 || !STOCK_NAME_RE.test(name)) {
+        setSortAddMsg('请输入正确的股票名称，比如 燕京啤酒。');
+        if (input) input.focus();
+        return;
+      }
+      addCustomTab({ id: 'stock:' + name, type: 'stock', name: name, label: '$' + name });
+      return;
+    }
+    var userName = raw.replace(/^[@＠]+/, '').trim();
+    if (!userName) {
+      setSortAddMsg('请输入人物姓名。');
+      if (input) input.focus();
+      return;
+    }
+    var okBtn = $('sortAddOk');
+    addBusy = true;
+    if (okBtn) {
+      okBtn.disabled = true;
+      okBtn.textContent = '添加中…';
+    }
+    C.api('qaUserProfile', { name: userName, limit: 1 }).then(function (j) {
+      var user = j && j.user;
+      if (!user || !user.uid) throw { code: 'user_not_found' };
+      var label = String(user.displayName || user.name || userName).trim() || userName;
+      addCustomTab({
+        id: 'person:' + String(user.uid),
+        type: 'person',
+        uid: String(user.uid),
+        label: label
+      });
+    }).catch(function (err) {
+      if (err && err.code === 'user_not_found') setSortAddMsg('没有找到这个用户「' + userName + '」。');
+      else setSortAddMsg(C.msgOf((err && err.code) || '操作失败，请重试'));
+    }).then(function () {
+      addBusy = false;
+      if (okBtn) {
+        okBtn.disabled = false;
+        okBtn.textContent = '添加';
+      }
+    });
+  }
+
+  function initSortAddDialog() {
+    var addBtn = $('sortAddBtn');
+    var form = $('sortAddForm');
+    var cancel = $('sortAddCancel');
+    var dlg = $('sortAddDialog');
+    if (addBtn) addBtn.addEventListener('click', openSortAddDialog);
+    if (form) form.addEventListener('submit', submitSortAdd);
+    if (cancel) cancel.addEventListener('click', closeSortAddDialog);
+    Array.prototype.forEach.call(document.querySelectorAll('#sortAddForm input[name="sortAddType"]'), function (radio) {
+      radio.addEventListener('change', updateSortAddDialog);
+    });
+    if (dlg) {
+      dlg.addEventListener('click', function (e) {
+        if (e.target === dlg) closeSortAddDialog();
+      });
+    }
   }
 
   function focusAsk() {
@@ -590,8 +923,12 @@
   }
 
   function init() {
+    S.customTabs = readCustomTabs();
     S.filter = readFilter();
     S.sort = readSort();
+    var tabKey = query('tab');
+    S.custom = tabKey ? customTabById(tabKey) : null;
+    if (S.custom) S.filter = null;
     renderFilterBar();
     renderSort();
 
@@ -605,8 +942,10 @@
     $('communityContent').hidden = false;
     mountComposer();
     initReplySheet();
+    renderCustomTabs();
+    initSortAddDialog();
 
-    Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#sortTabs .qa-sort__btn[data-sort]'), function (b) {
       b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); });
     });
     $('refreshBtn').addEventListener('click', function () { load(true); loadHot(); });

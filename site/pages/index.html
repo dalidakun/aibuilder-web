@@ -5,11 +5,11 @@
 <script>if(window.self!==window.top)document.documentElement.classList.add('is-embedded');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>网课报名 · {{SITE_NAME}}</title>
-<meta name="description" content="线上会议网课报名：每天三场，早上、下午、晚上任选；每天约 1 小时、连续 5 天，每个场次报满 20 人后的下一个周一开课。">
+<meta name="description" content="线上会议网课报名：每天三场，早上、下午、晚上任选；每天 1-2 小时、连续 5 天，每个场次报满 20 人后的下一个周一开课。">
 <meta name="theme-color" content="#E9DFC7">
 <meta property="og:type" content="website">
 <meta property="og:title" content="网课报名 · {{SITE_NAME}}">
-<meta property="og:description" content="线上会议网课报名：每天三场，早上、下午、晚上任选；每天约 1 小时、连续 5 天，每个场次报满 20 人后的下一个周一开课。">
+<meta property="og:description" content="线上会议网课报名：每天三场，早上、下午、晚上任选；每天 1-2 小时、连续 5 天，每个场次报满 20 人后的下一个周一开课。">
 <meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon.png">
 <link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
@@ -46,19 +46,19 @@
       <div class="course-mode">
         <div class="course-mode__head">
           <h2 id="courseModeTitle">学习模式</h2>
-          <p>报名后一年内，从基础学起，老师或教练免费线上陪跑。</p>
+          <p>报名后一年内，从基础学起，老师免费线上陪跑。<strong class="course-mode__highlight">基础课只是刚开始，线上持续1年的陪跑才是重点。没有幼儿园基础，无法上中小学班课程，以及高中课程。</strong></p>
         </div>
         <div class="course-mode__grid">
           <article class="course-mode__card">
             <span class="course-mode__kicker">学习路径</span>
             <h3>先学基础，再线上陪跑</h3>
-            <p>报名后一年内，先学习基础课程。基础课程学完后，由老师或教练在线上陪跑；学习过程中遇到不理解的地方，还能获得后续的免费线上指导。</p>
+            <p>报名后一年内，先学习基础课程。基础课程学完后，由老师在线上陪跑；学习过程中遇到不理解的地方，还能获得后续的免费线上指导。</p>
             <p class="course-mode__promise">不怕学不会——无论多小白，都可以从零开始。</p>
           </article>
           <article class="course-mode__card">
             <span class="course-mode__kicker">分班机制</span>
             <h3>三个班，因材施教</h3>
-            <p>按照基础分为幼儿园班、中小学班和高中班，每个班都有老师或教练指导。</p>
+            <p>按照基础分为幼儿园班、中小学班和高中班，每个班都有老师指导。</p>
             <div class="course-mode__classes" aria-label="三个班型">
               <span>幼儿园班</span><span>中小学班</span><span>高中班</span>
             </div>
@@ -118,11 +118,11 @@
           </li>
           <li class="course-benefit">
             <span class="course-benefit__label">权益2</span>
-            <p>线上陪跑 1 年的服务期限，<br><span class="course-benefit__nowrap">咨询教练和老师答疑</span></p>
+            <p><span class="course-benefit__nowrap">线上陪跑 1 年的服务期限，</span><br><span class="course-benefit__nowrap">咨询老师答疑。</span></p>
           </li>
           <li class="course-benefit">
             <span class="course-benefit__label">权益3</span>
-            <p><span class="course-benefit__nowrap">教练和老师实操案例分享，</span><br><span class="course-benefit__nowrap">以及其他案例分享</span></p>
+            <p><span class="course-benefit__nowrap">实操股票案例分享，</span><br><span class="course-benefit__nowrap">以及其他市场案例学习。</span></p>
           </li>
         </ul>
         <p class="course-benefits__promise"><span class="course-benefit__nowrap">愿吾服务，</span><span class="course-benefit__nowrap">助你习得技能，</span><span class="course-benefit__nowrap">财务自由！</span></p>
@@ -136,7 +136,7 @@
         <div class="course-signup__head">
           <div>
             <h2 id="courseSignupTitle">如何报名</h2>
-            <p id="courseSignupLead">每天三场，每天约 1 小时、连续 5 天，选一个适合你的时间；每个场次报满 20 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。</p>
+            <p id="courseSignupLead">每天三场，每天 1-2 小时、连续 5 天，选一个适合你的时间；每个场次报满 20 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。</p>
           </div>
         </div>
 
@@ -144,7 +144,7 @@
           <fieldset class="course-sessions" id="courseSessions">
             <legend class="course-sessions__legend">
               <span class="course-sessions__label">选择上课场次 <i>*</i></span>
-              <span class="course-sessions__duration">每天1个小时左右，连续5天</span>
+              <span class="course-sessions__duration">每天1-2小时，连续5天</span>
             </legend>
             <div class="course-sessions__grid">
               <label class="course-session" data-session="morning">
@@ -154,7 +154,7 @@
                     <span class="course-session__name">早上场次</span>
                     <span class="course-session__time">09:00–10:00</span>
                   </span>
-                  <span class="course-session__every">每天约 1 小时 · 连续 5 天</span>
+                  <span class="course-session__every">每天 1-2 小时 · 连续 5 天</span>
                   <span class="course-session__progress" aria-hidden="true"><i data-session-bar="morning"></i></span>
                   <span class="course-session__count" data-session-count="morning">已报 0 / 20 人</span>
                   <span class="course-session__state" data-session-state="morning">还差 20 人，报满后下周一开课</span>
@@ -167,7 +167,7 @@
                     <span class="course-session__name">下午场次</span>
                     <span class="course-session__time">15:00–16:00</span>
                   </span>
-                  <span class="course-session__every">每天约 1 小时 · 连续 5 天</span>
+                  <span class="course-session__every">每天 1-2 小时 · 连续 5 天</span>
                   <span class="course-session__progress" aria-hidden="true"><i data-session-bar="afternoon"></i></span>
                   <span class="course-session__count" data-session-count="afternoon">已报 0 / 20 人</span>
                   <span class="course-session__state" data-session-state="afternoon">还差 20 人，报满后下周一开课</span>
@@ -180,7 +180,7 @@
                     <span class="course-session__name">晚上场次</span>
                     <span class="course-session__time">19:00–20:00</span>
                   </span>
-                  <span class="course-session__every">每天约 1 小时 · 连续 5 天</span>
+                  <span class="course-session__every">每天 1-2 小时 · 连续 5 天</span>
                   <span class="course-session__progress" aria-hidden="true"><i data-session-bar="evening"></i></span>
                   <span class="course-session__count" data-session-count="evening">已报 0 / 20 人</span>
                   <span class="course-session__state" data-session-state="evening">还差 20 人，报满后下周一开课</span>
