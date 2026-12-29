@@ -80,7 +80,10 @@
     var frame = $('notesFrame');
     if (!frame || S.notesFrameLoaded) return;
     S.notesFrameLoaded = true;
-    frame.src = (C.CFG.rel || '') + 'notes/index.html?embed=account';
+    frame.src =
+      (C.CFG.rel || '') +
+      'notes/index.html?embed=account' +
+      (C.CFG.v ? '&v=' + encodeURIComponent(C.CFG.v) : '');
   }
 
   function resetNotesFrame() {
