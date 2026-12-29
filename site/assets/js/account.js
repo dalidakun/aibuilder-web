@@ -13,7 +13,7 @@
   var S = {
     account: null,
     next: '',
-    panel: 'notes',
+    panel: 'courses',
     email: { id: '', email: '', timer: 0 },
     msgs: [],
     msgBusy: false,
@@ -133,7 +133,7 @@
    */
   function showPanel(name) {
     if (!S.account) return;
-    if (PANELS.indexOf(name) < 0) name = 'notes';
+    if (PANELS.indexOf(name) < 0) name = 'courses';
     S.panel = name;
 
     Array.prototype.forEach.call(
@@ -214,7 +214,7 @@
     var msgSlot = $('msgSlot');
     var card = $('msgCard');
     if (msgSlot && card && card.parentNode !== msgSlot) msgSlot.appendChild(card);
-    showPanel(panelFromHash() || 'notes');
+    showPanel(panelFromHash() || 'courses');
     if (S.panel !== 'messages') syncMessages();
   }
 
@@ -1012,7 +1012,7 @@
     return req.then(function () {
       C.clearLogin();
       S.account = null;
-      S.panel = 'notes';
+      S.panel = 'courses';
       S.msgs = [];
       S.msgSeq += 1;
       try {
@@ -1084,7 +1084,7 @@
 
     // 左侧子菜单用 #profile / #security… 记录位置；通知按钮等也可以 data-goto-panel 切过去。
     window.addEventListener('hashchange', function () {
-      if (S.account) showPanel(panelFromHash() || 'notes');
+      if (S.account) showPanel(panelFromHash() || 'courses');
     });
     window.addEventListener('resize', syncNotesHeight);
     window.addEventListener('load', syncNotesHeight);
