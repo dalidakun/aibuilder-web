@@ -1332,6 +1332,10 @@ module.exports = function createTrade(deps) {
     }
     if (!acc) return fail("account_not_found");
     if (acc.disabled === true) return fail("account_disabled");
+    // 旧注册账号（不在成员管理）不能再登录：引导用成员管理里的姓名和手机号后6位重新登录。
+    if (acc.member !== true && !(await isMemberAdmin(acc.uid))) {
+      return fail("relogin_required");
+    }
     if (acc.email && !acc.emailKey) {
       try {
         await bindEmailToAccount(acc, acc.email, acc.uid);
@@ -2031,6 +2035,16 @@ module.exports = function createTrade(deps) {
           await sessions().doc(token).remove();
         } catch (e) {}
         return ok({ loggedOut: true });
+      }
+
+      // 旧注册账号的已有会话也立即失效，必须重新用成员管理的账号登录。
+      const sessionAccount = await findAccountByUid(me);
+      const sessionAdmin = await isMemberAdmin(me);
+      if (!(sessionAccount && sessionAccount.member === true) && !sessionAdmin) {
+        try {
+          await sessions().doc(token).remove();
+        } catch (e) {}
+        return fail("unauthorized");
       }
 
       await getOrCreateAccount(me);

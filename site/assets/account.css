@@ -280,6 +280,19 @@
   line-height: 1.75;
 }
 
+.account-relogin-notice {
+  margin: 0 0 16px;
+  border-color: rgba(166, 127, 76, 0.22);
+  background: #F5E9D1;
+  color: var(--text);
+}
+
+.account-relogin-notice b {
+  color: var(--accent-deep);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .account-form__actions {
   display: flex;
   flex-wrap: wrap;

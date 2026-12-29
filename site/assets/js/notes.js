@@ -19,7 +19,7 @@
   var AUTOSAVE_MS = 60000;
 
   var MSG = {
-    unauthorized: '登录已过期，请重新登录',
+    unauthorized: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
     storage_quota: '云空间已满（300MB），删掉一些图片再试',
     image_too_large: '图片超过 1.5MB，换一张或再压缩一下',
     bad_image: '只支持 JPG / PNG / WebP 图片',

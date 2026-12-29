@@ -11,7 +11,8 @@
 
   var MSG = {
     network: '网络异常，请稍后重试',
-    unauthorized: '登录已过期，请重新登录',
+    unauthorized: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
+    relogin_required: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
     bad_request: '请求参数不完整',
     bad_block: '内容格式有误，请重新输入',
     not_found: '内容不存在，可能已被删除',

@@ -125,7 +125,8 @@
   };
 
   var MSG = {
-    unauthorized: '登录已过期，请重新登录',
+    unauthorized: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
+    relogin_required: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
     insufficient_balance: '可用余额不足',
     min_notional: '名义价值需 ≥ 10',
     bad_qty: '仓位不合法',
@@ -8572,7 +8573,7 @@
       }).catch(function (e) {
         if (e && e.code === 'unauthorized') {
           dropAuth();
-          toast('登录已过期，请重新登录');
+          toast('需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007');
           return;
         }
         if (e && e.code === 'network' && n < 3) {
@@ -8827,7 +8828,7 @@
     var code = e && e.code ? e.code : (e && e.message ? e.message : '');
     if (code === 'unauthorized') {
       dropAuth();
-      toast('登录已过期，请重新登录');
+      toast('需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007');
       return;
     }
     if (code === 'insufficient_balance') {

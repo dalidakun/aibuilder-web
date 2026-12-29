@@ -35,7 +35,11 @@
       return { allowed: false, reason: 'not_member' };
     }, function (e) {
       var code = e && e.code;
-      if (code === 'unauthorized' || code === 'account_disabled') {
+      if (code === 'unauthorized') {
+        try { C.clearLogin(); } catch (err) {}
+        return { allowed: false, reason: 'relogin' };
+      }
+      if (code === 'account_disabled') {
         try { C.clearLogin(); } catch (err) {}
         return { allowed: false, reason: 'login' };
       }

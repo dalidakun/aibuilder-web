@@ -372,12 +372,15 @@
     if ($('communityAccess')) $('communityAccess').hidden = false;
     if ($('communityGate')) $('communityGate').hidden = false;
     var networkError = result && result.reason === 'network';
+    var relogin = result && result.reason === 'relogin';
     $('communityGateTitle').textContent = networkError ? '登录状态确认失败' : '你还未登录';
     $('communityGateText').textContent = networkError
       ? '请检查网络后刷新页面重试。'
-      : (result && result.reason === 'not_member'
+      : (relogin
+        ? C.msgOf('unauthorized')
+        : (result && result.reason === 'not_member'
         ? '当前账号没有缠学社区权限，请使用成员账号登录后查看。'
-        : '请登录成员账号后查看缠学社区内容。');
+        : '请登录成员账号后查看缠学社区内容。'));
     var login = $('communityGateLogin');
     login.href = Q.loginHref('questions');
     login.hidden = networkError;

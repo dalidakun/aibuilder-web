@@ -233,7 +233,7 @@
         if (err === 'unauthorized') {
           clearAuth();
           showLogin();
-          loginMsg('登录已过期，请重新登录。', 'err');
+      loginMsg('需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007', 'err');
           return;
         }
         if (err === 'forbidden') {
@@ -274,9 +274,10 @@
         state.token = oldToken;
         var err = res && res.error;
         var msg = {
-          wrong_password: '账号或密码错误。',
-          no_password: '这个账号还没有设置密码，请用邮箱验证码登录或找回密码。',
-          rate_limited: '操作太频繁，请稍后再试。',
+    wrong_password: '账号或密码错误。',
+    no_password: '这个账号还没有设置密码，请用邮箱验证码登录或找回密码。',
+    relogin_required: '需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007',
+    rate_limited: '操作太频繁，请稍后再试。',
           bad_request: '请填写账号和密码。',
         }[err] || '登录失败，请稍后重试。';
         loginMsg(msg, 'err');

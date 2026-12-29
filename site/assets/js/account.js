@@ -111,6 +111,7 @@
     $('resetForm').hidden = !reset;
     $('loginErr').textContent = '';
     $('resetErr').textContent = '';
+    if ($('reloginNotice')) $('reloginNotice').hidden = reset;
     $('authTitle').textContent = reset ? '用绑定手机号重设密码' : '登录个人账户';
     $('authLead').textContent = reset
       ? '核对管理员登记的姓名和手机号，然后设置一个新的登录密码。'
@@ -225,7 +226,9 @@
       if (e && e.code === 'unauthorized') {
         S.account = null;
         C.clearLogin();
-        showAuth(query('reset') === '1' ? 'reset' : 'login');
+        var authMode = query('reset') === '1' ? 'reset' : 'login';
+        showAuth(authMode);
+        if (authMode !== 'reset') $('loginErr').textContent = C.msgOf('unauthorized');
         return;
       }
       S.account = null;

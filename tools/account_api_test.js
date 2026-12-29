@@ -183,11 +183,41 @@ async function main() {
   });
   await db.collection("admins").add({ uid: "web_owner_account" });
 
+  // 之前自行注册的旧账号：不在成员管理里，不能再登录，旧会话也必须失效。
+  const legacySalt = "legacy-salt";
+  await users.add({
+    username: "旧账号",
+    usernameKey: "旧账号",
+    uid: "web_legacy_account",
+    salt: legacySalt,
+    passwordHash: crypto.scryptSync("oldpass123", legacySalt, 32).toString("hex"),
+    hasPassword: true,
+    createdAt: Date.now() - 200000,
+  });
+
   const owner = expectOk(
     await call("tradeLogin", { username: "randeng", password: "ownerpass123" })
   );
   assert.ok(owner.token);
   const ownerToken = owner.token;
+
+  expectFail(
+    await call("tradeLogin", { username: "旧账号", password: "oldpass123" }),
+    "relogin_required"
+  );
+  const legacyToken = "legacy_session_token_12345678901234567890";
+  await db.collection("tradeSessions").add({
+    _id: legacyToken,
+    uid: "web_legacy_account",
+    createdAt: Date.now() - 1000,
+    expiresAt: Date.now() + 100000,
+  });
+  expectFail(await call("tradeAccountGet", { token: legacyToken }), "unauthorized");
+  assert.strictEqual(
+    (await db.collection("tradeSessions").doc(legacyToken).get()).data.length,
+    0,
+    "旧注册账号的已有会话会失效，并提示重新登录"
+  );
 
   // 网课报名总开关：管理员可切换，列表接口同步返回当前开关状态
   const courseClosed = expectOk(await call("tradeCourseAdminRegistration", { token: ownerToken, open: false }));
