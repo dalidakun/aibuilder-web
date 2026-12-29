@@ -142,23 +142,79 @@
     return span;
   }
 
-  function referralsNode(m) {
-    var list = Array.isArray(m.referrals) ? m.referrals : [];
-    var box = h('div', 'admin-member__referrals');
-    var head = h('div', 'admin-member__referrals-head');
-    head.appendChild(h('span', 'admin-member__referrals-title', '推荐过的学员'));
-    head.appendChild(h('span', 'admin-member__referrals-chip', '推荐 ' + list.length + ' 人'));
-    box.appendChild(head);
+  function closeReferralPopovers() {
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-member__referral-pop'), function (pop) {
+      pop.hidden = true;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-member__referral-btn'), function (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+    });
+  }
 
-    var ul = h('ul', 'admin-member__referral-list');
+  function positionReferralPopover(pop) {
+    var wrap = pop.parentNode;
+    if (!wrap || !wrap.getBoundingClientRect) return;
+    var wrapRect = wrap.getBoundingClientRect();
+    var width = pop.offsetWidth;
+    var viewport = document.documentElement.clientWidth || window.innerWidth;
+    var margin = 12;
+    var left = wrapRect.left;
+    if (left + width > viewport - margin) left = viewport - margin - width;
+    if (left < margin) left = margin;
+    pop.style.left = Math.round(left - wrapRect.left) + 'px';
+    var arrow = Math.round(wrapRect.left + wrapRect.width / 2 - left - 4);
+    arrow = Math.max(12, Math.min(width - 16, arrow));
+    pop.style.setProperty('--referral-arrow-left', arrow + 'px');
+  }
+
+  function toggleReferralPopover(btn, pop) {
+    var willOpen = pop.hidden;
+    closeReferralPopovers();
+    if (willOpen) {
+      pop.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      positionReferralPopover(pop);
+    }
+  }
+
+  function referralPopover(m) {
+    var list = Array.isArray(m.referrals) ? m.referrals : [];
+    var wrap = h('div', 'admin-member__referral-menu');
+    var popId = 'memberReferralPop-' + String(m.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    var btn = h('button', 'admin-member__referral-btn');
+    btn.type = 'button';
+    btn.setAttribute('data-act', 'referrals');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', popId);
+    btn.setAttribute('aria-label', '推荐人，' + list.length + ' 人');
+    btn.title = '查看推荐的学员';
+    btn.appendChild(document.createTextNode('推荐人'));
+    btn.appendChild(h('span', 'admin-member__referral-btn-count', String(list.length)));
+
+    var pop = h('div', 'admin-member__referral-pop');
+    pop.id = popId;
+    pop.hidden = true;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', '推荐过的学员');
+    var head = h('div', 'admin-member__referral-pop-head');
+    head.appendChild(h('span', '', '推荐过的学员'));
+    head.appendChild(h('span', 'admin-member__referral-pop-count', '共 ' + list.length + ' 人'));
+    pop.appendChild(head);
+    var ul = h('ul', 'admin-member__referral-pop-list');
     list.forEach(function (s) {
-      var li = h('li', 'admin-member__referral');
-      li.appendChild(h('span', 'admin-member__referral-name', s.name || '未填写姓名'));
-      li.appendChild(h('span', 'admin-member__referral-phone', s.phone || ''));
+      var li = h('li', 'admin-member__referral-pop-item');
+      li.appendChild(h('span', 'admin-member__referral-pop-name', s.name || '未填写姓名'));
+      li.appendChild(h('span', 'admin-member__referral-pop-phone', s.phone || ''));
       ul.appendChild(li);
     });
-    box.appendChild(ul);
-    return box;
+    pop.appendChild(ul);
+    wrap.appendChild(btn);
+    wrap.appendChild(pop);
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleReferralPopover(btn, pop);
+    });
+    return wrap;
   }
 
   function serviceDayInfo(startKey, dateKey) {
@@ -295,6 +351,7 @@
       var toggleLabel = m.disabled ? '启用账号' : '停用账号';
       var toggle = iconButton(ICON_POWER, toggleLabel, m.disabled ? '' : 'is-danger', 'toggle');
       toggle.addEventListener('click', function () { toggleDisabled(m); });
+      if (Array.isArray(m.referrals) && m.referrals.length) acts.appendChild(referralPopover(m));
       acts.appendChild(edit);
       acts.appendChild(reset);
       acts.appendChild(toggle);
@@ -315,7 +372,6 @@
       meta.appendChild(metaItem('推荐人手机', m.referrerPhone || '—'));
     }
     card.appendChild(meta);
-    if (Array.isArray(m.referrals) && m.referrals.length) card.appendChild(referralsNode(m));
 
     if (S.editing === m.uid) {
       card.appendChild(editNode(m));
@@ -555,6 +611,19 @@
     on('bulkEnableBtn', 'click', function () { bulkSetDisabled(false); });
     on('bulkDisableBtn', 'click', function () { bulkSetDisabled(true); });
     on('bulkExpiryBtn', 'click', bulkSetExpiry);
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.admin-member__referral-menu')) return;
+      closeReferralPopovers();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeReferralPopovers();
+    });
+    window.addEventListener('resize', function () {
+      Array.prototype.forEach.call(
+        document.querySelectorAll('.admin-member__referral-pop:not([hidden])'),
+        function (pop) { positionReferralPopover(pop); }
+      );
+    });
     on('memberSearch', 'input', function () {
       clearTimeout(S.searchTimer);
       S.searchTimer = setTimeout(function () {

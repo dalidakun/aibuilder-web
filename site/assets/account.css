@@ -1006,75 +1006,125 @@
   font-weight: 500;
 }
 
-.admin-member__referrals {
-  margin-top: 8px;
-  padding: 9px 11px;
-  border: 1px solid rgba(48, 92, 56, 0.14);
-  border-radius: 10px;
-  background: rgba(48, 92, 56, 0.045);
-}
-
-.admin-member__referrals-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 8px;
-  color: var(--text-sec);
-  font-size: 12px;
-}
-
-.admin-member__referrals-title {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.admin-member__referrals-chip {
+.admin-member__referral-menu {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--tint-bg);
+}
+
+.admin-member__acts .admin-member__referral-btn {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
+  border-color: var(--border);
   color: var(--text-sec);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.admin-member__acts .admin-member__referral-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--tint-bg);
+  color: var(--accent-deep);
+}
+
+.admin-member__referral-btn-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(48, 92, 56, 0.12);
+  color: var(--accent-deep);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.admin-member__referral-pop {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 0;
+  z-index: 30;
+  width: 260px;
+  max-width: calc(100vw - 48px);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #FBF7EC;
+  box-shadow: 0 12px 30px rgba(72, 52, 20, 0.18);
+}
+
+.admin-member__referral-pop[hidden] {
+  display: none;
+}
+
+.admin-member__referral-pop::before {
+  position: absolute;
+  top: -5px;
+  left: var(--referral-arrow-left, 20px);
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: #FBF7EC;
+  content: "";
+  transform: rotate(45deg);
+}
+
+.admin-member__referral-pop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
   font-weight: 600;
 }
 
-.admin-member__referral-list {
+.admin-member__referral-pop-count {
+  color: var(--text-hint);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.admin-member__referral-pop-list {
   display: grid;
   gap: 0;
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.admin-member__referral {
+.admin-member__referral-pop-item {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  justify-content: space-between;
+  gap: 2px 12px;
   padding: 5px 0;
   border-top: 1px solid var(--border-soft);
-  color: var(--text-sec);
   font-size: 12.5px;
   line-height: 1.5;
 }
 
-.admin-member__referral:first-child {
+.admin-member__referral-pop-item:first-child {
   padding-top: 2px;
   border-top: 0;
 }
 
-.admin-member__referral:last-child {
+.admin-member__referral-pop-item:last-child {
   padding-bottom: 0;
 }
 
-.admin-member__referral-name {
+.admin-member__referral-pop-name {
   color: var(--text);
   font-weight: 600;
 }
 
-.admin-member__referral-phone {
+.admin-member__referral-pop-phone {
   color: var(--text-sec);
   font-variant-numeric: tabular-nums;
 }
