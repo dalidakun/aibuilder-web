@@ -7,13 +7,15 @@
   flex-direction: column;
 }
 
-/* 个人账户页隐藏整页滚动条（保留鼠标滚轮 / 触控滚动）。 */
-html.page-account-self-doc {
+/* 个人账户页 / 成员管理页隐藏整页滚动条（保留鼠标滚轮 / 触控滚动）。 */
+html.page-account-self-doc,
+html.page-account-admin-doc {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-html.page-account-self-doc::-webkit-scrollbar {
+html.page-account-self-doc::-webkit-scrollbar,
+html.page-account-admin-doc::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
