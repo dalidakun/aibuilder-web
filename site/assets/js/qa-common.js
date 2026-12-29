@@ -1144,7 +1144,7 @@
     return span;
   }
 
-  var FEED_TEXT_LIMIT = 50;
+  var FEED_TEXT_LIMIT = 100;
 
   function feedTextPreview(text) {
     var value = String(text == null ? '' : text).trim();
@@ -1187,7 +1187,7 @@
         th.appendChild(img);
         content.appendChild(th);
       } else if (b.type === 'text' && !shownText && String(b.text || '').trim()) {
-        // 列表只预览第一个文字块（最多 50 个字符）+ 小缩略图；其余文字点进详情看。
+        // 列表只预览第一个文字块（最多 100 个字符）+ 小缩略图；其余文字点进详情看。
         shownText = true;
         var wrap = h('div', 'qa-feed-text');
         var rich = h('div', 'qa-rich qa-rich--feed');
