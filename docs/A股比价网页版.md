@@ -260,7 +260,7 @@
 | `tools/audit_board_dupes.py` | 需要 Key 的全量复核：257 个细分板块的成分股是否重复、二级板块是否等于其三级并集 |
 | `site/index.html` | 首页 `stocksPane` iframe，左右滑动进入 |
 | `site/assets/js/trade.js` | 首页轨道增加 `stocks` 一页 |
-| `tools/build_site.py` | 顶部导航三个一级菜单（模拟练习 / 缠中说禅 / 缠学社区）；「缠中说禅」下拉里的「选股工具」再展开四个工具（`SIDE_SUBMENUS` / `NAV_CURRENT` / `NAV_SUB`） |
+| `tools/build_site.py` | 顶部导航三个一级菜单（缠学社区 / 缠中说禅 / 模拟练习）；「缠中说禅」下拉里的「选股工具」再展开四个工具（`SIDE_SUBMENUS` / `NAV_CURRENT` / `NAV_SUB`） |
 
 ## 本地预览
 

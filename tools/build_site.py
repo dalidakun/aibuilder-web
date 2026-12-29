@@ -560,9 +560,9 @@ ICON_MASKS = {
 }
 
 SIDE_LINKS = (
-    ("trade", "index.html", "模拟练习", ""),
-    ("chan", "chan/index.html", "缠中说禅", ""),
     ("community", "questions/index.html", "缠学社区", ""),
+    ("chan", "chan/index.html", "缠中说禅", ""),
+    ("trade", "index.html", "模拟练习", ""),
 )
 
 # 选股工具挂在「缠中说禅」二级菜单里；移动端从底部面板进入。
@@ -861,7 +861,7 @@ NAVSHEET_SCRIPT = """<script>
 def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "") -> str:
     """渲染全站统一的顶部横向菜单。
 
-    一级菜单固定三项：模拟练习 / 缠中说禅 / 缠学社区。
+    一级菜单固定三项：缠学社区 / 缠中说禅 / 模拟练习。
     「缠中说禅」带下拉子菜单：股票108课、选股工具（二级展开四个工具）；
     网课报名入口默认隐藏，报名开关开启后由脚本显示。
     移动端（≤760px）换成底部导航，点「缠中说禅」从底部弹出同一组入口。
