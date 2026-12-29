@@ -247,16 +247,12 @@ html.course-page body::-webkit-scrollbar {
 }
 
 .course-benefits__promise {
-  margin-top: 14px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #edf3e5;
-  color: var(--accent-deep);
-  font-family: var(--serif);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  line-height: 1.75;
+  margin-top: 12px;
+  color: var(--text-sec);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.7;
   text-align: center;
 }
 
