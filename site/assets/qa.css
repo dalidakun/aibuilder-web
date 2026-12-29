@@ -2596,6 +2596,38 @@ body.qa-composer-fullscreen-open {
   }
 }
 
+/* 手机端帖子详情：回复输入框压缩一些；“可直接粘贴截图”跟在图片按钮后面同一行。 */
+@media (max-width: 640px) {
+  .page-qa-detail .qa-composer {
+    padding: 6px 8px 7px 10px;
+  }
+
+  .page-qa-detail .qa-composer__editor {
+    min-height: 52px;
+    gap: 2px;
+  }
+
+  .page-qa-detail .qa-composer__seg {
+    min-height: 26px;
+    padding: 2px 1px 3px;
+    line-height: 1.65;
+  }
+
+  .page-qa-detail .qa-composer__tools {
+    gap: 6px;
+  }
+
+  .page-qa-detail .qa-composer__hint {
+    flex: 0 1 auto;
+    order: 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
 @media (max-width: 760px) {
   .qa-back-top {
     bottom: calc(var(--bnav-h, 56px) + 18px);
