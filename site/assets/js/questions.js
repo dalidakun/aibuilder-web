@@ -1,5 +1,5 @@
 /* 缠学社区列表页（/questions/）：
- * 顶部一个图文输入框 + 帖子流（全部 / 最新 / 最热 切换）；卡片点击进详情，回复链在详情里。
+ * 顶部一个图文输入框 + 帖子流（全部 / 最新 / 最热 切换）；卡片点击进详情，回复图标从底部弹层直接回复。
  * 参考 App 的菩提空间，但不显示话题 / 推荐 / 关注等 App 顶部栏目。 */
 (function () {
   'use strict';
@@ -21,6 +21,18 @@
     sort: 'all',
     hot: { stocks: [], topics: [] },
     justPostedId: ''
+  };
+
+  var replySheet = {
+    root: null,
+    title: null,
+    subtitle: null,
+    host: null,
+    closeBtn: null,
+    composer: null,
+    questionId: '',
+    opener: null,
+    closeTimer: 0
   };
 
   function query(name) {
@@ -239,6 +251,163 @@
     });
   }
 
+  // ---------------------------------------------------------------- 列表内回复（底部弹出输入框）
+
+  function findFeedItem(id) {
+    if (!id) return null;
+    for (var i = 0; i < S.items.length; i += 1) {
+      if (S.items[i] && S.items[i].id === id) return S.items[i];
+    }
+    return null;
+  }
+
+  function replySheetExcerpt(q) {
+    var text = '';
+    if (q && q.sourceType === 'tradeNote') {
+      text = String(q.noteTitle || '笔记分享').trim();
+    } else if (q) {
+      text = String(q.content || '').replace(/\s+/g, ' ').trim();
+    }
+    if (!text && q && q.blocks) {
+      for (var i = 0; i < q.blocks.length; i += 1) {
+        var b = q.blocks[i];
+        if (b && b.type === 'text' && String(b.text || '').trim()) {
+          text = String(b.text).replace(/\s+/g, ' ').trim();
+          break;
+        }
+      }
+    }
+    if (!text) return '';
+    var chars = Array.from(text);
+    return chars.length > 38 ? chars.slice(0, 38).join('') + '…' : text;
+  }
+
+  function closeReplySheet(restoreFocus) {
+    var root = replySheet.root;
+    if (!root || root.hidden) return;
+    root.classList.remove('is-open');
+    document.documentElement.classList.remove('qa-reply-sheet-open');
+    document.body.classList.remove('qa-reply-sheet-open');
+    var opener = replySheet.opener;
+    replySheet.opener = null;
+    if (replySheet.closeTimer) window.clearTimeout(replySheet.closeTimer);
+    replySheet.closeTimer = window.setTimeout(function () {
+      replySheet.closeTimer = 0;
+      if (replySheet.root && !replySheet.root.classList.contains('is-open')) replySheet.root.hidden = true;
+    }, 220);
+    if (restoreFocus && opener) {
+      window.setTimeout(function () {
+        if (opener && document.body.contains(opener)) {
+          try { opener.focus(); } catch (e) {}
+        }
+      }, 240);
+    }
+  }
+
+  function onReplySheetKeydown(e) {
+    if (!replySheet.root || replySheet.root.hidden) return;
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      closeReplySheet(true);
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    var dialog = document.getElementById('replySheetDialog') || replySheet.root;
+    var nodes = dialog.querySelectorAll('a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    var list = [];
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (nodes[i].offsetParent !== null) list.push(nodes[i]);
+    }
+    if (!list.length) return;
+    var first = list[0];
+    var last = list[list.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function replySheetComposer(q) {
+    var name = C.userMeta(q.authorUid, q.authorName, q.authorRole).name || q.authorName || '帖子';
+    return Q.composer({
+      placeholder: '回复 @' + name + '…',
+      ariaLabel: '回复内容',
+      submitLabel: '回复',
+      busyLabel: '回复中…',
+      rows: 3,
+      draftKey: 'huideng.qa.draft.reply.v1.' + encodeURIComponent(q.id) + '.' + encodeURIComponent(C.readLS(C.USER_KEY) || ''),
+      onSubmit: function (blocks) {
+        return C.api('qaReply', {
+          questionId: q.id,
+          parentId: '',
+          blocks: blocks
+        }).catch(function (e) {
+          if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
+            closeReplySheet(false);
+            if (e.code !== 'account_disabled') C.clearLogin();
+            showCommunityGate({ reason: e.code === 'account_disabled' ? 'login' : 'relogin' });
+          }
+          throw e;
+        }).then(function () {
+          closeReplySheet(false);
+          C.toast('回复已发布');
+          return load(true);
+        });
+      }
+    });
+  }
+
+  function openReplySheet(q, opener) {
+    if (!q || !replySheet.root) return;
+    if (replySheet.closeTimer) {
+      window.clearTimeout(replySheet.closeTimer);
+      replySheet.closeTimer = 0;
+    }
+    if (!replySheet.composer || replySheet.questionId !== q.id) {
+      replySheet.host.innerHTML = '';
+      replySheet.composer = null;
+      replySheet.questionId = q.id;
+      replySheet.composer = replySheetComposer(q);
+      replySheet.host.appendChild(replySheet.composer.el);
+    }
+    var who = C.userMeta(q.authorUid, q.authorName, q.authorRole);
+    replySheet.title.textContent = '回复 @' + (who.name || q.authorName || '帖子');
+    replySheet.composer.setPlaceholder('回复 @' + (who.name || q.authorName || '帖子') + '…');
+    var excerpt = replySheetExcerpt(q);
+    replySheet.subtitle.textContent = excerpt;
+    replySheet.subtitle.hidden = !excerpt;
+    replySheet.opener = opener || null;
+    replySheet.root.hidden = false;
+    document.documentElement.classList.add('qa-reply-sheet-open');
+    document.body.classList.add('qa-reply-sheet-open');
+    void replySheet.root.offsetWidth;
+    replySheet.root.classList.add('is-open');
+    window.setTimeout(function () {
+      if (!replySheet.root.hidden && replySheet.root.classList.contains('is-open') && replySheet.composer) {
+        replySheet.composer.focus();
+      }
+    }, 80);
+  }
+
+  function initReplySheet() {
+    replySheet.root = $('replySheet');
+    if (!replySheet.root) return;
+    replySheet.title = $('replySheetTitle');
+    replySheet.subtitle = $('replySheetSubtitle');
+    replySheet.host = $('replySheetHost');
+    replySheet.closeBtn = $('replySheetClose');
+    var backdrop = $('replySheetBackdrop');
+    if (backdrop) backdrop.addEventListener('click', function () { closeReplySheet(true); });
+    if (replySheet.closeBtn) replySheet.closeBtn.addEventListener('click', function () { closeReplySheet(true); });
+    document.addEventListener('keydown', onReplySheetKeydown);
+  }
+
   // ---------------------------------------------------------------- 顶部输入框（一个框直接发布）
 
   function mountComposer() {
@@ -313,6 +482,18 @@
 
   function onListClick(e) {
     if (!e.target || !e.target.closest) return;
+    var replyTrigger = e.target.closest('.qa-feed-reply-trigger');
+    if (replyTrigger) {
+      var replyCard = replyTrigger.closest('.qa-feed-card');
+      var replyId = replyCard ? (replyCard.getAttribute('data-id') || '') : '';
+      var replyQuestion = findFeedItem(replyId);
+      if (replyQuestion) {
+        e.preventDefault();
+        e.stopPropagation();
+        openReplySheet(replyQuestion, replyTrigger);
+      }
+      return;
+    }
     // 正文里的标签链接、图片链接、笔记分享卡的「打开笔记」都走自己的地址；
     // 点击卡片其它区域才进详情。
     if (e.target.closest('a[href]')) return;
@@ -406,6 +587,7 @@
     $('communityAccess').hidden = true;
     $('communityContent').hidden = false;
     mountComposer();
+    initReplySheet();
 
     Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
       b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); });

@@ -287,7 +287,25 @@
     }
   }
 
+  function setupDetailBack() {
+    var back = $('qaDetailBack');
+    if (!back) return;
+    back.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var ref = '';
+      try { ref = document.referrer || ''; } catch (err) {}
+      if (!ref) return;
+      try {
+        if (new URL(ref, window.location.href).origin === window.location.origin) {
+          e.preventDefault();
+          window.history.back();
+        }
+      } catch (err) {}
+    });
+  }
+
   function init() {
+    setupDetailBack();
     S.id = query('id').trim();
     S.replyToId = query('reply').trim();
     if (!S.id) {
