@@ -2464,7 +2464,7 @@ body.qa-composer-fullscreen-open {
   z-index: 0;
   padding: 12px 18px 24px;
   opacity: 0.7;
-  filter: blur(2.2px) saturate(0.95);
+  filter: blur(0.5px) saturate(0.95);
   pointer-events: none;
   user-select: none;
 }
