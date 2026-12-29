@@ -1014,17 +1014,26 @@
 
 .admin-member__acts .admin-member__referral-btn {
   width: auto;
+  height: 22px;
   gap: 4px;
   padding: 0 8px;
   border: 0;
-  color: var(--text-sec);
-  font-size: 12px;
+  border-radius: 999px;
+  background: rgba(48, 92, 56, 0.1);
+  color: var(--accent-deep);
+  font-size: 11.5px;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
 }
 
 .admin-member__acts .admin-member__referral-btn[aria-expanded="true"] {
-  background: var(--tint-bg);
+  background: rgba(48, 92, 56, 0.18);
+  color: var(--accent-deep);
+}
+
+.admin-member__acts .admin-member__referral-btn:hover {
+  background: rgba(48, 92, 56, 0.16);
   color: var(--accent-deep);
 }
 
@@ -1032,14 +1041,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: rgba(48, 92, 56, 0.12);
-  color: var(--accent-deep);
-  font-size: 10.5px;
-  font-weight: 700;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .admin-member__referral-pop {
