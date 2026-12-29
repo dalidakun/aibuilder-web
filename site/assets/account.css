@@ -962,24 +962,6 @@
   gap: 6px;
 }
 
-.admin-member__flag {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: rgba(155, 59, 43, 0.1);
-  color: var(--seal);
-}
-
-.admin-member__flag svg {
-  display: block;
-  width: 13px;
-  height: 13px;
-}
-
 .admin-member__days {
   display: inline-flex;
   flex: 0 0 auto;
@@ -1022,6 +1004,109 @@
 .admin-member__meta span b {
   color: var(--text);
   font-weight: 500;
+}
+
+.admin-member__referrals {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid rgba(48, 92, 56, 0.14);
+  border-radius: 10px;
+  background: rgba(48, 92, 56, 0.045);
+}
+
+.admin-member__referrals-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  color: var(--text-sec);
+  font-size: 12px;
+}
+
+.admin-member__referrals-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.admin-member__referrals-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--tint-bg);
+  color: var(--text-sec);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-member__referrals-chip.is-paid {
+  background: rgba(48, 92, 56, 0.12);
+  color: var(--accent-deep);
+}
+
+.admin-member__referral-list {
+  display: grid;
+  gap: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-member__referral {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.admin-member__referral:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.admin-member__referral:last-child {
+  padding-bottom: 0;
+}
+
+.admin-member__referral-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.admin-member__referral-phone {
+  color: var(--text-sec);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-member__referral-status {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-member__referral-status.is-paid {
+  background: rgba(48, 92, 56, 0.12);
+  color: var(--accent-deep);
+}
+
+.admin-member__referral-status.is-pending {
+  background: #F4E3C4;
+  color: #8A5A17;
+}
+
+.admin-member__referral-status.is-cancelled {
+  background: var(--tint-bg);
+  color: var(--text-hint);
 }
 
 .admin-member__acts {

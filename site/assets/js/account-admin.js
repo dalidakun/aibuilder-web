@@ -29,7 +29,6 @@
   var ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.4-10.4a2.12 2.12 0 0 0-3-3L5 17v3Z"/><path d="m14.6 6.6 2.8 2.8"/></svg>';
   var ICON_RESET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L4 8"/><path d="M4 3.8V8h4.2"/></svg>';
   var ICON_POWER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.5a8 8 0 1 0 11.2 0"/></svg>';
-  var ICON_DEFAULT_PWD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8"/><path d="m16 7 3 3"/><path d="m13 10 2 2"/></svg>';
 
   function iconButton(icon, label, cls, act) {
     var button = h('button', cls || '');
@@ -141,6 +140,35 @@
     var span = h('span', '', label + ' ');
     span.appendChild(h('b', '', value == null || value === '' ? '—' : String(value)));
     return span;
+  }
+
+  function referralStatusInfo(status) {
+    if (status === 'paid' || status === 'confirmed') return { label: '已付费', cls: 'is-paid' };
+    if (status === 'cancelled') return { label: '已取消', cls: 'is-cancelled' };
+    return { label: '待处理', cls: 'is-pending' };
+  }
+
+  function referralsNode(m) {
+    var list = Array.isArray(m.referrals) ? m.referrals : [];
+    var box = h('div', 'admin-member__referrals');
+    var head = h('div', 'admin-member__referrals-head');
+    head.appendChild(h('span', 'admin-member__referrals-title', '推荐过的学员'));
+    head.appendChild(h('span', 'admin-member__referrals-chip', '推荐 ' + list.length + ' 人'));
+    var paidCount = Number(m.paidReferralCount) || 0;
+    head.appendChild(h('span', 'admin-member__referrals-chip is-paid', '已付费 ' + paidCount + ' 人'));
+    box.appendChild(head);
+
+    var ul = h('ul', 'admin-member__referral-list');
+    list.forEach(function (s) {
+      var li = h('li', 'admin-member__referral');
+      li.appendChild(h('span', 'admin-member__referral-name', s.name || '未填写姓名'));
+      li.appendChild(h('span', 'admin-member__referral-phone', s.phone || ''));
+      var st = referralStatusInfo(s.status);
+      li.appendChild(h('span', 'admin-member__referral-status ' + st.cls, st.label));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    return box;
   }
 
   function serviceDayInfo(startKey, dateKey) {
@@ -263,15 +291,6 @@
     days.title = dayInfo.title;
     head.appendChild(days);
 
-    if (m.mustChangePassword) {
-      var defaultFlag = h('span', 'admin-member__flag');
-      defaultFlag.title = '仍在使用默认密码';
-      defaultFlag.setAttribute('role', 'img');
-      defaultFlag.setAttribute('aria-label', '仍在使用默认密码');
-      defaultFlag.innerHTML = ICON_DEFAULT_PWD;
-      head.appendChild(defaultFlag);
-    }
-
     if (S.editing !== m.uid) {
       var acts = h('div', 'admin-member__acts');
       acts.setAttribute('role', 'group');
@@ -301,16 +320,12 @@
 
     var meta = h('div', 'admin-member__meta');
     meta.appendChild(metaItem('手机', m.phone));
-    meta.appendChild(metaItem('添加', C.fmtDate(m.createdAt)));
-    meta.appendChild(metaItem('最近登录', m.lastLoginAt ? C.fmtDate(m.lastLoginAt) : '从未登录'));
-    if (m.serviceStartedOn || m.serviceExpiresOn) {
-      meta.appendChild(metaItem('服务期限', (m.serviceStartedOn || '—') + ' 至 ' + (m.serviceExpiresOn || '—')));
-    }
     if (m.referrerName || m.referrerPhone) {
       meta.appendChild(metaItem('推荐人', m.referrerName || '—'));
       meta.appendChild(metaItem('推荐人手机', m.referrerPhone || '—'));
     }
     card.appendChild(meta);
+    if (Array.isArray(m.referrals) && m.referrals.length) card.appendChild(referralsNode(m));
 
     if (S.editing === m.uid) {
       card.appendChild(editNode(m));

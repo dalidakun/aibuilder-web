@@ -271,6 +271,32 @@ async function main() {
   const adminCourseRow = adminCourseList.signups.find((s) => s.id === paidSignup.id);
   assert.strictEqual(adminCourseRow.referrerName, "李老师", "报名管理列表返回推荐人姓名");
   assert.strictEqual(adminCourseRow.referrerPhone, "13700137000", "报名管理列表返回推荐人手机号");
+  await db.collection("courseSignups").add({
+    name: "被推荐甲", phone: "13300133001", referrerName: longName, referrerPhone: longPhone,
+    price: 500, status: "paid", createdAt: Date.now() - 1000,
+  });
+  await db.collection("courseSignups").add({
+    name: "被推荐乙", phone: "13300133002", referrerName: longName, referrerPhone: longPhone,
+    price: 500, status: "pending", createdAt: Date.now() - 2000,
+  });
+  await db.collection("courseSignups").add({
+    name: "被推荐丙", phone: "13300133003", referrerName: longName, referrerPhone: longPhone,
+    price: 500, status: "cancelled", createdAt: Date.now() - 3000,
+  });
+  const longAfterReferrals = expectOk(await call("tradeAdminMembers", { token: ownerToken }))
+    .members.find((m) => m.uid === longAdded.member.uid);
+  assert.strictEqual(longAfterReferrals.referralCount, 3, "成员管理返回推荐人数");
+  assert.strictEqual(longAfterReferrals.paidReferralCount, 1, "成员管理返回已付费推荐人数");
+  assert.deepStrictEqual(
+    longAfterReferrals.referrals.map((s) => s.name).sort(),
+    ["被推荐甲", "被推荐乙", "被推荐丙"].sort(),
+    "成员管理返回被推荐的学员信息"
+  );
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "被推荐甲" })).total,
+    1,
+    "成员管理可以按被推荐学员搜索"
+  );
   const customExpiry = expectOk(
     await call("tradeAdminMemberUpdate", {
       token: ownerToken, uid: memberUid, serviceExpiresOn: "2030-01-02",

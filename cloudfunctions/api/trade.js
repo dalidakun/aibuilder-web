@@ -1581,10 +1581,17 @@ module.exports = function createTrade(deps) {
       return fail("load_failed");
     }
     let signupByPhone = {};
+    let referralsByReferrerPhone = {};
     try {
       const { data: signups } = await db.collection("courseSignups").limit(1000).get();
       for (const s of signups || []) {
-        if (s && s.phone) signupByPhone[String(s.phone)] = s;
+        if (!s) continue;
+        if (s.phone) signupByPhone[String(s.phone)] = s;
+        if (s.referrerPhone) {
+          const key = String(s.referrerPhone);
+          if (!referralsByReferrerPhone[key]) referralsByReferrerPhone[key] = [];
+          referralsByReferrerPhone[key].push(s);
+        }
       }
     } catch (e) {}
     const q = String(event.q || "").trim().toLowerCase();
@@ -1592,11 +1599,16 @@ module.exports = function createTrade(deps) {
       rows = rows.filter(
         (a) => {
           const signup = signupByPhone[String(a.phone || "")];
+          const referrals = referralsByReferrerPhone[String(a.phone || "")] || [];
           return (
             String(a.username || "").toLowerCase().includes(q) ||
             String(a.phone || "").includes(q) ||
             String((signup && signup.referrerName) || "").toLowerCase().includes(q) ||
-            String((signup && signup.referrerPhone) || "").includes(q)
+            String((signup && signup.referrerPhone) || "").includes(q) ||
+            referrals.some((s) =>
+              String(s.name || "").toLowerCase().includes(q) ||
+              String(s.phone || "").includes(q)
+            )
           );
         }
       );
@@ -1611,8 +1623,23 @@ module.exports = function createTrade(deps) {
         .map((a) => {
           const member = memberView(a, uidMap);
           const signup = signupByPhone[String(a.phone || "")];
+          const referrals = (referralsByReferrerPhone[String(a.phone || "")] || [])
+            .slice()
+            .sort((x, y) => (Number(y.createdAt) || 0) - (Number(x.createdAt) || 0))
+            .map((s) => ({
+              id: s._id || "",
+              name: s.name || "",
+              phone: s.phone || "",
+              status: s.status || "pending",
+              createdAt: Number(s.createdAt) || 0,
+            }));
           member.referrerName = signup ? String(signup.referrerName || "") : "";
           member.referrerPhone = signup ? String(signup.referrerPhone || "") : "";
+          member.referrals = referrals;
+          member.referralCount = referrals.length;
+          member.paidReferralCount = referrals.filter(
+            (s) => s.status === "paid" || s.status === "confirmed"
+          ).length;
           return member;
         }),
       total: rows.length,

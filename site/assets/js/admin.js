@@ -1,6 +1,6 @@
 /* 网课报名管理页（/pages/admin.html）
  * 复用网页端账户登录态（huideng.trade.token）；只有 admins 集合里的管理员能查看。
- * 报名不再分期、不设截止时间，也没有推荐人机制。
+ * 报名不再分期、不设截止时间；报名名单显示推荐人信息并支持搜索和导出。
  * 数据接口：tradeLogin / tradeCourseAdminList / tradeCourseAdminStatus / tradeCourseAdminDelete。
  */
 (function () {
