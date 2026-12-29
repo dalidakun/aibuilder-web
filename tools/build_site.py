@@ -1255,7 +1255,9 @@ def pwa_manifest(config: dict, icon_ver: str) -> dict:
         "short_name": short,
         "description": config.get("pwaDescription") or config["description"],
         "lang": "zh-CN",
-        "start_url": "./index.html",
+        # 安装到桌面 / 手机主屏幕后，双击图标默认打开顶部一级菜单第一项「缠学社区」。
+        # id 保持 ./index.html，已有安装的 PWA 身份不变，只更新启动页。
+        "start_url": "./questions/index.html",
         "scope": "./",
         "display": "standalone",
         # 用 Edge 默认的标准标题栏（应用名 + 最小化 / 最大化 / 关闭）。
@@ -1375,7 +1377,8 @@ def inject_pwa(dist: pathlib.Path, asset_ver: str, app_name: str) -> int:
         out = page.read_text(encoding="utf-8")
         tags = []
         if 'rel="manifest"' not in out:
-            tags.append(f'<link rel="manifest" href="{rel}manifest.json">')
+            # 带资源指纹：已安装的桌面 / 手机 PWA 下次打开页面就会重新取 manifest，及时换启动页。
+            tags.append(f'<link rel="manifest" href="{rel}manifest.json?v={asset_ver}">')
         if 'name="application-name"' not in out:
             tags.append(f'<meta name="application-name" content="{app_name}">')
         if "mobile-web-app-capable" not in out:

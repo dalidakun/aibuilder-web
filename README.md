@@ -96,6 +96,7 @@ Pop-Location
   构建末尾由 `inject_pwa()` 给所有页面注入 manifest、安装脚本和 iOS 主屏幕 meta；
   交互在 `site/assets/js/pwa.js`，入口是个人账户页「更多 → 安装到桌面」（`#installBtn`）。
   装到桌面后的名称取 `site.config.json` 的 `pwaName` / `pwaShortName`（现在是「缠学社」，站点文案里的 `siteName` 仍是「燃灯」）。
+  manifest 的 `start_url` 是 `./questions/index.html`（顶部一级菜单第一项「缠学社区」）：桌面 / 手机从安装图标双击或点开时默认进缠学社区；`id` 仍是 `./index.html`，保持已有安装的 PWA 身份不变。
   安装图标由 `write_pwa_icons()` 从 `site/assets/app-icon.png` 现场生成：`icon-192/512.png` 是抠掉黑底、保留圆角并留 4% 边距的桌面图标，
   `icon-maskable-512.png` 给 Android、`icon-180.png` 给 iOS 主屏幕（apple-touch-icon）；换图标只换 `app-icon.png`，重跑构建即可。
   `display_override` 用了 `window-controls-overlay`：Chrome / Edge 稳定版里 manifest 只是「允许」，装好后还要在应用标题栏点一次
