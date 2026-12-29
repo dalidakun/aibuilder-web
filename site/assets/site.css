@@ -1350,10 +1350,23 @@ a:hover {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
+  min-height: 36px;
+  padding: 3px 8px 3px 4px;
   margin-left: auto;
+  border-radius: 999px;
   color: var(--text);
   text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.topnav__account:hover {
+  background: rgba(48, 92, 56, 0.07);
+}
+
+.topnav__account:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .topnav__account .avatar-btn {
@@ -1365,8 +1378,8 @@ a:hover {
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
 .topnav__account-text {
@@ -1375,47 +1388,53 @@ a:hover {
   align-items: flex-start;
   justify-content: center;
   min-width: 0;
-  max-width: 86px;
-  line-height: 1.15;
+  max-width: 96px;
+  gap: 2px;
 }
 
 .topnav__account-name {
   max-width: 100%;
   overflow: hidden;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .topnav__account-role {
-  min-height: 13px;
-  color: var(--text-hint);
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 17px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(48, 92, 56, 0.1);
+  color: var(--accent-deep);
   font-size: 10.5px;
-  line-height: 1.25;
+  font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
 }
 
 /* 非首页：右上角只显示头像，点一下回首页账户菜单 */
 .topnav__account--link img {
   display: block;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   object-fit: cover;
 }
 
 .topnav__account--link:hover {
-  opacity: 0.85;
   text-decoration: none;
 }
 
 .topnav__account-badge {
   position: absolute;
-  top: -5px;
-  right: -7px;
+  top: -4px;
+  right: -5px;
   z-index: 3;
   display: inline-grid;
   place-items: center;
@@ -1438,34 +1457,39 @@ a:hover {
 
 @media (max-width: 720px) {
   .topnav__account--link img {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
   }
 
   .topnav__account {
-    gap: 5px;
+    gap: 7px;
+    min-height: 32px;
+    padding: 2px 6px 2px 3px;
   }
 
   .topnav__account-avatar {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
   }
 
   .topnav__account-text {
-    max-width: 62px;
+    max-width: 76px;
+    gap: 1px;
   }
 
   .topnav__account-name {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .topnav__account-role {
+    height: 15px;
+    padding: 0 5px;
     font-size: 9.5px;
   }
 
   .topnav__account-badge {
-    top: -4px;
-    right: -6px;
+    top: -3px;
+    right: -4px;
     min-width: 17px;
     height: 17px;
     font-size: 10px;
