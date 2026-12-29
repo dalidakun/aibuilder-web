@@ -237,6 +237,7 @@
       }
       render(res);
       rememberSignup(data);
+      syncViewButton();
       formMsg('', '');
       var form = $('courseForm');
       if (form) form.reset();
