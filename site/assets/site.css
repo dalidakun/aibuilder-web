@@ -1409,7 +1409,7 @@ a:hover {
   align-self: flex-start;
   height: 17px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: rgba(48, 92, 56, 0.1);
   color: var(--accent-deep);
   font-size: 10.5px;
