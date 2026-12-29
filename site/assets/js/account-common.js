@@ -76,6 +76,9 @@
   }
   function writeLS(key, value) {
     try { localStorage.setItem(key, value); } catch (e) {}
+    if (key === USER_KEY && window.setHeaderAccountIdentity) {
+      window.setHeaderAccountIdentity(value ? { username: value, member: true } : null);
+    }
   }
   function dropLS(key) {
     try { localStorage.removeItem(key); } catch (e) {}
@@ -105,6 +108,9 @@
       return res.json();
     }).then(function (j) {
       if (!j || !j.ok) throw err((j && j.error) || 'unknown');
+      if (j.account && window.setHeaderAccountIdentity) {
+        window.setHeaderAccountIdentity(j.account);
+      }
       return j;
     }, function (e) {
       if (e && e.code) throw e;
@@ -169,6 +175,7 @@
     dropLS(AVATAR_KEY);
     var img = headerAvatar();
     if (img) img.src = (CFG.rel || '') + 'assets/icon.png';
+    if (window.setHeaderAccountIdentity) window.setHeaderAccountIdentity(null);
   }
 
   function hasChanIdentity() {

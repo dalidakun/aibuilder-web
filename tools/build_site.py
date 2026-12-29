@@ -613,8 +613,14 @@ NAV_SUB = {
 # 绑定邮箱 / 消息 / 退出 / 安装到桌面全部在 /account/ 这个页面里。
 # 头像先用浏览器缓存里的那张（换过头像的用户，切页不会闪回默认图标）。
 ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}account/index.html" aria-label="个人账户" title="个人账户">
-      <img src="{rel}assets/icon.png" alt="">
-      <span class="topnav__account-badge" id="navAvatarBadge" hidden></span>
+      <span class="topnav__account-avatar">
+        <img src="{rel}assets/icon.png" alt="">
+        <span class="topnav__account-badge" id="navAvatarBadge" hidden></span>
+      </span>
+      <span class="topnav__account-text">
+        <span class="topnav__account-name" id="navAccountName">未登录</span>
+        <span class="topnav__account-role" id="navAccountRole">未登录</span>
+      </span>
     </a>"""
 
 ACCOUNT_AVATAR_SCRIPT = """<script>
@@ -641,6 +647,32 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       }
     }
     window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
+    function applyHeaderAccountIdentity(account) {
+      var nameEl = document.getElementById('navAccountName');
+      var roleEl = document.getElementById('navAccountRole');
+      if (!nameEl || !roleEl) return;
+      if (!account || !account.username) {
+        nameEl.textContent = '未登录';
+        roleEl.textContent = '未登录';
+        return;
+      }
+      var raw = String(account.username || '').trim();
+      var isTeacher = String(account.uid || '') === '2083489432081543168' || raw.toLowerCase() === 'randeng';
+      if (isTeacher) {
+        nameEl.textContent = '李艳坤';
+        roleEl.textContent = '老师';
+      } else if (account.isAdmin === true) {
+        nameEl.textContent = raw;
+        roleEl.textContent = '管理员';
+      } else if (account.member === true) {
+        nameEl.textContent = raw;
+        roleEl.textContent = '学员';
+      } else {
+        nameEl.textContent = raw;
+        roleEl.textContent = '普通账户';
+      }
+    }
+    window.setHeaderAccountIdentity = applyHeaderAccountIdentity;
     function setCourseMenuVisible(open) {
       var links = document.querySelectorAll('[data-nav-sub="course"]');
       for (var i = 0; i < links.length; i += 1) links[i].hidden = open !== true;
@@ -663,6 +695,18 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       }).catch(function () {});
       var token = localStorage.getItem('huideng.trade.token') || '';
       if (!token) { applyAvatarUnreadBadge(0); return; }
+      fetch('{{API_URL}}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer {{API_KEY}}',
+          'x-device-id': 'web'
+        },
+        body: JSON.stringify({ action: 'tradeAccountGet', token: token })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j && j.ok && j.account) applyHeaderAccountIdentity(j.account);
+        else if (j && !j.ok) applyHeaderAccountIdentity(null);
+      }).catch(function () {});
       fetch('{{API_URL}}', {
         method: 'POST',
         headers: {

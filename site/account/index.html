@@ -93,12 +93,9 @@
               <span id="navRole"></span>
             </div>
           </div>
-          <nav class="account-nav__list" aria-label="个人账户子菜单">
-            <details class="account-nav__section" data-nav-section="interact" open>
-              <summary class="account-nav__group">
-                <span>互动</span>
-                <svg class="account-nav__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </summary>
+          <nav class="account-nav__list" id="accountNavList" aria-label="个人账户子菜单">
+            <div class="account-nav__section">
+              <p class="account-nav__group"><span>互动</span></p>
               <div class="account-nav__items">
                 <a class="account-nav__item" href="#coach" data-panel-link="coach">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="3.5"/><path d="M19 8v6M16 11h6"/></svg></span>
@@ -114,13 +111,10 @@
                   <span class="account-nav__badge" id="navMsgBadge" hidden></span>
                 </a>
               </div>
-            </details>
+            </div>
 
-            <details class="account-nav__section" data-nav-section="security" open>
-              <summary class="account-nav__group">
-                <span>安全</span>
-                <svg class="account-nav__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </summary>
+            <div class="account-nav__section">
+              <p class="account-nav__group"><span>安全</span></p>
               <div class="account-nav__items">
                 <a class="account-nav__item" href="#profile" data-panel-link="profile">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
@@ -135,13 +129,10 @@
                   <span class="account-nav__label">绑定邮箱</span>
                 </a>
               </div>
-            </details>
+            </div>
 
-            <details class="account-nav__section" data-nav-section="more" open>
-              <summary class="account-nav__group">
-                <span>更多</span>
-                <svg class="account-nav__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </summary>
+            <div class="account-nav__section">
+              <p class="account-nav__group"><span>更多</span></p>
               <div class="account-nav__items">
                 <a class="account-nav__item" href="#install" data-panel-link="install">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 7v5M9.5 9.5L12 12l2.5-2.5"/></svg></span>
@@ -164,8 +155,13 @@
                   <span class="account-nav__label">退出登录</span>
                 </button>
               </div>
-            </details>
+            </div>
           </nav>
+          <div class="account-nav__foot">
+            <button type="button" class="account-nav__toggle" id="navToggle" aria-controls="accountNavList" aria-expanded="true" aria-label="折叠左侧菜单" title="折叠左侧菜单">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
         </aside>
 
         <div class="account-content">
@@ -185,7 +181,7 @@
           <section class="account-card acct-panel acct-panel--notes" data-panel="notes" hidden aria-labelledby="notesTitle">
             <div class="account-notes-head">
               <h2 class="account-card__title" id="notesTitle">笔记</h2>
-              <p>点开任意一篇开始编辑；正文里可以直接粘贴图片，支持多张。</p>
+              <p>左侧选择笔记，右侧编辑正文；正文里可以直接粘贴图片，支持多张。</p>
             </div>
             <iframe class="account-notes-frame" id="notesFrame" title="我的笔记列表和正文编辑器" src="about:blank" loading="lazy"></iframe>
           </section>

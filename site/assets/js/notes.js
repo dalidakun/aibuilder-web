@@ -388,8 +388,8 @@
         renderQuota(j.usage);
         if (append) return;
         if (S.cur) return;
-        // 个人账户的「笔记」面板：先停在列表，点开任意一篇再进入编辑器。
-        if (IS_ACCOUNT_EMBED) return;
+        // 个人账户的「笔记」面板：窄屏先停在列表；桌面端左右分栏并默认打开最近一篇。
+        if (IS_ACCOUNT_EMBED && global.innerWidth < 700) return;
         if (S.notes.length) return openNote(S.notes[0].noteId, true);
         newNote(true);
       })

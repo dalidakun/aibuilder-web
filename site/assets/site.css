@@ -1350,12 +1350,52 @@ a:hover {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  gap: 7px;
   margin-left: auto;
+  color: var(--text);
+  text-decoration: none;
 }
 
 .topnav__account .avatar-btn {
   width: 30px;
   height: 30px;
+}
+
+.topnav__account-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+}
+
+.topnav__account-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  max-width: 86px;
+  line-height: 1.15;
+}
+
+.topnav__account-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topnav__account-role {
+  min-height: 13px;
+  color: var(--text-hint);
+  font-size: 10.5px;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 /* 非首页：右上角只显示头像，点一下回首页账户菜单 */
@@ -1400,6 +1440,27 @@ a:hover {
   .topnav__account--link img {
     width: 26px;
     height: 26px;
+  }
+
+  .topnav__account {
+    gap: 5px;
+  }
+
+  .topnav__account-avatar {
+    width: 26px;
+    height: 26px;
+  }
+
+  .topnav__account-text {
+    max-width: 62px;
+  }
+
+  .topnav__account-name {
+    font-size: 11px;
+  }
+
+  .topnav__account-role {
+    font-size: 9.5px;
   }
 
   .topnav__account-badge {

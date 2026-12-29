@@ -46,25 +46,27 @@
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
   var PANELS = ['coach', 'notes', 'messages', 'profile', 'security', 'email', 'install'];
-  var NAV_OPEN_KEY = 'huideng.account.navOpen.v1';
+  var NAV_COLLAPSED_KEY = 'huideng.account.navCollapsed.v1';
 
-  function saveNavSections() {
-    var state = {};
-    Array.prototype.forEach.call(document.querySelectorAll('.account-nav__section'), function (section) {
-      state[section.getAttribute('data-nav-section') || ''] = section.open;
-    });
-    C.writeLS(NAV_OPEN_KEY, JSON.stringify(state));
+  function applyNavCollapsed(collapsed) {
+    var shell = document.querySelector('.account-shell');
+    var btn = $('navToggle');
+    if (shell) shell.classList.toggle('is-nav-collapsed', !!collapsed);
+    if (btn) {
+      var label = collapsed ? '展开左侧菜单' : '折叠左侧菜单';
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
   }
 
-  function initNavSections() {
-    var saved = null;
-    try { saved = JSON.parse(C.readLS(NAV_OPEN_KEY) || 'null'); } catch (e) {}
-    Array.prototype.forEach.call(document.querySelectorAll('.account-nav__section'), function (section) {
-      var key = section.getAttribute('data-nav-section') || '';
-      if (saved && Object.prototype.hasOwnProperty.call(saved, key)) {
-        section.open = saved[key] !== false;
-      }
-      section.addEventListener('toggle', saveNavSections);
+  function initNavCollapse() {
+    applyNavCollapsed(C.readLS(NAV_COLLAPSED_KEY) === '1');
+    on('navToggle', 'click', function () {
+      var shell = document.querySelector('.account-shell');
+      var collapsed = !(shell && shell.classList.contains('is-nav-collapsed'));
+      applyNavCollapsed(collapsed);
+      C.writeLS(NAV_COLLAPSED_KEY, collapsed ? '1' : '');
     });
   }
 
@@ -95,13 +97,6 @@
     if (!S.account) return;
     if (PANELS.indexOf(name) < 0) name = 'profile';
     S.panel = name;
-
-    var activeLink = document.querySelector('[data-panel-link="' + name + '"]');
-    var activeSection = activeLink && activeLink.closest ? activeLink.closest('.account-nav__section') : null;
-    if (activeSection && !activeSection.open) {
-      activeSection.open = true;
-      saveNavSections();
-    }
 
     Array.prototype.forEach.call(
       document.querySelectorAll('.account-content .acct-panel'),
@@ -885,7 +880,7 @@
   function init() {
     S.next = query('next');
     bind();
-    initNavSections();
+    initNavCollapse();
     C.bindEyes(document);
     if (C.readLS(C.TOKEN_KEY)) loadAccount();
     else showAuth(query('reset') === '1' ? 'reset' : 'login');

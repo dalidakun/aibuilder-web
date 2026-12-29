@@ -1478,74 +1478,42 @@ html.is-embedded .notes-main {
   }
 }
 
-/* 从个人账户的「笔记」面板嵌入时：先显示列表，点开一篇后再显示正文编辑器。 */
+/* 从个人账户的「笔记」面板嵌入时：桌面端左右两栏（列表 + 当前笔记编辑器）。 */
 html.is-account-notes .notes-main {
   height: 100%;
   padding: 0;
   background: var(--bg);
 }
 
-html.is-account-notes .notes-side {
-  width: 100% !important;
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(235, 225, 205, 0.42);
-}
-
-html.is-account-notes .notes-list {
-  padding: 4px 2px 8px;
-}
-
-html.is-account-notes .notes-side__foot {
-  padding: 8px 2px 4px;
-}
-
-html.is-account-notes .notes-item {
-  padding: 10px 6px 10px 12px;
-  border-radius: 9px;
-}
-
-html.is-account-notes .notes-item__title {
-  font-size: 14px;
-}
-
-html.is-account-notes .notes-item__time {
-  font-size: 11px;
-}
-
-html.is-account-notes .notes-split {
-  display: none;
-}
-
 html.is-account-notes .notes-editor {
-  display: none;
-  width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 0 22px;
+  padding: 0 20px 0 18px;
 }
 
-html.is-account-notes body.is-editing .notes-side {
-  display: none;
-}
-
-html.is-account-notes body.is-editing .notes-editor {
-  display: flex;
-}
-
-html.is-account-notes .notes-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-@media (max-width: 900px) {
-  html.is-account-notes .notes-main {
-    padding: 0;
+@media (min-width: 700px) {
+  html.is-account-notes .notes-side {
+    width: 268px !important;
+    border-radius: 8px 0 0 8px;
   }
 
+  html.is-account-notes .notes-split {
+    display: none;
+  }
+
+  /* 覆盖 /notes/ 在 ≤900px 时切换成单栏的规则，个人账户内始终左右两栏。 */
+  html.is-account-notes .notes-editor {
+    display: flex;
+  }
+
+  html.is-account-notes body.is-editing .notes-side {
+    display: flex;
+  }
+
+  html.is-account-notes .notes-back {
+    display: none;
+  }
+}
+
+@media (max-width: 699px) {
   html.is-account-notes .notes-editor {
     padding: 0 14px;
   }
