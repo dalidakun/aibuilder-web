@@ -5,11 +5,11 @@
 <script>if(window.self!==window.top)document.documentElement.classList.add('is-embedded');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>网课报名 · {{SITE_NAME}}</title>
-<meta name="description" content="线上会议网课报名：每天三场，早上、下午、晚上任选，每个场次报满 20 人后的下一个周一开课。">
+<meta name="description" content="线上会议网课报名：每天三场，早上、下午、晚上任选；每天约 1 小时、连续 7 天，每个场次报满 20 人后的下一个周一开课。">
 <meta name="theme-color" content="#E9DFC7">
 <meta property="og:type" content="website">
 <meta property="og:title" content="网课报名 · {{SITE_NAME}}">
-<meta property="og:description" content="线上会议网课报名：每天三场，早上、下午、晚上任选，每个场次报满 20 人后的下一个周一开课。">
+<meta property="og:description" content="线上会议网课报名：每天三场，早上、下午、晚上任选；每天约 1 小时、连续 7 天，每个场次报满 20 人后的下一个周一开课。">
 <meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon.png">
 <link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
@@ -52,7 +52,7 @@
           <article class="course-mode__card">
             <span class="course-mode__kicker">学习路径</span>
             <h3>先学基础，再线上陪跑</h3>
-            <p>报名后一年内，先学习基础课程。基础课程学完后，由老师或教练在线上陪跑；学习过程中遇到不理解的地方，还能获得后续的线上指导。</p>
+            <p>报名后一年内，先学习基础课程。基础课程学完后，由老师或教练在线上陪跑；学习过程中遇到不理解的地方，还能获得后续的免费线上指导。</p>
             <p class="course-mode__promise">不怕学不会——无论多小白，都可以从零开始。</p>
           </article>
           <article class="course-mode__card">
@@ -113,13 +113,16 @@
         <div class="course-signup__head">
           <div>
             <h2 id="courseSignupTitle">如何报名</h2>
-            <p id="courseSignupLead">每天三场，选一个适合你的时间；每个场次报满 20 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。</p>
+            <p id="courseSignupLead">每天三场，每天约 1 小时、连续 7 天，选一个适合你的时间；每个场次报满 20 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。</p>
           </div>
         </div>
 
         <form id="courseForm" class="course-form" novalidate>
           <fieldset class="course-sessions" id="courseSessions">
-            <legend class="course-sessions__legend">选择上课场次 <i>*</i></legend>
+            <legend class="course-sessions__legend">
+              <span class="course-sessions__label">选择上课场次 <i>*</i></span>
+              <span class="course-sessions__duration">每天1个小时左右，连续7天</span>
+            </legend>
             <div class="course-sessions__grid">
               <label class="course-session" data-session="morning">
                 <input class="course-session__radio" type="radio" name="session" value="morning" required>
@@ -128,7 +131,7 @@
                     <span class="course-session__name">早上场次</span>
                     <span class="course-session__time">09:00–10:00</span>
                   </span>
-                  <span class="course-session__every">每天 · 约 1 小时</span>
+                  <span class="course-session__every">每天约 1 小时 · 连续 7 天</span>
                   <span class="course-session__progress" aria-hidden="true"><i data-session-bar="morning"></i></span>
                   <span class="course-session__count" data-session-count="morning">已报 0 / 20 人</span>
                   <span class="course-session__state" data-session-state="morning">还差 20 人，报满后下周一开课</span>
@@ -141,7 +144,7 @@
                     <span class="course-session__name">下午场次</span>
                     <span class="course-session__time">15:00–16:00</span>
                   </span>
-                  <span class="course-session__every">每天 · 约 1 小时</span>
+                  <span class="course-session__every">每天约 1 小时 · 连续 7 天</span>
                   <span class="course-session__progress" aria-hidden="true"><i data-session-bar="afternoon"></i></span>
                   <span class="course-session__count" data-session-count="afternoon">已报 0 / 20 人</span>
                   <span class="course-session__state" data-session-state="afternoon">还差 20 人，报满后下周一开课</span>
@@ -154,7 +157,7 @@
                     <span class="course-session__name">晚上场次</span>
                     <span class="course-session__time">19:00–20:00</span>
                   </span>
-                  <span class="course-session__every">每天 · 约 1 小时</span>
+                  <span class="course-session__every">每天约 1 小时 · 连续 7 天</span>
                   <span class="course-session__progress" aria-hidden="true"><i data-session-bar="evening"></i></span>
                   <span class="course-session__count" data-session-count="evening">已报 0 / 20 人</span>
                   <span class="course-session__state" data-session-state="evening">还差 20 人，报满后下周一开课</span>
