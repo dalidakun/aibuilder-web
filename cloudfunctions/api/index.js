@@ -23,7 +23,7 @@ const https = require("https");
 const postPage = require("./post_page");
 // 模拟交易（网页端 BTC 模拟盘）：账号注册/登录、持仓、挂单、成交，见 trade.js
 const createTrade = require("./trade");
-// 学习提问（网页 Q&A）：公开只读，学员 / 管理员可提问回复，见 questions.js
+// 学习提问（缠学社区）：成员列表学员 / 管理员登录后可读写，未登录或非成员显示登录提示，见 questions.js
 const createQuestions = require("./questions");
 
 /**

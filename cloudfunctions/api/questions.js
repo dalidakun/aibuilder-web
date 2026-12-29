@@ -1,9 +1,10 @@
 /**
  * 缠学社区（网页社区，原学习提问）。
  *
- * - 所有访客都能看帖子 / 提问列表和详情（公开只读）。
- * - 只有用网页账号会话（tradeSessions 的 token）登录、且是管理员开通的学员
- *   （userAccounts.member === true）或管理员，才能发提问 / 帖子、回复、点赞。
+ * - 必须用网页账号会话（tradeSessions 的 token）登录、且是管理员开通的学员
+ *   （userAccounts.member === true）或管理员，才能读取列表 / 详情和发帖、回复、点赞。
+ * - 未登录返回 unauthorized；已登录但不在成员列表返回 not_member。社区首页和详情页
+ *   会据此显示「你还未登录」的登录提示，不展示任何帖子内容。
  * - 账号 randeng（uid 2083489432081543168）在社区里显示为「李艳坤」+ 角色标签「老师」；
  *   其他登录账号暂时都是「学员」。byAdmin 仍按原逻辑落库（兼容旧数据），不再作为显示名。
  * - 内容按 blocks 顺序保存图文混排：text 块是纯文本（前端 textContent 渲染，不解析
@@ -22,10 +23,10 @@
  *   且 $ 前一个字符不能是汉字 / 字母 / 数字（和 App 的经文引用边界一致）。
  *
  * 动作（都以 qa 开头，交给 index.js 的 qaHandle）：
- *   qaList   {offset?, limit?, topic?, stock?, sort?} 公开；最新 / 最热 + 回复链
- *   qaGet    {id}                                     公开
- *   qaHot    {}                                       公开；热门 $股票 / #话题
- *   qaView   {id}                                     公开；浏览数 +1
+ *   qaList   {offset?, limit?, topic?, stock?, sort?} 成员 / 管理员；最新 / 最热 + 回复链
+ *   qaGet    {id}                                     成员 / 管理员
+ *   qaHot    {}                                       成员 / 管理员；热门 $股票 / #话题
+ *   qaView   {id}                                     成员 / 管理员；浏览数 +1
  *   qaAsk    {token, content, images?, kind?}         学员 / 管理员
  *   qaReply  {token, questionId, content, images?, parentId?} 学员 / 管理员
  *   qaLike   {token, id}                              学员 / 管理员；点赞 / 取消（页面不再显示）
@@ -902,17 +903,19 @@ module.exports = function createQuestions(deps) {
     if (typeof action !== "string" || action.indexOf("qa") !== 0) return undefined;
     try {
       await ensureCollections();
-      if (action === "qaList") return await listQuestions(event);
-      if (action === "qaGet") return await getQuestion(event);
-      if (action === "qaHot") return await hotDiscussions(event);
-      if (action === "qaView") return await viewQuestion(event);
-
       const session = await resolveSession(event.token);
       if (!session) return fail("unauthorized");
       const uid = String(session.uid || "");
       if (!uid) return fail("unauthorized");
       const acc = await findAccount(uid);
       const admin = await isAdminUid(uid);
+      if (acc && acc.disabled === true) return fail("account_disabled");
+      if (!canParticipate(acc, admin)) return fail("not_member");
+
+      if (action === "qaList") return await listQuestions(event);
+      if (action === "qaGet") return await getQuestion(event);
+      if (action === "qaHot") return await hotDiscussions(event);
+      if (action === "qaView") return await viewQuestion(event);
 
       if (action === "qaAsk") return await askQuestion(event, uid, acc, admin);
       if (action === "qaReply") return await replyQuestion(event, uid, acc, admin);

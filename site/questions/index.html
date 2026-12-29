@@ -20,16 +20,18 @@
   <div class="account-wrap">
     <h1 class="sr-only">缠学社区</h1>
 
+    <section class="qa-access-gate" id="communityGate" aria-labelledby="communityGateTitle">
+      <div class="qa-access-gate__box">
+        <h2 class="qa-access-gate__title" id="communityGateTitle">正在确认登录状态…</h2>
+        <p class="qa-access-gate__text" id="communityGateText">请稍候</p>
+        <a class="acc-btn acc-btn--primary" id="communityGateLogin" href="../account/index.html?next=questions" hidden>去登录</a>
+      </div>
+    </section>
+
+    <div id="communityContent" hidden>
     <!-- 页面顶部：一个输入框，直接发布 -->
     <section class="community-compose" id="askCard" aria-label="发布内容">
       <section class="community-hot" id="hotTags" aria-label="帖子中提到的股票和话题（按讨论热度排序）" hidden></section>
-      <div class="qa-login-tip" id="loginTip" hidden>
-        <div class="qa-login-tip__text">
-          <b>登录后可以发布和回复</b>
-          <span>所有访客都可以查看下面的内容。</span>
-        </div>
-        <a class="acc-btn acc-btn--primary" id="loginLink" href="../account/index.html?next=ask">去登录</a>
-      </div>
       <div id="composerHost"></div>
     </section>
 
@@ -60,6 +62,7 @@
       </div>
       <p class="qa-list-note" id="listNote" hidden></p>
     </section>
+    </div>
   </div>
 </main>
 

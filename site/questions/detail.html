@@ -21,7 +21,15 @@
   <div class="account-wrap">
     <h1 class="sr-only">讨论详情</h1>
 
-    <div class="qa-detail-grid" id="detailGrid">
+    <section class="qa-access-gate qa-access-gate--detail" id="communityGate" aria-labelledby="communityGateTitle">
+      <div class="qa-access-gate__box">
+        <h2 class="qa-access-gate__title" id="communityGateTitle">正在确认登录状态…</h2>
+        <p class="qa-access-gate__text" id="communityGateText">请稍候</p>
+        <a class="acc-btn acc-btn--primary" id="communityGateLogin" href="../account/index.html?next=questions" hidden>去登录</a>
+      </div>
+    </section>
+
+    <div class="qa-detail-grid" id="detailGrid" hidden>
       <section class="account-card qa-detail-card qa-detail-main" id="questionCard" aria-label="原帖子">
         <p class="qa-empty">正在加载讨论…</p>
       </section>

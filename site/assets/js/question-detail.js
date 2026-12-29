@@ -1,6 +1,6 @@
 /* 缠学社区讨论详情页（/questions/detail.html?id=...&reply=...）：
  * 桌面端左右两栏：左栏只显示原帖，右栏显示回复链 + 写回复；
- * 登录的学员 / 管理员可回复、回复某条回复。任何访客都可以查看。 */
+ * 仅登录的成员列表学员 / 管理员可查看；未登录或非成员显示登录提示。 */
 (function () {
   'use strict';
 
@@ -58,6 +58,21 @@
     wrap.appendChild(Q.h('span', '', text));
     box.appendChild(wrap);
     $('replyCard').hidden = true;
+  }
+
+  function showCommunityGate(access) {
+    $('detailGrid').hidden = true;
+    $('communityGate').hidden = false;
+    var networkError = access && access.reason === 'network';
+    $('communityGateTitle').textContent = networkError ? '登录状态确认失败' : '你还未登录';
+    $('communityGateText').textContent = networkError
+      ? '请检查网络后刷新页面重试。'
+      : (access && access.reason === 'not_member'
+        ? '当前账号没有缠学社区权限，请使用成员账号登录后查看。'
+        : '请登录成员账号后查看缠学社区内容。');
+    var login = $('communityGateLogin');
+    login.href = Q.loginHref('question', S.id, S.replyToId);
+    login.hidden = networkError;
   }
 
   function renderQuestion() {
@@ -212,6 +227,10 @@
         }).catch(function () {});
       }
     }).catch(function (e) {
+      if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
+        showCommunityGate({ reason: e.code === 'not_member' ? 'not_member' : 'login' });
+        return;
+      }
       if (e && (e.code === 'question_not_found' || e.code === 'bad_request')) {
         renderFail('没有找到这条内容', '它可能已被删除，或者链接不正确。');
       } else {
@@ -286,13 +305,23 @@
     S.id = query('id').trim();
     S.replyToId = query('reply').trim();
     if (!S.id) {
+      $('communityGate').hidden = true;
+      $('detailGrid').hidden = false;
       renderFail('没有找到这条内容', '缺少内容编号，请从「缠学社区」点进来。');
       return;
     }
-    $('detailGrid').addEventListener('click', onQuestionClick);
-    load().then(function () {
-      if (window.location.hash === '#replyForm') window.setTimeout(focusReplyForm, 80);
-      else scrollToHashReply();
+    Q.checkCommunityAccess().then(function (access) {
+      if (!access || !access.allowed) {
+        showCommunityGate(access || { reason: 'login' });
+        return;
+      }
+      $('communityGate').hidden = true;
+      $('detailGrid').hidden = false;
+      $('detailGrid').addEventListener('click', onQuestionClick);
+      load().then(function () {
+        if (window.location.hash === '#replyForm') window.setTimeout(focusReplyForm, 80);
+        else scrollToHashReply();
+      });
     });
   }
 

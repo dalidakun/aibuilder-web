@@ -718,6 +718,58 @@ html.qa-viewer-open body {
   }
 }
 
+/* 缠学社区仅成员可见：未登录 / 非成员时只显示灰色提示区。 */
+.qa-access-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 178px);
+  padding: 44px 24px;
+  border-radius: 16px;
+  background: #E7E3DA;
+  text-align: center;
+}
+
+.qa-access-gate[hidden] {
+  display: none !important;
+}
+
+.qa-access-gate__box {
+  width: 100%;
+  max-width: 440px;
+}
+
+.qa-access-gate__title {
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.qa-access-gate__text {
+  margin: 10px 0 22px;
+  color: var(--text-sec);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.qa-access-gate .acc-btn {
+  min-width: 124px;
+}
+
+@media (max-width: 760px) {
+  .qa-access-gate {
+    min-height: calc(100vh - 150px);
+    padding: 36px 20px;
+    border-radius: 14px;
+  }
+
+  .qa-access-gate__title {
+    font-size: 26px;
+  }
+}
+
 /* ==========================================================================
    缠学社区 2.0 —— 参考 App 菩提空间：顶部输入框 / 热门 $股票 #话题 /
    按热度排序的内容流 / 头像竖线连接的回复链

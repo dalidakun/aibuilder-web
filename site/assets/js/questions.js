@@ -225,6 +225,10 @@
     }).catch(function (e) {
       if (reset) {
         list.innerHTML = '';
+        if (e && (e.code === 'unauthorized' || e.code === 'not_member' || e.code === 'account_disabled')) {
+          showCommunityGate({ reason: e.code === 'not_member' ? 'not_member' : 'login' });
+          return;
+        }
         list.appendChild(Q.h('p', 'qa-empty', '内容加载失败，请稍后点右上角「刷新」重试。'));
       } else {
         C.toast(C.msgOf(e && e.code));
@@ -353,32 +357,54 @@
 
   // ---------------------------------------------------------------- 初始化
 
+  function showCommunityGate(result) {
+    if ($('communityContent')) $('communityContent').hidden = true;
+    if ($('communityGate')) $('communityGate').hidden = false;
+    var networkError = result && result.reason === 'network';
+    $('communityGateTitle').textContent = networkError ? '登录状态确认失败' : '你还未登录';
+    $('communityGateText').textContent = networkError
+      ? '请检查网络后刷新页面重试。'
+      : (result && result.reason === 'not_member'
+        ? '当前账号没有缠学社区权限，请使用成员账号登录后查看。'
+        : '请登录成员账号后查看缠学社区内容。');
+    var login = $('communityGateLogin');
+    login.href = Q.loginHref('questions');
+    login.hidden = networkError;
+    var back = $('backTop');
+    if (back) back.hidden = true;
+  }
+
   function init() {
     S.filter = readFilter();
     S.sort = readSort();
     renderFilterBar();
     renderSort();
 
-    var logged = Q.isLoggedIn();
-    $('loginTip').hidden = logged;
-    $('loginLink').href = Q.loginHref('ask');
-    if (logged) mountComposer();
+    Q.checkCommunityAccess().then(function (access) {
+      if (!access || !access.allowed) {
+        showCommunityGate(access || { reason: 'login' });
+        return;
+      }
+      $('communityGate').hidden = true;
+      $('communityContent').hidden = false;
+      mountComposer();
 
-    Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
-      b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); });
-    });
-    $('refreshBtn').addEventListener('click', function () { load(true); loadHot(); });
-    $('moreBtn').addEventListener('click', function () { load(false); });
-    $('qaList').addEventListener('click', onListClick);
-    $('qaList').addEventListener('keydown', onListKey);
-    initBackTop();
-    window.addEventListener('hashchange', function () {
-      if (window.location.hash === '#ask') focusAsk();
-    });
+      Array.prototype.forEach.call(document.querySelectorAll('.qa-sort__btn'), function (b) {
+        b.addEventListener('click', function () { setSort(b.getAttribute('data-sort')); });
+      });
+      $('refreshBtn').addEventListener('click', function () { load(true); loadHot(); });
+      $('moreBtn').addEventListener('click', function () { load(false); });
+      $('qaList').addEventListener('click', onListClick);
+      $('qaList').addEventListener('keydown', onListKey);
+      initBackTop();
+      window.addEventListener('hashchange', function () {
+        if (window.location.hash === '#ask') focusAsk();
+      });
 
-    loadHot();
-    load(true).then(function () {
-      if (window.location.hash === '#ask') window.setTimeout(focusAsk, 120);
+      loadHot();
+      load(true).then(function () {
+        if (window.location.hash === '#ask') window.setTimeout(focusAsk, 120);
+      });
     });
   }
 
