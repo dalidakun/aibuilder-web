@@ -1387,7 +1387,7 @@ a:hover {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  min-width: 0;
+  min-width: 44px;
   max-width: 96px;
   gap: 2px;
 }

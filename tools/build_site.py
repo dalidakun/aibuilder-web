@@ -625,6 +625,7 @@ ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}ac
 
 ACCOUNT_AVATAR_SCRIPT = """<script>
   (function () {
+    var HEADER_IDENTITY_KEY = 'huideng.trade.headerIdentity';
     function applyAvatarUnreadBadge(count) {
       var badge = document.getElementById('navAvatarBadge');
       var link = document.querySelector('.topnav__account--link');
@@ -654,6 +655,7 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       if (!account || !account.username) {
         nameEl.textContent = '未登录';
         roleEl.textContent = '未登录';
+        try { localStorage.removeItem(HEADER_IDENTITY_KEY); } catch (e) {}
         return;
       }
       var raw = String(account.username || '').trim();
@@ -670,6 +672,14 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       } else {
         nameEl.textContent = raw;
         roleEl.textContent = '普通账户';
+      }
+      if (typeof account.isAdmin === 'boolean') {
+        try {
+          localStorage.setItem(HEADER_IDENTITY_KEY, JSON.stringify({
+            name: nameEl.textContent,
+            role: roleEl.textContent
+          }));
+        } catch (e) {}
       }
     }
     window.setHeaderAccountIdentity = applyHeaderAccountIdentity;
@@ -694,7 +704,25 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         if (j && j.ok) setCourseMenuVisible(j.registrationOpen === true);
       }).catch(function () {});
       var token = localStorage.getItem('huideng.trade.token') || '';
-      if (!token) { applyAvatarUnreadBadge(0); return; }
+      if (token) {
+        try {
+          var savedIdentity = JSON.parse(localStorage.getItem(HEADER_IDENTITY_KEY) || 'null');
+          var savedName = document.getElementById('navAccountName');
+          var savedRole = document.getElementById('navAccountRole');
+          if (savedIdentity && savedIdentity.name && savedIdentity.role && savedName && savedRole) {
+            savedName.textContent = savedIdentity.name;
+            savedRole.textContent = savedIdentity.role;
+          } else {
+            var savedUser = String(localStorage.getItem('huideng.trade.user') || '').trim();
+            if (savedUser && savedName && savedRole) {
+              var savedTeacher = savedUser.toLowerCase() === 'randeng';
+              savedName.textContent = savedTeacher ? '李艳坤' : savedUser;
+              savedRole.textContent = savedTeacher ? '老师' : '学员';
+            }
+          }
+        } catch (e) {}
+      }
+      if (!token) { applyAvatarUnreadBadge(0); applyHeaderAccountIdentity(null); return; }
       fetch('{{API_URL}}', {
         method: 'POST',
         headers: {
