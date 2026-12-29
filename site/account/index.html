@@ -18,11 +18,7 @@
 
 <main class="account-main" id="accountMain">
   <div class="account-wrap">
-    <header class="account-head">
-      <p class="account-eyebrow">ACCOUNT</p>
-      <h1>个人账户</h1>
-      <p>管理你的个人资料、登录密码、绑定邮箱与消息。</p>
-    </header>
+    <h1 class="sr-only">个人账户</h1>
 
     <!-- 未登录：登录 / 手机号重设密码。网站不开放注册。 -->
     <section class="account-auth" id="authView" hidden aria-labelledby="authTitle">
@@ -98,13 +94,14 @@
             </div>
           </div>
           <nav class="account-nav__list" aria-label="个人账户子菜单">
-            <p class="account-nav__group">账户</p>
+            <p class="account-nav__group">互动</p>
             <a class="account-nav__item" href="#coach" data-panel-link="coach">申请教练</a>
+            <a class="account-nav__item" href="#messages" data-panel-link="messages">消息<span class="account-nav__badge" id="navMsgBadge" hidden></span></a>
+            <a class="account-nav__item" href="#notes" data-panel-link="notes">笔记</a>
+            <p class="account-nav__group">安全</p>
             <a class="account-nav__item" href="#profile" data-panel-link="profile">个人资料</a>
             <a class="account-nav__item" href="#security" data-panel-link="security">登录密码</a>
             <a class="account-nav__item" href="#email" data-panel-link="email">绑定邮箱</a>
-            <p class="account-nav__group">互动</p>
-            <a class="account-nav__item" href="#messages" data-panel-link="messages">消息<span class="account-nav__badge" id="navMsgBadge" hidden></span></a>
             <p class="account-nav__group">更多</p>
             <a class="account-nav__item" href="#install" data-panel-link="install">安装到桌面</a>
             <a class="account-nav__item" id="adminLink" href="admin.html" hidden>成员管理</a>
@@ -124,6 +121,12 @@
           <!-- 申请教练 -->
           <section class="account-card acct-panel" data-panel="coach" hidden aria-labelledby="coachTitle">
             <h2 class="account-card__title" id="coachTitle">申请教练</h2>
+            <div class="account-coming" role="status">正在设计中</div>
+          </section>
+
+          <!-- 笔记 -->
+          <section class="account-card acct-panel" data-panel="notes" hidden aria-labelledby="notesTitle">
+            <h2 class="account-card__title" id="notesTitle">笔记</h2>
             <div class="account-coming" role="status">正在设计中</div>
           </section>
 
