@@ -177,7 +177,7 @@
     var q = state.query.trim().toLowerCase();
     if (!q) return state.signups;
     return state.signups.filter(function (s) {
-      return [s.name, s.phone].some(function (v) {
+      return [s.name, s.phone, s.referrerName, s.referrerPhone].some(function (v) {
         return String(v || '').toLowerCase().indexOf(q) >= 0;
       });
     });
@@ -199,6 +199,8 @@
         '<td>' + esc(fmtTime(s.createdAt)) + '</td>' +
         '<td class="admin-strong">' + esc(s.name) + '</td>' +
         '<td>' + esc(s.phone) + '</td>' +
+        '<td>' + esc(s.referrerName || '—') + '</td>' +
+        '<td>' + esc(s.referrerPhone || '—') + '</td>' +
         '<td>' + esc(fmtPrice(s.price)) + ' 元</td>' +
         '<td><span class="admin-badge' + badgeCls + '">' + esc(st.label) + '</span></td>' +
         '<td><select class="admin-status-select" data-status-id="' + esc(s.id) + '" aria-label="报名状态">' + options + '</select></td>' +
@@ -350,12 +352,14 @@
       setMsg('暂无报名可导出。', 'err');
       return;
     }
-    var out = [['报名时间', '姓名', '手机号', '价格(元)', '状态']];
+    var out = [['报名时间', '姓名', '手机号', '推荐人姓名', '推荐人手机号', '价格(元)', '状态']];
     rows.forEach(function (s) {
       out.push([
         fmtTime(s.createdAt),
         s.name,
         s.phone,
+        s.referrerName,
+        s.referrerPhone,
         fmtPrice(s.price),
         statusDef(s.status).label,
       ]);

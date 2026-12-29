@@ -1,5 +1,5 @@
 /* 网课报名（/pages/index.html）
- * 不再分期、不设截止时间，随时可以报名；报名只需要姓名和手机号，不再有推荐人机制。
+ * 不再分期、不设截止时间，随时可以报名；报名需要姓名、手机号、推荐人姓名和手机号。
  * 价格按累计已付费人数分档：500 元起，累计满 40 人后每增加 20 人，新报名上涨 20%。
  */
 (function () {
@@ -28,6 +28,9 @@
   var FORM_MSG = {
     empty_name: '请填写姓名。',
     invalid_phone: '请填写正确的 11 位手机号。',
+    empty_referrer_name: '请填写推荐人姓名。',
+    invalid_referrer_phone: '请填写正确的推荐人手机号。',
+    self_referral: '推荐人不能是本人。',
     already_signed: '这个手机号已经提交过报名。',
     not_open: '报名还未开启。',
   };
@@ -90,6 +93,8 @@
       localStorage.setItem(SIGNUP_KEY, JSON.stringify({
         name: data.name,
         phone: data.phone,
+        referrerName: data.referrerName,
+        referrerPhone: data.referrerPhone,
         price: info.price,
         at: Date.now(),
       }));
@@ -106,6 +111,8 @@
     var s = signup || {};
     setText('courseInfoName', s.name || '—');
     setText('courseInfoPhone', s.phone || '—');
+    setText('courseInfoReferrerName', s.referrerName || '—');
+    setText('courseInfoReferrerPhone', s.referrerPhone || '—');
   }
 
   function render(next) {
@@ -123,7 +130,7 @@
     var currentCount = $('courseCurrentCount');
     if (currentCount) currentCount.hidden = !open;
     setText('courseSignupLead', open
-      ? '随时可报名，满 ' + (Number(info.openThreshold) || 20) + ' 人即开课。填写姓名和手机号即可提交。'
+      ? '随时可报名，满 ' + (Number(info.openThreshold) || 20) + ' 人即开课。填写姓名、手机号和推荐人信息即可提交。'
       : '报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(Number(info.paidCount) || 0));
     setText('courseCumulative', String(Number(info.cumulative) || 0));
@@ -162,6 +169,9 @@
   function validate(data) {
     if (!data.name) return 'empty_name';
     if (!/^1[3-9]\d{9}$/.test(data.phone)) return 'invalid_phone';
+    if (!data.referrerName) return 'empty_referrer_name';
+    if (!/^1[3-9]\d{9}$/.test(data.referrerPhone)) return 'invalid_referrer_phone';
+    if (data.phone === data.referrerPhone) return 'self_referral';
     return '';
   }
 
@@ -199,6 +209,8 @@
     var data = {
       name: value('courseName'),
       phone: value('coursePhone'),
+      referrerName: value('courseReferrerName'),
+      referrerPhone: value('courseReferrerPhone'),
     };
     var err = validate(data);
     if (err) {
@@ -268,6 +280,7 @@
       });
     }
     digitsOnly($('coursePhone'));
+    digitsOnly($('courseReferrerPhone'));
     api('courseInfo').then(function (res) {
       if (res && res.ok) render(res);
     }).catch(function () {

@@ -252,13 +252,25 @@ async function main() {
   // 服务期限：报名被标记为已付费时自动给一年，也可以由管理员手动设置
   assert.strictEqual(added.member.serviceExpiresOn, "");
   const paidSignup = await db.collection("courseSignups").add({
-    name: "张三", phone: "13800138000", price: 500, status: "pending", createdAt: Date.now(),
+    name: "张三", phone: "13800138000", referrerName: "李老师", referrerPhone: "13700137000",
+    price: 500, status: "pending", createdAt: Date.now(),
   });
   expectOk(await call("tradeCourseAdminStatus", { token: ownerToken, id: paidSignup.id, status: "paid" }));
   const membersAfterPaid = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
   const paidMember = membersAfterPaid.members.find((m) => m.uid === memberUid);
   assert.ok(paidMember && /^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceExpiresOn), "已付费后自动写入服务期限");
   assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceStartedOn), "已付费后自动写入服务期限起始日");
+  assert.strictEqual(paidMember.referrerName, "李老师", "成员管理显示推荐人姓名");
+  assert.strictEqual(paidMember.referrerPhone, "13700137000", "成员管理显示推荐人手机号");
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "李老师" })).total,
+    1,
+    "成员管理可以按推荐人搜索"
+  );
+  const adminCourseList = expectOk(await call("tradeCourseAdminList", { token: ownerToken }));
+  const adminCourseRow = adminCourseList.signups.find((s) => s.id === paidSignup.id);
+  assert.strictEqual(adminCourseRow.referrerName, "李老师", "报名管理列表返回推荐人姓名");
+  assert.strictEqual(adminCourseRow.referrerPhone, "13700137000", "报名管理列表返回推荐人手机号");
   const customExpiry = expectOk(
     await call("tradeAdminMemberUpdate", {
       token: ownerToken, uid: memberUid, serviceExpiresOn: "2030-01-02",

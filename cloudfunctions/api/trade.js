@@ -1580,12 +1580,25 @@ module.exports = function createTrade(deps) {
     } catch (e) {
       return fail("load_failed");
     }
+    let signupByPhone = {};
+    try {
+      const { data: signups } = await db.collection("courseSignups").limit(1000).get();
+      for (const s of signups || []) {
+        if (s && s.phone) signupByPhone[String(s.phone)] = s;
+      }
+    } catch (e) {}
     const q = String(event.q || "").trim().toLowerCase();
     if (q) {
       rows = rows.filter(
-        (a) =>
-          String(a.username || "").toLowerCase().includes(q) ||
-          String(a.phone || "").includes(q)
+        (a) => {
+          const signup = signupByPhone[String(a.phone || "")];
+          return (
+            String(a.username || "").toLowerCase().includes(q) ||
+            String(a.phone || "").includes(q) ||
+            String((signup && signup.referrerName) || "").toLowerCase().includes(q) ||
+            String((signup && signup.referrerPhone) || "").includes(q)
+          );
+        }
       );
     }
     rows.sort(
@@ -1595,7 +1608,13 @@ module.exports = function createTrade(deps) {
     return ok({
       members: rows
         .slice(0, 500)
-        .map((a) => memberView(a, uidMap)),
+        .map((a) => {
+          const member = memberView(a, uidMap);
+          const signup = signupByPhone[String(a.phone || "")];
+          member.referrerName = signup ? String(signup.referrerName || "") : "";
+          member.referrerPhone = signup ? String(signup.referrerPhone || "") : "";
+          return member;
+        }),
       total: rows.length,
     });
   }
@@ -1972,6 +1991,8 @@ module.exports = function createTrade(deps) {
           id: s._id,
           name: s.name || "",
           phone: s.phone || "",
+          referrerName: s.referrerName || "",
+          referrerPhone: s.referrerPhone || "",
           price: Number(s.price) || 0,
           status: s.status || "pending",
           createdAt: s.createdAt || 0,

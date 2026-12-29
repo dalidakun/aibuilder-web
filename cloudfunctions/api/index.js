@@ -184,7 +184,7 @@ function fail(error) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 网课报名：不分期、不设推荐人，随时可以报名。
+// 网课报名：不分期，随时可以报名；需要填写推荐人姓名和手机号。
 // 价格配置统一放在 course-config.js；累计已付费人数决定当前报名的档位。
 // ─────────────────────────────────────────────────────────────
 const {
@@ -676,7 +676,7 @@ exports.main = async (event, context) => {
   // blessingParticipants 一条 = 某人对某祈福的参与与打卡进度（一人一项一条）。
   const blessingProjects = db.collection("blessingProjects");
   const blessingParticipants = db.collection("blessingParticipants");
-  // 网课报名：courseSignups 一条 = 一次报名；不再分期，也不再有推荐人。
+// 网课报名：courseSignups 一条 = 一次报名；不再分期，保留推荐人姓名和手机号。
   // courseRegistration/global 存报名总开关；没有记录时默认开启。
   const courseSignups = db.collection("courseSignups");
   const courseRegistration = db.collection("courseRegistration");
@@ -5323,14 +5323,19 @@ exports.main = async (event, context) => {
         });
       }
 
-      // 新生报名：只需要姓名和手机号，不分期、不设推荐人，任何时候都可以提交。
+      // 新生报名：姓名、手机号、推荐人姓名和推荐人手机号均为必填。
       // 新报名默认「待处理」，管理员改成「已付费」后才计入累计人数。
       case "courseSignup": {
         await ensureCourseCollections();
         const name = String(event.name || "").trim().slice(0, 30);
         const phone = String(event.phone || "").replace(/\s+/g, "");
+        const referrerName = String(event.referrerName || "").trim().slice(0, 30);
+        const referrerPhone = String(event.referrerPhone || "").replace(/\s+/g, "");
         if (!name) return fail("empty_name");
         if (!/^1[3-9]\d{9}$/.test(phone)) return fail("invalid_phone");
+        if (!referrerName) return fail("empty_referrer_name");
+        if (!/^1[3-9]\d{9}$/.test(referrerPhone)) return fail("invalid_referrer_phone");
+        if (phone === referrerPhone) return fail("self_referral");
         if (!(await courseRegistrationOpen())) return fail("not_open");
 
         const dup = await courseSignups.where({ phone }).limit(1).get();
@@ -5343,6 +5348,8 @@ exports.main = async (event, context) => {
         await courseSignups.add({
           name,
           phone,
+          referrerName,
+          referrerPhone,
           price,
           status: "pending",
           createdAt: now(),

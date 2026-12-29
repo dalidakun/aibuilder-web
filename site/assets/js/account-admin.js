@@ -306,6 +306,10 @@
     if (m.serviceStartedOn || m.serviceExpiresOn) {
       meta.appendChild(metaItem('服务期限', (m.serviceStartedOn || '—') + ' 至 ' + (m.serviceExpiresOn || '—')));
     }
+    if (m.referrerName || m.referrerPhone) {
+      meta.appendChild(metaItem('推荐人', m.referrerName || '—'));
+      meta.appendChild(metaItem('推荐人手机', m.referrerPhone || '—'));
+    }
     card.appendChild(meta);
 
     if (S.editing === m.uid) {
