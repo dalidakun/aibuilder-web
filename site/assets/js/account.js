@@ -85,7 +85,7 @@
   }
 
   /**
-   * 桌面端的「笔记」面板：右侧整体高度与左侧菜单一致。
+   * 桌面端的「笔记」面板：展开时右侧整体高度与左侧菜单一致，折叠时保持展开高度不缩小。
    * 宽度断点与 CSS 的 861px 对齐；窄屏沿用原有的固定高度。
    */
   function syncNotesHeight() {
@@ -100,7 +100,16 @@
       shell.style.removeProperty('--account-nav-h');
       return;
     }
-    shell.style.setProperty('--account-nav-h', Math.round(nav.getBoundingClientRect().height) + 'px');
+    var height;
+    if (shell.classList.contains('is-nav-collapsed')) {
+      // 折叠后的菜单变成底部横条；右侧笔记区保持展开菜单时的高度，不被压扁。
+      shell.classList.remove('is-nav-collapsed');
+      height = nav.getBoundingClientRect().height;
+      shell.classList.add('is-nav-collapsed');
+    } else {
+      height = nav.getBoundingClientRect().height;
+    }
+    shell.style.setProperty('--account-nav-h', Math.round(height) + 'px');
   }
 
   function panelFromHash() {
