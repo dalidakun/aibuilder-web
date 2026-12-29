@@ -1139,13 +1139,14 @@
   var STAT_ICON_VIEW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 
   /** 指标改用图标 + 数字（不显示「回复 / 浏览」文字）；aria-label 保留读屏语义。 */
-  function statSpan(kind, count) {
+  function statSpan(kind, count, asButton) {
     var label = kind === 'reply' ? '回复' : '浏览';
-    var span = h('span', 'qa-feed-stat qa-feed-stat--' + kind);
-    span.setAttribute('aria-label', label + ' ' + (Number(count) || 0));
-    span.innerHTML = (kind === 'reply' ? STAT_ICON_REPLY : STAT_ICON_VIEW) + '<span class="qa-feed-stat__num"></span>';
-    span.querySelector('.qa-feed-stat__num').textContent = String(Number(count) || 0);
-    return span;
+    var el = h(asButton ? 'button' : 'span', 'qa-feed-stat qa-feed-stat--' + kind);
+    if (asButton) el.type = 'button';
+    el.setAttribute('aria-label', label + ' ' + (Number(count) || 0));
+    el.innerHTML = (kind === 'reply' ? STAT_ICON_REPLY : STAT_ICON_VIEW) + '<span class="qa-feed-stat__num"></span>';
+    el.querySelector('.qa-feed-stat__num').textContent = String(Number(count) || 0);
+    return el;
   }
 
   var FEED_TEXT_LIMIT = 100;
@@ -1239,7 +1240,11 @@
     body.appendChild(content);
 
     var stats = h('div', 'qa-feed-stats');
-    stats.appendChild(statSpan('reply', q.replyCount));
+    var replyStat = statSpan('reply', q.replyCount, true);
+    replyStat.classList.add('qa-feed-reply-trigger');
+    replyStat.setAttribute('aria-haspopup', 'dialog');
+    replyStat.setAttribute('aria-label', '回复 ' + (Number(q.replyCount) || 0) + ' 条，打开回复输入框');
+    stats.appendChild(replyStat);
     stats.appendChild(statSpan('view', q.viewCount));
     body.appendChild(stats);
 

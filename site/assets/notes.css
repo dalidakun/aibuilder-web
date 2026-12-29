@@ -911,7 +911,7 @@ body.notes-page {
 .notes-item-menu {
   position: fixed;
   z-index: 75;
-  min-width: 112px;
+  min-width: 132px;
   padding: 4px;
   border-radius: 8px;
   background: var(--card);
@@ -929,6 +929,7 @@ body.notes-page {
   font-size: 12.5px;
   color: var(--text);
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -958,12 +959,37 @@ body.notes-page {
 }
 
 .notes-modal__box {
-  width: min(340px, 100%);
+  position: relative;
+  width: min(320px, 100%);
   padding: 22px 20px 18px;
   border-radius: var(--radius-lg);
   background: var(--card);
   box-shadow: 0 24px 60px rgba(36, 31, 22, 0.2);
   text-align: center;
+}
+
+.notes-modal__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-hint);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.notes-modal__close:hover {
+  background: var(--tint-bg);
+  color: var(--text);
 }
 
 .notes-modal__box h3 {
@@ -1000,43 +1026,6 @@ body.notes-page {
   justify-content: center;
   gap: 4px;
   margin-top: 10px;
-}
-
-.notes-modal__community {
-  margin-top: 12px;
-  padding-top: 11px;
-  border-top: 1px solid rgba(36, 31, 22, 0.09);
-}
-
-.notes-modal__community-hint {
-  margin: 0 4px 8px;
-  color: var(--text-hint);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.notes-modal__community-btn {
-  padding: 7px 14px;
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.notes-modal__community-link {
-  display: block;
-  width: max-content;
-  max-width: 100%;
-  margin: 8px auto 0;
-  color: var(--accent-deep);
-  font-size: 11.5px;
-  text-decoration: none;
-}
-
-.notes-modal__community-link:hover {
-  text-decoration: underline;
-}
-
-.notes-modal__community-link[hidden] {
-  display: none;
 }
 
 /* ------------------------------ 登录遮罩 / toast ------------------------------ */

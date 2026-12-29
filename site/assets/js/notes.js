@@ -51,9 +51,6 @@
     uploading: 0,
     savedRange: null,
     autosaveTimer: 0,
-    shareUrl: '',
-    shareNoteId: '',
-    communityShareUrl: '',
     communityBusy: false,
     trashOpen: false,
     trashNotes: []
@@ -948,7 +945,8 @@
     var menu = document.createElement('div');
     menu.className = 'notes-item-menu';
     var actions = [
-      { label: '分享', run: function () { shareNote(noteId); } },
+      { label: '分享到微信', run: function () { shareNote(noteId); } },
+      { label: '分享到缠学社区', run: function () { shareToCommunity(noteId); } },
       { label: '删除', danger: true, run: function () { trashNote(noteId); } }
     ];
     actions.forEach(function (a) {
@@ -974,25 +972,10 @@
 
   // ---------------------------------------------------------------- 分享
 
-  function resetCommunityShareState() {
-    S.communityShareUrl = '';
-    if (el.shareCommunity) {
-      el.shareCommunity.disabled = false;
-      el.shareCommunity.textContent = '分享到缠学社区';
-    }
-    if (el.communityShareLink) {
-      el.communityShareLink.hidden = true;
-      el.communityShareLink.removeAttribute('href');
-    }
-  }
-
   function openShareModal(noteId) {
-    S.shareNoteId = noteId;
-    resetCommunityShareState();
     api('tradeNoteShare', { noteId: noteId })
       .then(function (j) {
         if (!j || !j.url) return;
-        S.shareUrl = j.url;
         el.shareUrl.value = j.url;
         try {
           if (global.qrcode) {
@@ -1028,27 +1011,19 @@
     openShareModal(noteId);
   }
 
-  function shareToCommunity() {
-    if (!S.shareNoteId || S.communityBusy) return;
-    if (S.uploading > 0) {
+  function shareToCommunity(noteId) {
+    if (!noteId || S.communityBusy) return;
+    var isCurrent = S.cur && S.cur.noteId === noteId;
+    if (isCurrent && S.uploading > 0) {
       toast('图片正在上传，稍等一会儿再分享');
       return;
     }
-    if (S.busy) {
+    if (isCurrent && S.busy) {
       toast('正在保存，稍等一会儿再分享');
       return;
     }
     S.communityBusy = true;
-    if (el.shareCommunity) {
-      el.shareCommunity.disabled = true;
-      el.shareCommunity.textContent = '正在分享…';
-    }
-    if (el.communityShareLink) el.communityShareLink.hidden = true;
-    var noteId = S.shareNoteId;
-    var ready =
-      S.cur && S.cur.noteId === noteId && S.dirty
-        ? save(true)
-        : Promise.resolve(true);
+    var ready = isCurrent && S.dirty ? save(true) : Promise.resolve(true);
     ready
       .then(function (ok) {
         if (!ok) throw { code: 'save_failed' };
@@ -1056,24 +1031,11 @@
       })
       .then(function (j) {
         S.communityBusy = false;
-        if (!j || !j.communityUrl) throw { code: 'network' };
-        S.communityShareUrl = j.communityUrl;
-        if (el.shareCommunity) {
-          el.shareCommunity.disabled = false;
-          el.shareCommunity.textContent = '已分享 · 再同步一次';
-        }
-        if (el.communityShareLink) {
-          el.communityShareLink.href = j.communityUrl;
-          el.communityShareLink.hidden = false;
-        }
+        if (!j || !j.communityId) throw { code: 'network' };
         toast('已分享到缠学社区');
       })
       .catch(function (e) {
         S.communityBusy = false;
-        if (el.shareCommunity) {
-          el.shareCommunity.disabled = false;
-          el.shareCommunity.textContent = '分享到缠学社区';
-        }
         toast(
           e && e.code === 'save_failed'
             ? '保存失败，稍候再试'
@@ -1562,20 +1524,6 @@
       });
     }
     if (el.shareCopy) el.shareCopy.addEventListener('click', copyShareUrl);
-    if (el.shareCommunity) el.shareCommunity.addEventListener('click', shareToCommunity);
-    if (el.shareNative) {
-      el.shareNative.addEventListener('click', function () {
-        if (global.navigator && global.navigator.share) {
-          var shareTitle =
-            S.cur && S.cur.noteId === S.shareNoteId && S.cur.title
-              ? S.cur.title
-              : '交易笔记';
-          global.navigator.share({ title: shareTitle, url: S.shareUrl }).catch(function () {});
-        } else {
-          copyShareUrl();
-        }
-      });
-    }
     if (el.shareModal) {
       el.shareModal.addEventListener('click', function (e) {
         if (e.target === el.shareModal) el.shareModal.hidden = true;
@@ -1608,8 +1556,7 @@
       'trashPanel', 'trashList', 'trashClear',
       'lightbox', 'lightboxImg', 'lightboxClose',
       'avatarImg', 'avatarInput', 'menuAvatar',
-      'shareModal', 'shareQr', 'shareUrl', 'shareCopy', 'shareNative', 'shareClose',
-      'shareCommunity', 'communityShareLink',
+      'shareModal', 'shareQr', 'shareUrl', 'shareCopy', 'shareClose',
       'fileInput',
       'btnMenu', 'acctMenu', 'menuWho', 'menuLogout'
     ].forEach(function (id) {

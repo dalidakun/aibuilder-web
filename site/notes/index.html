@@ -116,19 +116,13 @@
 
 <div class="notes-modal" id="shareModal" hidden>
   <div class="notes-modal__box" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
-    <h3 id="shareTitle">分享笔记</h3>
-    <p class="notes-modal__hint">复制链接或系统分享到微信等外部平台，也可以同步到缠学社区。</p>
+    <button type="button" class="notes-modal__close" id="shareClose" aria-label="关闭分享" title="关闭">×</button>
+    <h3 id="shareTitle">分享到微信</h3>
+    <p class="notes-modal__hint">扫二维码，或复制链接发到微信。</p>
     <img id="shareQr" alt="分享二维码" width="200" height="200">
     <input id="shareUrl" type="text" readonly>
     <div class="notes-modal__actions">
       <button type="button" class="notes-save" id="shareCopy">复制链接</button>
-      <button type="button" class="notes-delete" id="shareNative">系统分享</button>
-      <button type="button" class="notes-delete" id="shareClose">关闭</button>
-    </div>
-    <div class="notes-modal__community">
-      <p class="notes-modal__community-hint">分享到缠学社区后，笔记里的 $股票 / #话题 也会出现在对应页面。</p>
-      <button type="button" class="notes-save notes-modal__community-btn" id="shareCommunity">分享到缠学社区</button>
-      <a class="notes-modal__community-link" id="communityShareLink" href="#" target="_blank" rel="noopener" hidden>已分享到缠学社区，去查看 →</a>
     </div>
   </div>
 </div>
