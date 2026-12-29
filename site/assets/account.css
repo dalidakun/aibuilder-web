@@ -956,6 +956,13 @@
   font-weight: 600;
 }
 
+.admin-member__phone {
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .admin-member__tags {
   display: inline-flex;
   flex-wrap: wrap;

@@ -332,6 +332,9 @@
     }
     head.appendChild(select);
     head.appendChild(h('span', 'admin-member__name', m.username || '（未命名）'));
+    var phone = h('span', 'admin-member__phone', m.phone || '—');
+    phone.setAttribute('aria-label', '手机号 ' + (m.phone || '未设置'));
+    head.appendChild(phone);
     var dayInfo = serviceDayInfo(m.serviceStartedOn, m.serviceExpiresOn);
     var days = h('span', 'admin-member__days' + (dayInfo.cls ? ' ' + dayInfo.cls : ''), dayInfo.text);
     days.title = dayInfo.title;
@@ -365,13 +368,12 @@
     head.appendChild(tags);
     card.appendChild(head);
 
-    var meta = h('div', 'admin-member__meta');
-    meta.appendChild(metaItem('手机', m.phone));
     if (m.referrerName || m.referrerPhone) {
+      var meta = h('div', 'admin-member__meta');
       meta.appendChild(metaItem('推荐人', m.referrerName || '—'));
       meta.appendChild(metaItem('推荐人手机', m.referrerPhone || '—'));
+      card.appendChild(meta);
     }
-    card.appendChild(meta);
 
     if (S.editing === m.uid) {
       card.appendChild(editNode(m));
