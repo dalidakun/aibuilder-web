@@ -8,6 +8,8 @@
 
   var C = window.AccountCommon;
   var $ = function (id) { return document.getElementById(id); };
+  var MSG_POLL_MS = 30000;
+  var msgLastLoadAt = 0;
 
   var S = {
     account: null,
@@ -725,6 +727,7 @@
     if (!list) return;
     var creds = chanCreds();
     var logged = !!S.account;
+    msgLastLoadAt = Date.now();
     $('msgRefresh').hidden = !(creds || logged);
     if (!creds && !logged) {
       S.msgSeq += 1;
@@ -762,6 +765,13 @@
       });
       renderMessages();
     });
+  }
+
+  function refreshMessagesIfStale() {
+    if (document.hidden) return;
+    if (!S.account && !C.hasChanIdentity()) return;
+    if (Date.now() - msgLastLoadAt < 8000) return;
+    loadMessages();
   }
 
   function updateMsgBadge() {
@@ -1035,6 +1045,12 @@
     });
     window.addEventListener('resize', syncNotesHeight);
     window.addEventListener('load', syncNotesHeight);
+    window.setInterval(refreshMessagesIfStale, MSG_POLL_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refreshMessagesIfStale();
+    });
+    window.addEventListener('focus', refreshMessagesIfStale);
+    window.addEventListener('pageshow', refreshMessagesIfStale);
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target.closest('[data-goto-panel]') : null;
       if (!t) return;

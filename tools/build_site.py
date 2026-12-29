@@ -648,6 +648,38 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       }
     }
     window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
+    var UNREAD_POLL_MS = 30000;
+    var unreadInFlight = false;
+    var unreadLastAt = 0;
+    function getUnreadToken() {
+      try { return localStorage.getItem('huideng.trade.token') || ''; } catch (e) { return ''; }
+    }
+    function refreshAvatarUnread(force) {
+      var token = getUnreadToken();
+      if (!token) { applyAvatarUnreadBadge(0); return; }
+      if (window.__avatarBadgeFromAccount) return;
+      if (unreadInFlight) return;
+      if (!force && Date.now() - unreadLastAt < 8000) return;
+      unreadInFlight = true;
+      unreadLastAt = Date.now();
+      fetch('{{API_URL}}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer {{API_KEY}}',
+          'x-device-id': 'web'
+        },
+        body: JSON.stringify({ action: 'qaUnread', token: token })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j && j.ok && getUnreadToken() === token && !window.__avatarBadgeFromAccount) {
+          applyAvatarUnreadBadge(j.count);
+        }
+      }).catch(function () {}).then(function () {
+        unreadInFlight = false;
+        if (getUnreadToken() !== token) refreshAvatarUnread(true);
+      });
+    }
+    window.refreshAvatarUnread = refreshAvatarUnread;
     function applyHeaderAccountIdentity(account) {
       var nameEl = document.getElementById('navAccountName');
       var roleEl = document.getElementById('navAccountRole');
@@ -722,6 +754,18 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
           }
         } catch (e) {}
       }
+      refreshAvatarUnread(true);
+      window.setInterval(function () {
+        if (!document.hidden) refreshAvatarUnread(false);
+      }, UNREAD_POLL_MS);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) refreshAvatarUnread(false);
+      });
+      window.addEventListener('focus', function () { refreshAvatarUnread(false); });
+      window.addEventListener('pageshow', function () { refreshAvatarUnread(false); });
+      window.addEventListener('storage', function (e) {
+        if (e && e.key === 'huideng.trade.token') refreshAvatarUnread(true);
+      });
       if (!token) { applyAvatarUnreadBadge(0); applyHeaderAccountIdentity(null); return; }
       fetch('{{API_URL}}', {
         method: 'POST',
@@ -734,17 +778,6 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       }).then(function (res) { return res.json(); }).then(function (j) {
         if (j && j.ok && j.account) applyHeaderAccountIdentity(j.account);
         else if (j && !j.ok) applyHeaderAccountIdentity(null);
-      }).catch(function () {});
-      fetch('{{API_URL}}', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer {{API_KEY}}',
-          'x-device-id': 'web'
-        },
-        body: JSON.stringify({ action: 'qaUnread', token: token })
-      }).then(function (res) { return res.json(); }).then(function (j) {
-        if (j && j.ok && !window.__avatarBadgeFromAccount) applyAvatarUnreadBadge(j.count);
       }).catch(function () {});
     } catch (e) {}
   })();
