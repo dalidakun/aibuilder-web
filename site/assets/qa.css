@@ -2447,14 +2447,13 @@ body.qa-composer-fullscreen-open {
 
 /* 帖子详情：头像、图片 / 全屏图标和回复按钮都收紧，组合更协调。 */
 .page-qa-detail .qa-node--root {
-  grid-template-columns: 38px minmax(0, 1fr);
-  column-gap: 10px;
+  display: block;
 }
 
-.page-qa-detail .qa-node--root .qa-node__rail .qa-avatar {
-  width: 36px;
-  height: 36px;
-  font-size: 16px;
+.page-qa-detail .qa-node--root .qa-node__head .qa-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
 }
 
 .page-qa-detail .qa-composer__tools {

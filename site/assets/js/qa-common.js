@@ -1361,12 +1361,9 @@
     var node = h('article', 'qa-node qa-node--root');
     node.setAttribute('data-id', q.id || '');
 
-    var rail = h('div', 'qa-node__rail');
-    rail.appendChild(avatarNode(q, 'qa-avatar--root'));
-    node.appendChild(rail);
-
     var body = h('div', 'qa-node__body');
     var head = h('div', 'qa-node__head');
+    head.appendChild(avatarNode(q, 'qa-avatar--root'));
     var who = C.userMeta(q.authorUid, q.authorName, q.authorRole);
     head.appendChild(h('b', 'qa-node__name', who.name));
     head.appendChild(roleTag(who));
