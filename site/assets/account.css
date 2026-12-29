@@ -1996,32 +1996,37 @@ html.page-account-self-doc::-webkit-scrollbar {
   background: #F7F1E3;
 }
 
-.account-notes-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 22px 26px 15px;
-  border-bottom: 1px solid var(--border-soft);
-}
-
-.account-notes-head .account-card__title {
-  margin: 0;
-}
-
-.account-notes-head p {
-  margin: 0;
-  color: var(--text-sec);
-  font-size: 12.5px;
-  line-height: 1.7;
-}
-
 .account-notes-frame {
   display: block;
   width: 100%;
   height: clamp(460px, calc(100vh - 245px), 820px);
   border: 0;
   background: #F4ECD9;
+}
+
+@media (min-width: 861px) {
+  .account-shell.is-notes-fit .account-content {
+    display: flex;
+    flex-direction: column;
+    height: var(--account-nav-h, auto);
+  }
+
+  .account-shell.is-notes-fit .account-alert {
+    flex: 0 0 auto;
+  }
+
+  .account-shell.is-notes-fit .acct-panel--notes {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .account-shell.is-notes-fit .account-notes-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
 }
 
 @media (max-width: 860px) {
@@ -2032,10 +2037,6 @@ html.page-account-self-doc::-webkit-scrollbar {
 
   .account-nav__group {
     padding: 9px 8px 7px;
-  }
-
-  .account-notes-head {
-    padding: 18px 16px 13px;
   }
 
   .account-notes-frame {

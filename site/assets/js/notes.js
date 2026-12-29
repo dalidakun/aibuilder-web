@@ -16,7 +16,7 @@
   var TARGET_BYTES = 320 * 1024;
   var MAX_SOURCE_BYTES = 25 * 1024 * 1024;
   var PAGE_SIZE = 50;
-  var AUTOSAVE_MS = 60000;
+  var AUTOSAVE_MS = 15000;
   var IS_ACCOUNT_EMBED = false;
   try {
     IS_ACCOUNT_EMBED =
@@ -341,7 +341,7 @@
 
   function scheduleAutosave() {
     if (!S.token || !S.cur || S.autosaveTimer) return;
-    // 一分钟一次：不在每次输入时重置，否则一直打字就永远不保存。
+    // 15 秒一次：不在每次输入时重置，否则一直打字就永远不保存。
     S.autosaveTimer = setTimeout(function () {
       S.autosaveTimer = 0;
       save(true);
@@ -749,7 +749,7 @@
           S.dirty = false;
           el.noteTitle.value = title;
         } else {
-          // 保存请求飞在路上时用户又改了：保留新内容，等下一分钟再存。
+            // 保存请求飞在路上时用户又改了：保留新内容，等下一轮自动保存。
           S.dirty = true;
         }
         el.noteBody.classList.remove('is-plain');
@@ -770,7 +770,7 @@
         renderList();
         renderQuota(j.usage);
         if (changed) scheduleAutosave();
-        if (!auto) toast('已保存');
+        toast(auto ? '已自动保存' : '已保存');
         fitTitle();
       })
       .catch(function (e) {

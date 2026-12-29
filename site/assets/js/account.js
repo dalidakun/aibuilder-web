@@ -12,7 +12,7 @@
   var S = {
     account: null,
     next: '',
-    panel: 'profile',
+    panel: 'notes',
     email: { id: '', email: '', timer: 0 },
     msgs: [],
     msgBusy: false,
@@ -45,7 +45,7 @@
 
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
-  var PANELS = ['coach', 'notes', 'messages', 'profile', 'security', 'email', 'install'];
+  var PANELS = ['notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
   var NAV_COLLAPSED_KEY = 'huideng.account.navCollapsed.v1';
 
   function applyNavCollapsed(collapsed) {
@@ -58,6 +58,7 @@
       btn.setAttribute('aria-label', label);
       btn.title = label;
     }
+    syncNotesHeight();
   }
 
   function initNavCollapse() {
@@ -83,6 +84,25 @@
     if (frame) frame.src = 'about:blank';
   }
 
+  /**
+   * 桌面端的「笔记」面板：右侧整体高度与左侧菜单一致。
+   * 宽度断点与 CSS 的 861px 对齐；窄屏沿用原有的固定高度。
+   */
+  function syncNotesHeight() {
+    var shell = document.querySelector('.account-shell');
+    var nav = document.querySelector('.account-nav');
+    if (!shell) return;
+    var desktop = true;
+    try { desktop = window.matchMedia('(min-width: 861px)').matches; } catch (e) { desktop = window.innerWidth > 860; }
+    var fit = !!(S.account && S.panel === 'notes' && desktop && nav);
+    shell.classList.toggle('is-notes-fit', fit);
+    if (!fit) {
+      shell.style.removeProperty('--account-nav-h');
+      return;
+    }
+    shell.style.setProperty('--account-nav-h', Math.round(nav.getBoundingClientRect().height) + 'px');
+  }
+
   function panelFromHash() {
     var h = '';
     try { h = String(window.location.hash || '').replace(/^#/, ''); } catch (e) {}
@@ -95,7 +115,7 @@
    */
   function showPanel(name) {
     if (!S.account) return;
-    if (PANELS.indexOf(name) < 0) name = 'profile';
+    if (PANELS.indexOf(name) < 0) name = 'notes';
     S.panel = name;
 
     Array.prototype.forEach.call(
@@ -117,6 +137,7 @@
     if (name === 'email') resetEmailForm();
     if (name === 'messages') syncMessages();
     if (name === 'notes') ensureNotesFrame();
+    syncNotesHeight();
 
     try {
       if (window.history && window.history.replaceState) {
@@ -145,6 +166,7 @@
     var reset = mode === 'reset';
     document.body.classList.remove('is-account-member');
     resetNotesFrame();
+    syncNotesHeight();
     $('authView').hidden = false;
     $('memberView').hidden = true;
     $('loginForm').hidden = reset;
@@ -172,7 +194,7 @@
     var msgSlot = $('msgSlot');
     var card = $('msgCard');
     if (msgSlot && card && card.parentNode !== msgSlot) msgSlot.appendChild(card);
-    showPanel(panelFromHash() || 'profile');
+    showPanel(panelFromHash() || 'notes');
     if (S.panel !== 'messages') syncMessages();
   }
 
@@ -799,7 +821,7 @@
     return req.then(function () {
       C.clearLogin();
       S.account = null;
-      S.panel = 'profile';
+      S.panel = 'notes';
       S.msgs = [];
       S.msgSeq += 1;
       try {
@@ -867,8 +889,10 @@
 
     // 左侧子菜单用 #profile / #security… 记录位置；通知按钮等也可以 data-goto-panel 切过去。
     window.addEventListener('hashchange', function () {
-      if (S.account) showPanel(panelFromHash() || 'profile');
+      if (S.account) showPanel(panelFromHash() || 'notes');
     });
+    window.addEventListener('resize', syncNotesHeight);
+    window.addEventListener('load', syncNotesHeight);
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target.closest('[data-goto-panel]') : null;
       if (!t) return;
