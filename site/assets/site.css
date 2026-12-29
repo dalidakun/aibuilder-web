@@ -1354,7 +1354,7 @@ a:hover {
   min-height: 36px;
   padding: 3px 8px 3px 4px;
   margin-left: auto;
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--text);
   text-decoration: none;
   transition: background-color 0.15s ease;
