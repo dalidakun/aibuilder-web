@@ -238,7 +238,6 @@
       el.className = a.email ? '' : 'account-muted';
     });
     $('emailSubmit').textContent = a.email ? '更换' : '绑定';
-    $('defaultPwdAlert').hidden = !a.mustChangePassword;
     $('adminLink').hidden = !a.isAdmin;
     if ($('courseAdminLink')) $('courseAdminLink').hidden = !a.isAdmin;
     if ($('courseSwitchBox')) $('courseSwitchBox').hidden = !a.isAdmin;
@@ -363,9 +362,7 @@
     } catch (e) {}
     return loadAccount().then(function () {
       if (!S.account) return;
-      C.toast(S.account.mustChangePassword
-        ? '登录成功；当前是默认密码，请尽快修改'
-        : '登录成功');
+      C.toast('登录成功');
     });
   }
 
@@ -538,7 +535,6 @@
       $('newPass').value = '';
       $('newPass2').value = '';
       if (S.account) S.account.mustChangePassword = false;
-      $('defaultPwdAlert').hidden = true;
       C.toast('密码已修改，其它设备需要重新登录');
     }).catch(function (err) {
       box.textContent = C.msgOf(err && err.code);

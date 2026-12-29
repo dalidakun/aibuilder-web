@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>个人账户 · {{SITE_NAME}}</title>
-<meta name="description" content="个人账户：个人资料、登录密码、绑定邮箱、消息与安装到桌面。">
+<meta name="description" content="个人账户：个人资料、更改密码、绑定邮箱、消息与安装到桌面。">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#E9DFC7">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
@@ -128,9 +128,9 @@
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
                   <span class="account-nav__label">个人资料</span>
                 </a>
-                <a class="account-nav__item" href="#security" data-panel-link="security" title="登录密码" aria-label="登录密码">
+                <a class="account-nav__item" href="#security" data-panel-link="security" title="更改密码" aria-label="更改密码">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></span>
-                  <span class="account-nav__label">登录密码</span>
+                  <span class="account-nav__label">更改密码</span>
                 </a>
                 <a class="account-nav__item" href="#email" data-panel-link="email" title="绑定邮箱" aria-label="绑定邮箱">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
@@ -173,12 +173,6 @@
         </aside>
 
         <div class="account-content">
-          <div class="account-alert" id="defaultPwdAlert" role="status" hidden>
-            <strong>你正在使用默认密码</strong>
-            <span>默认密码是手机号后六位。请尽快修改密码，改完后其它设备需要重新登录。</span>
-            <button type="button" class="acc-linkbtn" data-goto-panel="security">去修改 →</button>
-          </div>
-
           <!-- 申请教练 -->
           <section class="account-card acct-panel" data-panel="coach" hidden aria-labelledby="coachTitle">
             <h2 class="account-card__title" id="coachTitle">申请教练</h2>
@@ -263,7 +257,7 @@
 
           <!-- 登录密码 -->
           <section class="account-card acct-panel" data-panel="security" hidden aria-labelledby="securityTitle">
-            <h2 class="account-card__title" id="securityTitle">登录密码</h2>
+          <h2 class="account-card__title" id="securityTitle">更改密码</h2>
             <p class="account-card__lead">修改后当前浏览器保持登录，其它设备上的登录会失效。</p>
             <form class="account-form account-form--grid" id="pwdForm" novalidate>
               <label class="acc-field">

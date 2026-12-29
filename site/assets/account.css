@@ -2010,7 +2010,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .page-account-self.is-account-member .account-main {
-  padding-top: 14px;
+  padding-top: 8px;
 }
 
 .account-shell {
@@ -2352,4 +2352,65 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .page-account-self #memberView .account-more__item {
   border: 0;
   box-shadow: none;
+}
+
+/* 已登录时空的消息插槽不参与布局：它原来的上外边距会折到账户容器外面，多出一截顶部留白。 */
+.page-account-self.is-account-member .guest-msg-slot {
+  display: none;
+}
+
+/* 桌面端登录后的账户页：所有内容装进一屏；列表太长时只在各自区域内部滚动。 */
+@media (min-width: 861px) {
+  .page-account-self.is-account-member {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .page-account-self.is-account-member .account-main {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-bottom: 8px;
+    overflow: hidden;
+  }
+
+  .page-account-self.is-account-member .account-wrap,
+  .page-account-self.is-account-member #memberView,
+  .page-account-self.is-account-member .account-shell {
+    height: 100%;
+  }
+
+  .page-account-self.is-account-member .account-shell {
+    align-items: stretch;
+  }
+
+  .page-account-self.is-account-member .account-nav {
+    position: relative;
+    top: auto;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .page-account-self.is-account-member .account-nav__user {
+    flex: 0 0 auto;
+  }
+
+  .page-account-self.is-account-member .account-nav__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .page-account-self.is-account-member .account-nav__foot {
+    flex: 0 0 auto;
+  }
+
+  .page-account-self.is-account-member .account-content {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
