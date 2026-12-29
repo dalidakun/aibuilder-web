@@ -24,6 +24,7 @@
  *
  * 动作（都以 qa 开头，交给 index.js 的 qaHandle）：
  *   qaList   {offset?, limit?, topic?, stock?, sort?} 成员 / 管理员；最新 / 最热 + 回复链
+ *   qaPreview {}                                     公开；仅返回最多 8 条帖子的脱敏摘要，给未登录登录墙做模糊背景
  *   qaGet    {id}                                     成员 / 管理员
  *   qaHot    {}                                       成员 / 管理员；热门 $股票 / #话题
  *   qaView   {id}                                     成员 / 管理员；浏览数 +1
@@ -592,6 +593,27 @@ module.exports = function createQuestions(deps) {
     return ok({ question, replies: replyViews });
   }
 
+  /**
+   * 未登录登录墙的模糊背景：只返回最近动态的 8 条帖子的摘要字段，
+   * 不返回回复、图片、正文 blocks 或完整正文，不能当成可读接口使用。
+   */
+  async function previewQuestions() {
+    const listed = await listQuestions({ sort: "all", limit: 8 });
+    return ok({
+      items: ((listed && listed.items) || []).map((q) => ({
+        id: q.id || "",
+        authorUid: q.authorUid || "",
+        authorName: q.authorName || "",
+        authorRole: q.authorRole || "student",
+        authorAvatar: q.authorAvatar || "",
+        createdAt: Number(q.createdAt) || 0,
+        content: String(q.content || "").replace(/\s+/g, " ").trim().slice(0, 120),
+        replyCount: num(q.replyCount),
+        viewCount: num(q.viewCount),
+      })),
+    });
+  }
+
   async function askQuestion(event, uid, acc, admin) {
     if (!canParticipate(acc, admin)) return fail("not_member");
     if (!acc) return fail("account_not_found");
@@ -903,6 +925,8 @@ module.exports = function createQuestions(deps) {
     if (typeof action !== "string" || action.indexOf("qa") !== 0) return undefined;
     try {
       await ensureCollections();
+      if (action === "qaPreview") return await previewQuestions();
+
       const session = await resolveSession(event.token);
       if (!session) return fail("unauthorized");
       const uid = String(session.uid || "");

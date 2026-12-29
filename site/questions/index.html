@@ -20,13 +20,16 @@
   <div class="account-wrap">
     <h1 class="sr-only">缠学社区</h1>
 
-    <section class="qa-access-gate" id="communityGate" aria-labelledby="communityGateTitle">
-      <div class="qa-access-gate__box">
-        <h2 class="qa-access-gate__title" id="communityGateTitle">正在确认登录状态…</h2>
-        <p class="qa-access-gate__text" id="communityGateText">请稍候</p>
-        <a class="acc-btn acc-btn--primary" id="communityGateLogin" href="../account/index.html?next=questions" hidden>去登录</a>
-      </div>
-    </section>
+    <div class="qa-access-shell" id="communityAccess">
+      <div class="qa-feed qa-access-backdrop" id="communityBackdrop" aria-hidden="true" inert></div>
+      <section class="qa-access-gate qa-access-gate--overlay" id="communityGate" aria-labelledby="communityGateTitle">
+        <div class="qa-access-gate__box">
+          <h2 class="qa-access-gate__title" id="communityGateTitle">正在确认登录状态…</h2>
+          <p class="qa-access-gate__text" id="communityGateText">请稍候</p>
+          <a class="acc-btn acc-btn--primary" id="communityGateLogin" href="../account/index.html?next=questions" hidden>去登录</a>
+        </div>
+      </section>
+    </div>
 
     <div id="communityContent" hidden>
     <!-- 页面顶部：一个输入框，直接发布 -->

@@ -357,8 +357,19 @@
 
   // ---------------------------------------------------------------- 初始化
 
+  function loadCommunityPreview() {
+    var box = $('communityBackdrop');
+    if (!box) return;
+    C.api('qaPreview').then(function (j) {
+      var items = (j && j.items) || [];
+      box.innerHTML = '';
+      items.forEach(function (q) { box.appendChild(Q.renderFeedPost(q)); });
+    }).catch(function () {});
+  }
+
   function showCommunityGate(result) {
     if ($('communityContent')) $('communityContent').hidden = true;
+    if ($('communityAccess')) $('communityAccess').hidden = false;
     if ($('communityGate')) $('communityGate').hidden = false;
     var networkError = result && result.reason === 'network';
     $('communityGateTitle').textContent = networkError ? '登录状态确认失败' : '你还未登录';
@@ -372,6 +383,7 @@
     login.hidden = networkError;
     var back = $('backTop');
     if (back) back.hidden = true;
+    if (!networkError) loadCommunityPreview();
   }
 
   function init() {
@@ -386,6 +398,7 @@
         return;
       }
       $('communityGate').hidden = true;
+      $('communityAccess').hidden = true;
       $('communityContent').hidden = false;
       mountComposer();
 
