@@ -648,7 +648,6 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       }
     }
     window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
-    var UNREAD_POLL_MS = 30000;
     var unreadInFlight = false;
     var unreadLastAt = 0;
     function getUnreadToken() {
@@ -755,9 +754,6 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         } catch (e) {}
       }
       refreshAvatarUnread(true);
-      window.setInterval(function () {
-        if (!document.hidden) refreshAvatarUnread(false);
-      }, UNREAD_POLL_MS);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) refreshAvatarUnread(false);
       });
