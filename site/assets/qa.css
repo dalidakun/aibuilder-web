@@ -2536,10 +2536,10 @@ body.qa-composer-fullscreen-open {
   text-underline-offset: 3px;
 }
 
-/* 社区首页右上角：滚动后出现的回到顶部箭头。 */
+/* 社区首页右下角：滚动后出现的回到顶部箭头。 */
 .qa-back-top {
   position: fixed;
-  top: calc(var(--nav-h) + 16px);
+  bottom: 24px;
   right: 22px;
   z-index: 800;
   display: inline-flex;
@@ -2585,7 +2585,6 @@ body.qa-composer-fullscreen-open {
 
 @media (max-width: 640px) {
   .qa-back-top {
-    top: calc(var(--nav-h) + 10px);
     right: 12px;
     width: 38px;
     height: 38px;
@@ -2594,6 +2593,12 @@ body.qa-composer-fullscreen-open {
   .qa-back-top svg {
     width: 18px;
     height: 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .qa-back-top {
+    bottom: calc(var(--bnav-h, 56px) + 18px);
   }
 }
 
