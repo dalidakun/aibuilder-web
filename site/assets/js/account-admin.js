@@ -188,7 +188,7 @@
     btn.setAttribute('aria-controls', popId);
     btn.setAttribute('aria-label', '推荐人，' + list.length + ' 人');
     btn.title = '查看推荐的学员';
-    btn.appendChild(document.createTextNode('推荐人'));
+    btn.appendChild(document.createTextNode('推'));
     btn.appendChild(h('span', 'admin-member__referral-btn-count', String(list.length)));
 
     var pop = h('div', 'admin-member__referral-pop');

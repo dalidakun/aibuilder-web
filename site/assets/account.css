@@ -1016,7 +1016,7 @@
   width: auto;
   gap: 4px;
   padding: 0 8px;
-  border-color: var(--border);
+  border: 0;
   color: var(--text-sec);
   font-size: 12px;
   line-height: 1;
@@ -1024,7 +1024,6 @@
 }
 
 .admin-member__acts .admin-member__referral-btn[aria-expanded="true"] {
-  border-color: var(--accent);
   background: var(--tint-bg);
   color: var(--accent-deep);
 }
