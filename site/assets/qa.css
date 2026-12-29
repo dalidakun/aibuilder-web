@@ -1662,10 +1662,6 @@ button.qa-stat {
 }
 
 .qa-rich--feed {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   font-size: 15px;
   line-height: 1.7;
 }

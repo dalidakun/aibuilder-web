@@ -1144,6 +1144,15 @@
     return span;
   }
 
+  var FEED_TEXT_LIMIT = 50;
+
+  function feedTextPreview(text) {
+    var value = String(text == null ? '' : text).trim();
+    var chars = Array.from(value);
+    if (chars.length <= FEED_TEXT_LIMIT) return value;
+    return chars.slice(0, FEED_TEXT_LIMIT).join('') + '…';
+  }
+
   /** 列表用的紧凑卡片（微信 / 推特式）：图片用小缩略图，不展示回复链 / 点赞 / 操作链接。 */
   function renderFeedPost(q) {
     var card = h('article', 'qa-feed-item qa-feed-card');
@@ -1178,11 +1187,11 @@
         th.appendChild(img);
         content.appendChild(th);
       } else if (b.type === 'text' && !shownText && String(b.text || '').trim()) {
-        // 列表只预览第一个文字块（最多 2 行）+ 小缩略图；其余文字点进详情看。
+        // 列表只预览第一个文字块（最多 50 个字符）+ 小缩略图；其余文字点进详情看。
         shownText = true;
         var wrap = h('div', 'qa-feed-text');
         var rich = h('div', 'qa-rich qa-rich--feed');
-        appendRichText(rich, b.text);
+        appendRichText(rich, feedTextPreview(b.text));
         wrap.appendChild(rich);
         content.appendChild(wrap);
       }
