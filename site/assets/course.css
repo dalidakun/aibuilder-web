@@ -678,23 +678,23 @@ html.course-page body::-webkit-scrollbar {
   gap: 2px 12px;
   width: 100%;
   padding: 8px 14px 10px;
-  border: 1px solid rgba(48, 92, 56, 0.2);
-  border-left: 4px solid var(--accent);
+  border: 1px solid rgba(198, 40, 40, 0.28);
+  border-left: 4px solid #c62828;
   border-radius: 10px;
-  background: rgba(48, 92, 56, 0.08);
-  color: var(--accent-deep);
+  background: rgba(198, 40, 40, 0.08);
+  color: #c62828;
 }
 
 .course-dialog__price-label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
 }
 
 .course-dialog__price-value {
   font-family: var(--serif);
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
