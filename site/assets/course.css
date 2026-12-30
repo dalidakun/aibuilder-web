@@ -49,18 +49,6 @@ html.course-page body::-webkit-scrollbar {
   flex-wrap: wrap;
 }
 
-.course-price__basis {
-  margin-top: 6px;
-  color: var(--text-sec);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.course-price__basis strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
 .course-kicker {
   display: inline-flex;
   align-items: center;

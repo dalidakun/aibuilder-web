@@ -226,7 +226,6 @@
       });
     }
     setText('coursePrice', fmtPrice(info.price));
-    setText('courseBasePrice', fmtPrice(info.basePrice));
     var open = info.registrationOpen === true;
     setText('courseKicker', open ? '正在报名中' : '报名还未开启');
     var kicker = $('courseKicker');
@@ -246,7 +245,7 @@
       '年费按累计已付费人数分档：满 ' + (Number(info.firstThreshold) || 40) +
       ' 人起，每增加 ' + (Number(info.stepPeople) || 20) +
       ' 人，新报名价格在上一档基础上上涨 ' + (Number(info.increasePct) || 20) +
-      '%。已提交报名的价格保持不变。');
+      '%。2026年12月最初起始价格' + fmtPrice(info.basePrice) + '元。');
     renderSessions();
     syncSubmitButton();
     syncViewButton();
