@@ -46,6 +46,7 @@ const MAX_PRICE_DRIFT = 0.05; // 上报价与上次已知价的最大偏离
 const RATE_WINDOW = 10 * 1000;
 const RATE_MAX = 30;
 let lastNoteUploadSweepAt = 0;
+const REVIEW_MAX_HTML = 1000000;
 
 const COLLECTIONS = [
   "tradeAccounts",
@@ -59,6 +60,8 @@ const COLLECTIONS = [
   "tradeWatch",
   "tradeNotes",
   "tradeNoteUploads",
+  "tradeReviews",
+  "tradeResetEvents",
   "qaQuestions",
   "tradeProfiles",
   "userAccounts",
@@ -377,6 +380,76 @@ module.exports = function createTrade(deps) {
       }
     );
     return html.slice(0, NOTE_MAX_CONTENT);
+  }
+
+  /**
+   * 交易复盘正文的 HTML 白名单清洗。
+   * 复盘正文由 contenteditable 产生，只留文字格式和内嵌截图（data:image / jpeg png webp）。
+   * 去掉脚本、事件属性、外链图片和未知标签；避免把浏览器里的任意 HTML 原样存库再渲染。
+   */
+  function sanitizeReviewHtml(input) {
+    let html = String(input == null ? "" : input).slice(0, REVIEW_MAX_HTML * 2 + 1);
+    html = html.replace(/<!--[\s\S]*?-->/g, "");
+    html = html.replace(
+      /<\s*(script|style|iframe|object|embed|link|meta|svg|math|form|input|button|textarea|select)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,
+      ""
+    );
+    html = html.replace(
+      /<\s*(script|style|iframe|object|embed|link|meta|svg|math|form|input|button|textarea|select)[^>]*\/?>/gi,
+      ""
+    );
+    const allowed = {
+      p: 1, br: 1, div: 1, span: 1, b: 1, strong: 1, i: 1, em: 1, u: 1,
+      s: 1, strike: 1, ul: 1, ol: 1, li: 1, blockquote: 1, h1: 1, h2: 1,
+      h3: 1, a: 1, img: 1,
+    };
+    html = html.replace(
+      /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g,
+      (m, close, tag, attrs) => {
+        const t = String(tag || "").toLowerCase();
+        if (!allowed[t]) return "";
+        if (t === "img") {
+          if (close) return "";
+          const sm = /src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+          const src = sm ? String(sm[1] || sm[2] || sm[3] || "").trim() : "";
+          if (
+            src.length > 300000 ||
+            !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(src)
+          ) {
+            return "";
+          }
+          return '<img src="' + noteEscapeAttr(src) + '" alt="">';
+        }
+        if (close) return "</" + t + ">";
+        let extra = "";
+        if (t === "a") {
+          const hm = /href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+          const href = hm ? String(hm[1] || hm[2] || hm[3] || "").trim() : "";
+          if (/^https?:\/\//i.test(href)) {
+            extra +=
+              ' href="' +
+              noteEscapeAttr(href) +
+              '" target="_blank" rel="noopener noreferrer"';
+          }
+        }
+        if (
+          t === "span" ||
+          t === "p" ||
+          t === "div" ||
+          t === "li" ||
+          t === "h1" ||
+          t === "h2" ||
+          t === "h3" ||
+          t === "blockquote"
+        ) {
+          const sm = /style\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+          const style = sm ? noteSafeStyle(sm[1] || sm[2] || "") : "";
+          if (style) extra += ' style="' + noteEscapeAttr(style) + '"';
+        }
+        return "<" + t + extra + ">";
+      }
+    );
+    return html.slice(0, REVIEW_MAX_HTML);
   }
 
   /**
@@ -2482,6 +2555,82 @@ module.exports = function createTrade(deps) {
         return ok({ account });
       }
 
+      // ==================== 交易复盘（按登录账号 uid 存云端） ====================
+      // 交易记录（tradeFills）本来就在云端；这里补上复盘正文和重置资金事件，
+      // 全部按 uid 归属，不再读 / 写浏览器 localStorage。
+      if (action === "tradeReviewGet") {
+        const reviewMap = {};
+        try {
+          const res = await db
+            .collection("tradeReviews")
+            .where({ uid: me })
+            .limit(1000)
+            .get();
+          for (const row of res.data || []) {
+            if (!row || !row.tradeId) continue;
+            reviewMap[String(row.tradeId)] = {
+              html: String(row.html || ""),
+              at: Number(row.updatedAt) || 0,
+            };
+          }
+        } catch (e) {}
+        let resetEvents = [];
+        try {
+          const res = await db
+            .collection("tradeResetEvents")
+            .where({ uid: me })
+            .limit(1000)
+            .get();
+          resetEvents = (res.data || [])
+            .filter((r) => r && Number.isFinite(+r.at))
+            .map((r) => ({ at: +r.at, amount: Number(r.amount) || 0 }))
+            .sort((a, b) => a.at - b.at);
+        } catch (e) {}
+        return ok({
+          account: await snapshot(me),
+          reviews: reviewMap,
+          resets: resetEvents,
+        });
+      }
+
+      if (action === "tradeReviewSave") {
+        const tradeId = String(event.tradeId || "").trim();
+        if (!tradeId || tradeId.length > 128) return fail("bad_request");
+        const rawHtml = String(event.html == null ? "" : event.html);
+        if (rawHtml.length > REVIEW_MAX_HTML * 2) return fail("review_too_large");
+        const html = sanitizeReviewHtml(rawHtml);
+        if (html.length > REVIEW_MAX_HTML) return fail("review_too_large");
+        const nowMs = Date.now();
+        let existing = null;
+        try {
+          const res = await db
+            .collection("tradeReviews")
+            .where({ uid: me, tradeId })
+            .limit(1)
+            .get();
+          existing = res.data && res.data[0] ? res.data[0] : null;
+        } catch (e) {
+          return fail("server_error");
+        }
+        if (existing && existing._id) {
+          await db.collection("tradeReviews").doc(existing._id).update({
+            html,
+            size: html.length,
+            updatedAt: nowMs,
+          });
+        } else {
+          await db.collection("tradeReviews").add({
+            uid: me,
+            tradeId,
+            html,
+            size: html.length,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          });
+        }
+        return ok({ saved: true, tradeId, at: nowMs, size: html.length });
+      }
+
       // 画线（直线/自由画线）跨设备保存：按 uid 存一份 JSON
       if (action === "tradeDrawGet") {
         try {
@@ -3030,6 +3179,15 @@ module.exports = function createTrade(deps) {
         await removeWhere(positions(), me);
         await removeWhere(orders(), me);
         await touchAccount(me, { cash: amount, baseCash: amount, lastPrice: 0 });
+        // 复盘按「重置资金」分阶段：重置事件也跟着账号存云端，换设备一样能分阶段。
+        const resetAt = Date.now();
+        try {
+          await db.collection("tradeResetEvents").add({
+            uid: me,
+            at: resetAt,
+            amount,
+          });
+        } catch (e) {}
         return ok({ account: await snapshot(me) });
       }
 

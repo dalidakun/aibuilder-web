@@ -19,6 +19,10 @@
 
   var S = {
     items: [],
+    replyItems: [],
+    replyTotal: 0,
+    replyHasMore: false,
+    replyQuestions: {},
     offset: 0,
     limit: 20,
     total: 0,
@@ -29,6 +33,7 @@
     customTabs: [],
     custom: null,
     hot: { stocks: [], topics: [] },
+    hotDomKey: '',
     justPostedId: ''
   };
 
@@ -169,33 +174,57 @@
   function renderHot() {
     var box = $('hotTags');
     if (!box) return;
-    if (S.filter) {
-      box.innerHTML = '';
-      box.hidden = true;
-      return;
+    var hint = $('communityHotHint');
+    function setHint(text) {
+      if (!hint) return;
+      hint.textContent = text;
+      hint.hidden = !text;
     }
     var stocks = (S.hot && S.hot.stocks) || [];
     var topics = (S.hot && S.hot.topics) || [];
-    box.innerHTML = '';
     if (!stocks.length && !topics.length) {
+      box.innerHTML = '';
+      S.hotDomKey = '';
       box.hidden = true;
+      setHint('暂时还没有 $股票或#话题 讨论');
       return;
     }
+    var hotKey = JSON.stringify({
+      s: stocks.map(function (x) { return [x && x.name, x && x.score, x && x.posts]; }),
+      t: topics.map(function (x) { return [x && x.name, x && x.score, x && x.posts]; })
+    });
+    if (S.hotDomKey === hotKey && box.children.length) {
+      // 只切换当前筛选的高亮；右侧栏 DOM / 话题动画 / 滚动位置保持不动。
+      box.hidden = false;
+      setHint('');
+      updateHotActive();
+      return;
+    }
+    S.hotDomKey = hotKey;
+    box.innerHTML = '';
     box.hidden = false;
+    setHint('');
     function addRow(list, kind) {
       if (!list.length) return;
       var row = Q.h('div', 'community-hot__row');
-      var wrap = Q.h('div', 'qa-hot-row qa-hot-row--all');
+      var wrap = Q.h('div', 'qa-hot-row qa-hot-row--all qa-hot-row--' + kind);
       list.forEach(function (item) {
         var name = String(item && item.name || '').trim();
         if (!name) return;
         var active = !!(S.filter && S.filter.type === kind && S.filter.name === name);
-        var a = Q.h(
-          'a',
-          'qa-hot-chip ' + (kind === 'stock' ? 'qa-hot-chip--stock' : 'qa-hot-chip--topic') + (active ? ' is-active' : ''),
-          (kind === 'stock' ? '$' : '#') + name
-        );
+        var chipText = (kind === 'stock' ? '$' : '#') + name;
+        var a = kind === 'topic'
+          ? Q.h('a', 'qa-hot-chip qa-hot-chip--topic qa-topic-marquee' + (active ? ' is-active' : ''))
+          : Q.h('a', 'qa-hot-chip qa-hot-chip--stock' + (active ? ' is-active' : ''), chipText);
+        if (kind === 'topic') {
+          var track = document.createElement('span');
+          track.className = 'qa-topic-marquee__track';
+          track.textContent = chipText;
+          a.appendChild(track);
+        }
         a.href = Q.tagHref(kind, name);
+        a.setAttribute('data-hot-kind', kind);
+        a.setAttribute('data-hot-name', name);
         a.title = '讨论热度 ' + (Number(item.score) || 0) + ' · ' + (Number(item.posts) || 0) + ' 个帖子';
         if (active) a.setAttribute('aria-current', 'true');
         wrap.appendChild(a);
@@ -204,11 +233,62 @@
       box.appendChild(row);
     }
 
-    // 不显示「热门股票 / 话题」「按帖子讨论热度排序」或「股票 / 话题」文字：
-    // 只显示 $股票 / #话题 胶囊本身（顺序已经是讨论热度降序）。
+    // 右侧栏只显示 $股票 / #话题 胶囊本身（顺序已经是讨论热度降序）。
     addRow(stocks, 'stock');
     addRow(topics, 'topic');
+    window.requestAnimationFrame(function () { layoutTopicMarquees(box); });
   }
+
+  function updateHotActive() {
+    var box = $('hotTags');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.qa-hot-chip'), function (a) {
+      var kind = a.getAttribute('data-hot-kind') || '';
+      var name = a.getAttribute('data-hot-name') || '';
+      var active = !!(S.filter && S.filter.type === kind && S.filter.name === name);
+      a.classList.toggle('is-active', active);
+      if (active) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+
+  /** 单个 #话题 放不下时：文字在胶囊内部来回自动滑动，完整展示长话题。 */
+  function layoutTopicMarquees(box) {
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.qa-topic-marquee'), function (a) {
+      a.classList.remove('is-overflow');
+      a.style.removeProperty('--qa-topic-shift');
+      a.style.removeProperty('--qa-topic-duration');
+      var track = a.querySelector('.qa-topic-marquee__track');
+      if (!track) return;
+      var cs = window.getComputedStyle(a);
+      var inner = a.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      var overflow = track.scrollWidth - inner;
+      if (overflow > 1) {
+        a.style.setProperty('--qa-topic-shift', '-' + Math.ceil(overflow) + 'px');
+        a.style.setProperty('--qa-topic-duration', Math.max(4, Math.min(18, 2 + overflow / 28)).toFixed(1) + 's');
+        a.classList.add('is-overflow');
+      }
+    });
+  }
+
+  /** 观察池右键「查看讨论」：原地切到该股票筛选，不整页刷新（右侧栏保持不动）。 */
+  function openStockDiscussionInPlace(name) {
+    name = String(name || '').trim();
+    if (!name) return false;
+    S.filter = { type: 'stock', name: name };
+    S.custom = null;
+    if (S.sort !== 'hot' && S.sort !== 'latest') S.sort = 'all';
+    renderSort();
+    readFilterAndSortUrl();
+    renderFilterBar();
+    $('filterClear').href = 'index.html' + (S.sort === 'all' ? '' : '?sort=' + S.sort);
+    var main = document.querySelector('.community-main');
+    if (main) main.scrollTop = 0;
+    load(true);
+    return true;
+  }
+  window.CommunityOpenStockDiscussion = openStockDiscussionInPlace;
 
   function loadHot() {
     return C.api('qaHot').then(function (j) {
@@ -217,7 +297,13 @@
         topics: (j && Array.isArray(j.topics)) ? j.topics : []
       };
       renderHot();
-    }).catch(function () {});
+    }).catch(function () {
+      var hint = $('communityHotHint');
+      if (hint) {
+        hint.textContent = '热门股票和话题暂时加载失败';
+        hint.hidden = false;
+      }
+    });
   }
 
   /** 当前正文里是否已经有一个能被标签解析识别的 $股票 / #话题。 */
@@ -257,7 +343,7 @@
   function renderList() {
     var list = $('qaList');
     list.innerHTML = '';
-    if (!S.items.length) {
+    if (!S.items.length && !S.replyItems.length) {
       var emptyText = S.filter ? '这个标签下还没有帖子，来发第一条吧。' : '还没有帖子，来发第一条吧。';
       if (S.sort === 'teacher') {
         emptyText = S.filter ? '这个标签下还没有老师的帖子或笔记。' : '老师还没有发帖或分享笔记。';
@@ -275,6 +361,30 @@
       if (q.id === S.justPostedId) item.classList.add('is-new');
       list.appendChild(item);
     });
+    if (S.replyItems.length) renderReplyMatches(list);
+  }
+
+  /** $股票筛选：原帖不含该股票、但回复里提到的，连原帖内容和这条命中回复一起显示。 */
+  function renderReplyMatches(list) {
+    var label = S.filter && S.filter.type === 'stock' ? filterTag() : (S.custom ? S.custom.label : '');
+    var section = Q.h('section', 'qa-reply-matches');
+    section.setAttribute('aria-label', label + ' 相关回复');
+    S.replyItems.forEach(function (r) {
+      var card = Q.h('article', 'qa-reply-match');
+      card.setAttribute('data-reply-id', r.id || '');
+      var q = S.replyQuestions[r.questionId] || {
+        id: r.questionId,
+        content: r.questionTitle || '',
+        blocks: r.questionTitle ? [{ type: 'text', text: r.questionTitle }] : [],
+        authorName: r.questionAuthorName || '',
+        authorRole: r.questionAuthorRole || 'student',
+        authorUid: ''
+      };
+      // 原帖完整内容 + 命中的那条回复（其他无关回复不显示）。
+      card.appendChild(Q.renderThread(q, [r], { detail: false }));
+      section.appendChild(card);
+    });
+    list.appendChild(section);
   }
 
   // ---------------------------------------------------------------- 加载内容流
@@ -286,12 +396,21 @@
     if (reset) {
       S.offset = 0;
       S.items = [];
+      S.replyItems = [];
+      S.replyTotal = 0;
+      S.replyHasMore = false;
+      S.replyQuestions = {};
       list.innerHTML = '';
       list.appendChild(Q.h('p', 'qa-empty', '正在加载内容…'));
       $('moreBtn').hidden = true;
       $('listNote').hidden = true;
     }
-    var params = { offset: reset ? 0 : S.offset, limit: S.limit };
+    var params = {
+      offset: reset ? 0 : S.offset,
+      limit: S.limit,
+      replyOffset: reset ? 0 : S.replyItems.length,
+      replyLimit: 10
+    };
     if (S.custom) {
       params.sort = 'latest';
       if (S.custom.type === 'person') params.authorUid = S.custom.uid;
@@ -303,18 +422,28 @@
 
     return C.api('qaList', params).then(function (j) {
       var items = (j && j.items) || [];
+      var replyMatches = (j && j.replyMatches) || [];
       if (reset) S.items = [];
       S.items = S.items.concat(items);
       S.total = Number(j && j.total) || S.items.length;
+      S.replyItems = S.replyItems.concat(replyMatches);
+      S.replyTotal = Number(j && j.replyTotal) || S.replyItems.length;
+      S.replyHasMore = !!(j && j.replyHasMore);
+      var replyQuestions = (j && j.replyQuestions) || {};
+      Object.keys(replyQuestions).forEach(function (qid) {
+        S.replyQuestions[qid] = replyQuestions[qid];
+      });
       S.offset = S.items.length;
       renderList();
-      $('moreBtn').hidden = !(j && j.hasMore);
-      $('listNote').hidden = !(S.items.length && !(j && j.hasMore));
-      if (j && !j.hasMore && S.items.length) {
+      var more = !!(j && j.hasMore) || S.replyHasMore;
+      var shownCount = S.items.length + S.replyItems.length;
+      $('moreBtn').hidden = !more;
+      $('listNote').hidden = !(shownCount && !more);
+      if (shownCount && !more) {
         var orderNote;
         if (S.custom) {
           orderNote = '按发布时间排序 · ' + (S.custom.type === 'stock'
-            ? '只显示 ' + S.custom.label + ' 的帖子'
+            ? '原帖或回复里提到该股票的内容'
             : '只显示 ' + S.custom.label + ' 的帖子和笔记');
         } else {
           orderNote = S.sort === 'hot'
@@ -323,7 +452,8 @@
               ? '按最近动态排序'
               : (S.sort === 'teacher' ? '按发布时间排序 · 只显示老师的帖子和笔记' : '按发布时间排序'));
         }
-        $('listNote').textContent = '已加载全部 ' + S.total + ' 条帖子 · ' + orderNote;
+        $('listNote').textContent = '已加载全部 ' + S.total + ' 条帖子' +
+          (S.replyTotal ? '、' + S.replyTotal + ' 条相关回复' : '') + ' · ' + orderNote;
       }
     }).catch(function (e) {
       if (reset) {
@@ -868,21 +998,35 @@
   function initBackTop() {
     var btn = $('backTop');
     if (!btn) return;
+    var main = document.querySelector('.community-main');
     var shown = false;
+    function paneScroller() {
+      if (!main) return null;
+      try {
+        if (window.getComputedStyle(main).overflowY === 'auto') return main;
+      } catch (e) {}
+      return null;
+    }
     function update() {
-      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      var scroller = paneScroller();
+      var y = scroller ? scroller.scrollTop : (window.pageYOffset || document.documentElement.scrollTop || 0);
       var next = y > 240;
       if (next === shown) return;
       shown = next;
       btn.hidden = !shown;
     }
     window.addEventListener('scroll', update, { passive: true });
+    if (main) main.addEventListener('scroll', update, { passive: true });
     btn.addEventListener('click', function () {
       try {
         var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        var scroller = paneScroller();
+        if (scroller) scroller.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
       } catch (e) {
-        window.scrollTo(0, 0);
+        var scroller2 = paneScroller();
+        if (scroller2) scroller2.scrollTop = 0;
+        else window.scrollTo(0, 0);
       }
     });
     update();
@@ -952,6 +1096,10 @@
     $('moreBtn').addEventListener('click', function () { load(false); });
     $('qaList').addEventListener('click', onListClick);
     $('qaList').addEventListener('keydown', onListKey);
+    var hotBox = $('hotTags');
+    window.addEventListener('resize', function () {
+      if (hotBox) layoutTopicMarquees(hotBox);
+    });
     initBackTop();
     window.addEventListener('hashchange', function () {
       if (window.location.hash === '#ask') focusAsk();

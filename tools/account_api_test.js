@@ -629,7 +629,78 @@ async function main() {
   assert.ok(!raw.includes("passwordHash"));
   assert.ok(!raw.includes("salt"));
 
-  console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用");
+  // 交易复盘：按登录账号 uid 存云端（不是浏览器缓存），换账号读不到别人的。
+  expectFail(await call("tradeReviewGet", {}), "unauthorized");
+  expectFail(
+    await call("tradeReviewSave", { tradeId: "trade-1", html: "<p>未登录</p>" }),
+    "unauthorized"
+  );
+  const reviewBefore = expectOk(await call("tradeReviewGet", { token: ownerToken }));
+  assert.deepStrictEqual(reviewBefore.reviews, {});
+  assert.deepStrictEqual(reviewBefore.resets, []);
+  assert.ok(reviewBefore.account && Array.isArray(reviewBefore.account.history));
+
+  const savedReview = expectOk(
+    await call("tradeReviewSave", {
+      token: ownerToken,
+      tradeId: "trade-1",
+      html: '<div>复盘重点 <b>耐心等待买点</b></div><img src="data:image/png;base64,AAAA">',
+    })
+  );
+  assert.ok(savedReview.saved === true && savedReview.at > 0);
+  const dirtyReview = expectOk(
+    await call("tradeReviewSave", {
+      token: ownerToken,
+      tradeId: "trade-xss",
+      html:
+        '<script>alert(1)</script><img src=x onerror=alert(1)>' +
+        '<img src="data:image/jpeg;base64,BBBB">' +
+        '<a href="javascript:alert(1)">链接</a>' +
+        '<a href="https://example.com">外链</a>' +
+        '<span onclick="alert(1)" style="color:#123456;position:fixed">文字</span>',
+    })
+  );
+  assert.ok(dirtyReview.saved === true);
+  const reviewAfter = expectOk(await call("tradeReviewGet", { token: ownerToken }));
+  assert.strictEqual(
+    reviewAfter.reviews["trade-1"].html,
+    '<div>复盘重点 <b>耐心等待买点</b></div><img src="data:image/png;base64,AAAA" alt="">'
+  );
+  const cleaned = reviewAfter.reviews["trade-xss"].html;
+  assert.ok(cleaned.indexOf("script") < 0 && cleaned.indexOf("onerror") < 0 && cleaned.indexOf("onclick") < 0);
+  assert.ok(cleaned.indexOf("javascript:") < 0 && cleaned.indexOf("position") < 0);
+  assert.ok(cleaned.indexOf('src="data:image/jpeg;base64,BBBB"') >= 0);
+  assert.ok(cleaned.indexOf('href="https://example.com"') >= 0);
+  assert.ok(cleaned.indexOf("color:#123456") >= 0);
+
+  // 同一 tradeId 再次保存是更新同一条，不会重复增加。
+  const countBefore = db.collection("tradeReviews").rows.size;
+  expectOk(
+    await call("tradeReviewSave", {
+      token: ownerToken,
+      tradeId: "trade-1",
+      html: "<p>更新后的复盘</p>",
+    })
+  );
+  assert.strictEqual(db.collection("tradeReviews").rows.size, countBefore);
+  assert.strictEqual(
+    expectOk(await call("tradeReviewGet", { token: ownerToken })).reviews["trade-1"].html,
+    "<p>更新后的复盘</p>"
+  );
+  // 另一个登录账号读不到 owner 的复盘。
+  const otherLogin = expectOk(await call("tradeLogin", { username: "张三丰", password: "mysecret9" }));
+  const otherReview = expectOk(await call("tradeReviewGet", { token: otherLogin.token }));
+  assert.deepStrictEqual(otherReview.reviews, {});
+  expectOk(await call("tradeLogout", { token: otherLogin.token }));
+
+  // 重置资金事件也跟着账号存云端，供复盘页分阶段。
+  expectOk(await call("tradeReset", { token: ownerToken, amount: 50000 }));
+  const afterReset = expectOk(await call("tradeReviewGet", { token: ownerToken }));
+  assert.strictEqual(afterReset.resets.length, 1);
+  assert.strictEqual(afterReset.resets[0].amount, 50000);
+  assert.ok(afterReset.resets[0].at > 0);
+
+  console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存");
 }
 
 main().catch((err) => {

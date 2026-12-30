@@ -1052,8 +1052,8 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
 </div>"""
 
     brand = (
-        f'<a class="topnav__brand topnav__brand--site" href="{rel}index.html" '
-        f'aria-label="返回首页" title="缠学社">'
+        f'<a class="topnav__brand topnav__brand--site" href="{rel}questions/index.html" '
+        f'aria-label="进入缠学社区" title="缠学社区">'
         f'<img class="topnav__logo" src="{rel}assets/site-logo.png?v={common.get("SITE_LOGO_VER", "")}" '
         f'alt="缠学社"></a>'
     )

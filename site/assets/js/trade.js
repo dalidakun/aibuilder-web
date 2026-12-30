@@ -17,9 +17,10 @@
  * 图表：Lightweight Charts（本地打包，见 assets/js/lightweight-charts.*）
  *
  * 账户：
- *   未登录 → localStorage 本机账户；
- *   登录后 → 云函数 trade* 系列动作，跨设备同步（见 cloudfunctions/api/trade.js）。
- *   两边共用同一套会计模型，所以 UI 逻辑完全一样。
+ *   未登录 → 只在当前页面内存里演示，不落 localStorage；下单 / 平仓 / 重置 / 同步等
+ *            保存动作会提示用姓名和手机号后6位登录，并弹出登录框；
+ *   登录后 → 云函数 trade* 系列动作，交易记录、复盘正文和重置事件按登录账号 uid
+ *            保存到云端，跨设备同步（见 cloudfunctions/api/trade.js）。
  * ========================================================================== */
 (function (global) {
   'use strict';
@@ -8432,6 +8433,16 @@
   }
 
   // ---------------------------------------------------------------- 账户
+  var LOGIN_SAVE_MSG = '请用姓名和手机号后6位登录，才可以保存。';
+
+  /** 未登录时的保存动作：提示登录并弹出登录框。返回 true 表示已拦截。 */
+  function requireLoginToSave() {
+    if (Account.mode === 'cloud') return false;
+    toast(LOGIN_SAVE_MSG);
+    openModal();
+    return true;
+  }
+
   function newGuest() {
     return {
       cash: INITIAL_CASH,
@@ -8445,26 +8456,8 @@
   }
 
   function loadGuest() {
-    var raw = readLS(LS.guest);
-    if (raw) {
-      try {
-        var a = JSON.parse(raw);
-        if (a && typeof a.cash === 'number') {
-          a.positions = a.positions || [];
-          a.orders = a.orders || [];
-          a.history = a.history || [];
-          normalizePositions(a);
-          // 老账户没有这两个字段：本金按 10 万算，累计单数用历史补上
-          if (!Number.isFinite(+a.baseCash) || +a.baseCash <= 0) a.baseCash = INITIAL_CASH;
-          if (!Number.isFinite(+a.totalTrades)) {
-            a.totalTrades = a.history.filter(function (h) {
-              return h && (h.type === 'close' || h.type === 'liquidated');
-            }).length;
-          }
-          return a;
-        }
-      } catch (e) {}
-    }
+    // 未登录只做当前页面内存里的演示，不再读取 / 写入浏览器缓存里的旧「本机账户」。
+    dropLS(LS.guest);
     return newGuest();
   }
 
@@ -8503,39 +8496,18 @@
   }
 
   function saveAccount() {
-    if (Account.mode === 'guest') {
-      writeLS(LS.guest, JSON.stringify(Account.data));
-    }
+    // 交易记录只保存到登录账号的云端数据；未登录不写 localStorage。
   }
 
-  // 云端账户最近一次成功快照：网络短暂中断时先用它顶上，避免页面显示成本机
-  // 账户的 100,000 / 0 单，看起来像“登录了但数据全丢了”。
   var LS_CACHE = 'huideng.trade.cache';
 
   function cacheCloud() {
-    if (Account.mode !== 'cloud' || !Account.data) return;
-    try {
-      writeLS(LS_CACHE, JSON.stringify({
-        u: Account.username || '',
-        at: Date.now(),
-        data: Account.data
-      }));
-    } catch (e) {}
+    // 交易记录以云端为唯一数据源，不再把整份账户快照写进浏览器缓存。
+    dropLS(LS_CACHE);
   }
 
   function loadCloudCache() {
-    if (Account.mode !== 'cloud') return;
-    var raw = readLS(LS_CACHE);
-    if (!raw) return;
-    try {
-      var c = JSON.parse(raw);
-      if (c && c.u === (Account.username || '') && c.data && typeof c.data.cash === 'number') {
-        c.data.positions = c.data.positions || [];
-        c.data.orders = c.data.orders || [];
-        c.data.history = c.data.history || [];
-        Account.data = c.data;
-      }
-    } catch (e) {}
+    dropLS(LS_CACHE);
   }
 
   function api(action, params) {
@@ -8589,7 +8561,7 @@
 
   function syncAccount() {
     if (Account.mode !== 'cloud') {
-      toast('当前是本机账户，无需同步');
+      requireLoginToSave();
       return;
     }
     toast('正在同步交易记录…');
@@ -8763,9 +8735,8 @@
 
   function place(o) {
     if (Account.mode === 'guest') {
-      localPlace(o);
-      renderAll();
-      return Promise.resolve();
+      requireLoginToSave();
+      return Promise.reject(err('login_required'));
     }
     return api('tradePlace', {
       kind: o.kind, side: o.side, qty: o.qty,
@@ -8779,9 +8750,8 @@
   function closePos(id, price, pct) {
     pct = (pct == null || !(+pct > 0)) ? 1 : Math.min(1, +pct);
     if (Account.mode === 'guest') {
-      localClose(id, price, pct);
-      renderAll();
-      return Promise.resolve();
+      requireLoginToSave();
+      return Promise.reject(err('login_required'));
     }
     return api('tradeClose', { positionId: id, price: price, pct: pct }).then(function (j) {
       Account.data = j.account;
@@ -8791,11 +8761,8 @@
 
   function cancel(id) {
     if (Account.mode === 'guest') {
-      var a = Account.data;
-      a.orders = a.orders.filter(function (o) { return o.id !== id; });
-      saveAccount();
-      renderAll();
-      return Promise.resolve();
+      requireLoginToSave();
+      return Promise.reject(err('login_required'));
     }
     return api('tradeCancel', { orderId: id }).then(function (j) {
       Account.data = j.account;
@@ -8811,7 +8778,6 @@
     if (!hasOrders && !hasPos) return;
 
     if (Account.mode === 'guest') {
-      if (hasOrders || hasPos) localMatch(price);
       return;
     }
     if (Date.now() - lastSync < SYNC_MS) return;
@@ -8826,6 +8792,7 @@
 
   function showErr(e) {
     var code = e && e.code ? e.code : (e && e.message ? e.message : '');
+    if (code === 'login_required') return;
     if (code === 'unauthorized') {
       dropAuth();
       toast('需要重新登录：请用姓名和手机号后6位登录；如果登录不上，请联系管理员微信 liyankun007');
@@ -8960,14 +8927,7 @@
   }
 
   function pushResetEvent(amount) {
-    try {
-      var raw = window.localStorage.getItem('huideng.trade.resets');
-      var list = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(list)) list = [];
-      list.push({ at: Date.now(), amount: amount });
-      if (list.length > 50) list = list.slice(-50);
-      window.localStorage.setItem('huideng.trade.resets', JSON.stringify(list));
-    } catch (e) {}
+    // 重置资金事件由云端 tradeReset 写入 tradeResetEvents（按登录账号 uid），不再存浏览器。
   }
 
   function doReset() {
@@ -8980,24 +8940,13 @@
     var btn = $('resetSubmit');
     if (btn) btn.disabled = true;
     if (Account.mode === 'guest') {
-      var a = Account.data;
-      a.cash = amount;
-      a.baseCash = amount;
-      a.positions = [];
-      a.orders = [];
-      a.lastPrice = 0;
-      saveAccount();
-      pushResetEvent(amount);
-      renderAll();
+      requireLoginToSave();
       closeReset();
       if (btn) btn.disabled = false;
-      toast('资金已重置为 ' + group(amount, 2) + '，历史与总单数保留');
-      tellReview('review:refresh');
       return;
     }
     api('tradeReset', { amount: amount }).then(function (j) {
       Account.data = j.account;
-      pushResetEvent(amount);
       renderAll();
       closeReset();
       toast('资金已重置为 ' + group(amount, 2) + '，历史与总单数保留');
@@ -9014,9 +8963,10 @@
     Account.token = '';
     Account.username = '';
     Account.mode = 'guest';
-    Account.data = loadGuest();
+    Account.data = newGuest();
     renderAll();
     applyTradeAvatar('');
+    tellReview('review:refresh');
   }
 
   function doAuth(username, password) {
@@ -9048,6 +8998,7 @@
       toast(mustChange
         ? '已登录；当前是默认密码，请到右上角个人账户修改'
         : '已登录，模拟账户跨设备同步');
+      tellReview('review:refresh');
     });
   }
 
@@ -10292,18 +10243,8 @@
     flattening = true;
     var price = tradeMark();
     if (Account.mode === 'guest') {
-      var list = (a.positions || []).slice();
-      var done = 0;
-      list.forEach(function (p) {
-        try {
-          localClose(p.id, price, 1);
-          done += 1;
-        } catch (e) {}
-      });
       flattening = false;
-      renderAll();
-      toast('已一键清仓 ' + done + ' 笔持仓');
-      tellReview('review:refresh');
+      requireLoginToSave();
       return;
     }
     api('tradeFlatten', { price: price }).then(function (j) {
@@ -11391,8 +11332,13 @@
       if (e.data.type === 'review:action') {
         var act = e.data.action;
         if (act === 'sync') syncAccount();
-        else if (act === 'flatten') flattenAllPositions();
-        else if (act === 'reset') openReset();
+        else if (act === 'flatten') {
+          if (!requireLoginToSave()) flattenAllPositions();
+        } else if (act === 'reset') {
+          if (!requireLoginToSave()) openReset();
+        } else if (act === 'login') {
+          requireLoginToSave();
+        }
       }
     });
     setPane(paneFromHash(), false);

@@ -18,6 +18,8 @@
     not_found: '内容不存在，可能已被删除',
     bad_image: '图片格式不支持，请换 JPG / PNG / WebP',
     too_large: '图片太大，换一张再试',
+    review_too_large: '复盘内容太大了，请删掉一些图片再保存',
+    watch_not_found: '这只股票已不在观察池里',
     wrong_password: '密码错误，请重新输入',
     account_not_found: '没有找到这个姓名，请核对管理员登记的姓名',
     account_disabled: '该账号已停用，请联系管理员',

@@ -405,7 +405,8 @@
 
   /** 个股走势弹窗默认周期：短线机会 30 分钟、个股性价比周线、其它 1 小时。 */
   function stockDetailPeriod() {
-    if (pageKind() === 'short') return '30';
+    // 短线走势类型的个股双击弹窗也复用「中线临界点」的周期（1 小时 / 日线 / 周线），默认日线。
+    if (pageKind() === 'short') return 'd';
     if (state.tab === 'mid') return 'd';
     return state.tab === 'stock' ? 'w' : '60';
   }
@@ -4256,19 +4257,16 @@
   }
 
   /* 走势弹窗的周期按钮：
-   *   - 短线机会页的个股：1 / 3 / 5 / 15 / 30 分钟 + 1 小时（默认 30 分钟），隐藏日线 / 周线；
-   *   - 短线机会页的板块：只显示日线 / 周线；
-   *   - 其它页面：个股 1 小时 / 日线 / 周线，板块日线 / 周线。 */
+   *   - 个股（各页统一，含短线走势类型 / 中线临界点）：5 / 15 / 30 分钟 / 1 小时 / 日线 / 周线；
+   *   - 板块：只显示日线 / 周线。 */
   function syncDetailPeriodButtons() {
     var d = state.detail;
     var isBoard = d.kind === 'board';
-    var minuteStock = pageKind() === 'short' && !isBoard;
     $$('#stkDetailPeriods button').forEach(function (b) {
       var p = b.dataset.period;
       var show;
-      if (minuteStock) show = p === '60' || isMinutePeriod(p);
-      else if (isBoard) show = p === 'd' || p === 'w';
-      else show = p === '60' || p === 'd' || p === 'w';
+      if (isBoard) show = p === 'd' || p === 'w';
+      else show = p === '5' || p === '15' || p === '30' || p === '60' || p === 'd' || p === 'w';
       b.hidden = !show;
       b.classList.toggle('is-on', p === d.period);
     });
@@ -4283,11 +4281,9 @@
     d.code = code;
     d.name = name || code;
     d.period = period || '60';
-    // 短线机会页的个股弹窗只保留分钟线 + 1 小时，其它周期一律落到默认 30 分钟
-    if (pageKind() === 'short' && d.period !== '60' && !isMinutePeriod(d.period)) d.period = '30';
-    // 个股性价比 / 中线临界点（共用页）里的走势图副图用 MACD；其它页面仍是成交量
+    // 短线走势类型 / 个股性价比 / 中线临界点的个股弹窗统一用「中线临界点」同款 MACD 副图。
     d.indicator = (opts && opts.indicator) ||
-      (pageKind() === 'compare' ? 'macd' : 'vol');
+      (pageKind() === 'compare' || pageKind() === 'short' ? 'macd' : 'vol');
     d.nav = (opts && (opts.nav === 'watch' || opts.nav === 'sectorcons')) ? opts.nav : 'list';
     d.bars = [];
     d.hover = -1;

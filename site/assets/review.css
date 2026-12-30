@@ -698,3 +698,24 @@ html.is-embedded .review-layout {
   /* 右边让出交易练习页那条「交易复盘」竖条的位置（它浮在最右边缘上） */
   padding: 10px 32px 12px 14px;
 }
+
+.review-auth-tip {
+  margin: 0 14px 8px;
+  padding: 9px 12px;
+  border: 1px solid #E6D4A8;
+  border-radius: 8px;
+  background: #F5EBCB;
+  color: #7A5A18;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.review-auth-tip.is-error {
+  border-color: #E0B6AC;
+  background: #F7E2DA;
+  color: #9B3B2B;
+}
+
+.review-auth-tip[hidden] {
+  display: none;
+}

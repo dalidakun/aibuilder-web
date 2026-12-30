@@ -3285,3 +3285,883 @@ body.qa-reply-sheet-open {
   padding: 0 18px;
   font-size: 13px;
 }
+
+/* $股票筛选：原帖不含该股票、但回复提到了时，单独列出的相关回复 */
+.qa-reply-matches {
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.qa-reply-matches__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+}
+
+.qa-reply-matches__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.qa-reply-matches__desc {
+  flex: 1 1 200px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.qa-reply-matches__count {
+  color: var(--text-sec);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.qa-reply-match {
+  padding: 10px 4px 12px;
+}
+
+.qa-reply-match .qa-node--root {
+  display: block;
+}
+
+.qa-reply-match + .qa-reply-match {
+  border-top: 1px solid var(--border);
+}
+
+.qa-reply-match__source {
+  display: block;
+  margin: 0 0 10px 44px;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qa-reply-match__source:hover {
+  color: var(--accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.qa-reply-match__source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   缠学社区左侧观察池 + 悬浮走势图
+   ========================================================================== */
+
+.page-community .account-wrap {
+  max-width: 1440px;
+}
+
+.community-layout {
+  --cw-left: 222px;
+  --cw-right: 280px;
+  --cw-gap: 24px;
+  --cw-half-gap: 12px;
+  display: grid;
+  grid-template-columns: var(--cw-left) minmax(0, 1fr) var(--cw-right);
+  gap: var(--cw-gap);
+  align-items: start;
+}
+
+.community-main {
+  min-width: 0;
+}
+
+.community-watch {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.community-watch__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 2px 8px 4px;
+}
+
+.community-watch__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.community-watch__title::before {
+  display: inline-block;
+  width: 3px;
+  height: 1em;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+  vertical-align: -0.12em;
+}
+
+.community-watch__count {
+  margin-left: 0;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.community-watch__add {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid rgba(48, 92, 56, 0.16);
+  border-radius: 50%;
+  background: rgba(48, 92, 56, 0.08);
+  color: var(--accent-deep);
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.community-watch__add:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #F7F2E6;
+  transform: translateY(-1px);
+}
+
+.community-watch__add:active {
+  transform: translateY(0);
+}
+
+.community-watch__add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.community-watch__add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.community-watch__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 2px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.community-watch__list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.community-watch__list:empty {
+  display: none;
+}
+
+.community-watch__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.community-watch__row:hover,
+.community-watch__row.is-on {
+  background: var(--tint-bg);
+}
+
+.community-watch__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.community-watch__rowtop,
+.community-watch__rowbottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.community-watch__titlewrap {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.community-watch__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-watch__note {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-sec);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-watch__note::before {
+  margin-right: 4px;
+  color: var(--text-hint);
+  content: "·";
+}
+
+.community-watch__pct {
+  flex: 0 0 auto;
+  color: var(--text-sec);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.community-watch__pct.is-up {
+  color: #B43E32;
+}
+
+.community-watch__pct.is-down {
+  color: #2D8A63;
+}
+
+.community-watch__code {
+  color: var(--text-hint);
+  font-size: 10.5px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+.community-watch__price {
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.community-watch__empty {
+  margin: 0;
+  padding: 12px 6px;
+  color: var(--text-sec);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.community-watch__empty span,
+.community-watch__empty a {
+  display: block;
+}
+
+.community-watch__empty a {
+  color: var(--accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.community-watch__hint {
+  margin: 0;
+  padding: 8px 4px 2px;
+  border: 0;
+  color: var(--text-hint);
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.community-watch-chart {
+  position: fixed;
+  top: 86px;
+  right: 24px;
+  z-index: 90;
+  width: min(540px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid #D8CBB0;
+  border-radius: 16px;
+  background: #FBF7EC;
+  box-shadow: 0 22px 60px rgba(48, 39, 20, 0.24);
+}
+
+.community-watch-chart__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.46);
+}
+
+.community-watch-chart__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.community-watch-chart__name b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-watch-chart__name span {
+  color: var(--text-sec);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.community-watch-chart__close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-sec);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.community-watch-chart__close:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
+}
+
+.community-watch-chart__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.community-watch-chart__canvas {
+  position: relative;
+  width: 100%;
+  height: 300px;
+}
+
+.community-watch-chart__msg {
+  position: absolute;
+  inset: 45px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 18px;
+  background: rgba(251, 247, 236, 0.88);
+  color: var(--text-sec);
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* 右栏：$股票 / #话题 胶囊移到页面最右侧，纵向自动换行 */
+.community-side {
+  min-width: 0;
+  padding: 2px 2px 0 4px;
+}
+
+.community-side__title {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+
+.community-side .community-hot {
+  margin: 0;
+}
+
+.community-side .community-hot__row {
+  display: block;
+  margin-top: 12px;
+}
+
+.community-side .community-hot__row:first-child {
+  margin-top: 0;
+}
+
+.community-side .qa-hot-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+}
+
+.community-side .qa-hot-row--stock {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.community-side .qa-hot-row--topic {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  gap: 4px;
+  overflow: visible;
+}
+
+.community-side .qa-hot-chip {
+  padding: 3px 8px;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.community-side .qa-hot-row--topic .qa-hot-chip {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.qa-topic-marquee__track {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.qa-topic-marquee.is-overflow .qa-topic-marquee__track {
+  animation: qa-topic-marquee var(--qa-topic-duration, 8s) ease-in-out infinite alternate;
+}
+
+@keyframes qa-topic-marquee {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+
+  88%,
+  100% {
+    transform: translateX(var(--qa-topic-shift, 0px));
+  }
+}
+
+.community-side__hint {
+  margin: 0;
+  color: var(--text-hint);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* 添加股票到观察池 */
+.community-watch-add__tip {
+  margin: -4px 0 0;
+  color: var(--text-sec);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.community-watch-add__results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.community-watch-add__results[hidden] {
+  display: none;
+}
+
+.community-watch-add__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #FBF7EC;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.community-watch-add__item:hover {
+  border-color: var(--accent);
+  background: #FDFAF2;
+}
+
+.community-watch-add__item.is-added {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.community-watch-add__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-watch-add__code {
+  flex: 0 0 auto;
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.community-watch-add__item.is-selected {
+  border-color: var(--accent);
+  background: var(--tint-bg);
+}
+
+.community-watch-add__pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--tint-bg);
+  color: var(--text-sec);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.community-watch-add__pick b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.community-watch-add__pick em {
+  color: var(--text-sec);
+  font-size: 11.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.community-watch-edit__stock {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--tint-bg);
+  color: var(--text-sec);
+  font-size: 12px;
+}
+
+.community-watch-edit__stock b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.community-watch-delete__text {
+  margin: 0;
+  color: var(--text-sec);
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.community-watch-delete__text b {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.community-watch-delete__ok {
+  border-color: #B5483B;
+  background: #B5483B;
+  color: #FFF8F2;
+}
+
+.community-watch-delete__ok:hover {
+  border-color: #9E382D;
+  background: #9E382D;
+  color: #FFF8F2;
+}
+
+.community-watch-menu {
+  position: fixed;
+  z-index: 1600;
+  min-width: 158px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--card);
+  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.2);
+}
+
+.community-watch-menu__head {
+  margin-bottom: 4px;
+  padding: 5px 9px 7px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-sec);
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.community-watch-menu__item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.community-watch-menu__item:hover,
+.community-watch-menu__item:focus-visible {
+  outline: none;
+  background: var(--tint-bg);
+}
+
+.community-watch-menu__item--danger {
+  color: #9B3B2B;
+}
+
+@media (min-width: 981px) {
+  .page-community {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .page-community .account-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 10px 16px 14px;
+    overflow: hidden;
+  }
+
+  .page-community .account-wrap {
+    height: 100%;
+  }
+
+  .community-layout {
+    position: relative;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .community-layout::before,
+  .community-layout::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    width: 1px;
+    background: rgba(91, 78, 51, 0.09);
+    content: "";
+    pointer-events: none;
+  }
+
+  .community-layout::before {
+    left: calc(var(--cw-left) + var(--cw-half-gap));
+  }
+
+  .community-layout::after {
+    right: calc(var(--cw-right) + var(--cw-half-gap));
+  }
+
+  .community-watch {
+    height: 100%;
+  }
+
+  .community-main {
+    height: 100%;
+    min-height: 0;
+    padding-right: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .community-main::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .page-community .qa-back-top {
+    position: sticky;
+    right: auto;
+    bottom: 14px;
+    display: flex;
+    margin: 0 14px 0 auto;
+  }
+
+  .page-community .qa-back-top[hidden] {
+    display: none;
+  }
+
+  .community-side {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .community-side::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+@media (min-width: 981px) and (max-width: 1180px) {
+  .community-layout {
+    --cw-left: 200px;
+    --cw-right: 230px;
+    --cw-gap: 18px;
+    --cw-half-gap: 9px;
+  }
+}
+
+@media (max-width: 980px) {
+  .page-community .account-wrap {
+    max-width: 940px;
+  }
+
+  .community-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .community-watch {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    order: 1;
+  }
+
+  .community-side {
+    order: 2;
+    padding: 2px 4px 0;
+  }
+
+  .community-main {
+    order: 3;
+  }
+
+  .community-watch__list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 4px 0;
+    overflow: visible;
+  }
+
+  .community-watch__row {
+    flex: 1 1 150px;
+    width: auto;
+    min-width: 150px;
+  }
+
+  .community-watch__empty {
+    padding: 14px 16px;
+  }
+
+  .community-watch__hint {
+    padding: 8px 14px 9px;
+  }
+}
+
+@media (max-width: 600px) {
+  .community-watch-chart {
+    top: 76px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .community-watch-chart__canvas {
+    height: 240px;
+  }
+}
+
+/* 社区复用 stocks.css 的个股走势弹窗；stocks.css 的 --stk-up/down 原来定义在 .stk-page 上。 */
+.stk-detail {
+  --stk-up: #7e1319;
+  --stk-down: #305c38;
+}

@@ -848,6 +848,53 @@ html.page-account-admin-doc::-webkit-scrollbar {
   background: #F3F6EC;
 }
 
+.acc-msg-reply {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.acc-msg-reply__input {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #FBF7EC;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.acc-msg-reply__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: #FDFAF2;
+  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+}
+
+.acc-msg-reply__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+
+.acc-msg-reply__hint {
+  color: var(--text-hint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.acc-msg-reply__btn {
+  flex: 0 0 auto;
+}
+
 .acc-msg-target {
   margin-top: 4px;
   color: var(--text-sec);
@@ -925,6 +972,49 @@ html.page-account-admin-doc::-webkit-scrollbar {
   cursor: default;
 }
 
+.my-post__meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.my-post__edited {
+  color: var(--text-hint);
+  font-size: 11px;
+}
+
+.my-post__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.my-post__edit {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent-deep);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.my-post__edit:hover {
+  background: rgba(48, 92, 56, 0.08);
+}
+
+.my-post__edit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.my-post__edit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .my-post__excerpt {
   display: block;
   margin-top: 6px;
@@ -966,6 +1056,88 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .my-post-stat__num {
   font-size: 12.5px;
+}
+
+/* 编辑帖子弹窗（个人账户「帖子」面板） */
+.post-edit-dialog {
+  width: min(92vw, 560px);
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 20px 56px rgba(36, 31, 22, 0.18);
+}
+
+.post-edit-dialog::backdrop {
+  background: rgba(36, 31, 22, 0.28);
+}
+
+.post-edit-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.post-edit-dialog__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.post-edit-dialog__label {
+  color: var(--text-sec);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.post-edit-dialog__input {
+  display: block;
+  width: 100%;
+  min-height: 170px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #FBF7EC;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.75;
+  resize: vertical;
+}
+
+.post-edit-dialog__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: #FDFAF2;
+  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+}
+
+.post-edit-dialog__note {
+  margin: 0;
+  color: var(--text-sec);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.post-edit-dialog__msg {
+  margin: 0;
+  color: #9B3B2B;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.post-edit-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 /* ---------------------------------------------------------------- 更多入口 */

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/qa.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/stocks.css?v={{ASSET_VER}}">
 </head>
 <body class="page-account page-qa page-community">
 <a class="skip-link" href="#qaMain">跳到主要内容</a>
@@ -31,10 +32,21 @@
       </section>
     </div>
 
-    <div id="communityContent" hidden>
+    <div id="communityContent" class="community-layout" hidden>
+      <aside class="community-watch" id="communityWatch" aria-label="观察池">
+        <div class="community-watch__head">
+          <h2 class="community-watch__title">观察池</h2>
+          <span class="community-watch__count" id="communityWatchCount"></span>
+          <button type="button" class="community-watch__add" id="communityWatchAdd" aria-label="添加股票到观察池" title="添加股票">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="community-watch__list" id="communityWatchList"></div>
+        <p class="community-watch__hint" id="communityWatchHint">双击看走势 · 右键更多操作</p>
+      </aside>
+      <div class="community-main">
     <!-- 页面顶部：一个输入框，直接发布 -->
     <section class="community-compose" id="askCard" aria-label="发布内容">
-      <section class="community-hot" id="hotTags" aria-label="帖子中提到的股票和话题（按讨论热度排序）" hidden></section>
       <div id="composerHost"></div>
     </section>
 
@@ -67,13 +79,17 @@
       </div>
       <p class="qa-list-note" id="listNote" hidden></p>
     </section>
+    <button type="button" class="qa-back-top" id="backTop" aria-label="回到顶部" title="回到顶部" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+    </button>
+      </div>
+      <aside class="community-side" id="communitySide" aria-label="股票和话题">
+        <section class="community-hot" id="hotTags" aria-label="帖子中提到的股票和话题（按讨论热度排序）" hidden></section>
+        <p class="community-side__hint" id="communityHotHint">正在加载…</p>
+      </aside>
     </div>
   </div>
 </main>
-
-<button type="button" class="qa-back-top" id="backTop" aria-label="回到顶部" title="回到顶部" hidden>
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-</button>
 
 <div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
 
@@ -114,6 +130,97 @@
   </form>
 </dialog>
 
+<dialog id="communityWatchAddDialog" class="qa-add-dialog community-watch-add" aria-labelledby="communityWatchAddTitle">
+  <form id="communityWatchAddForm" class="qa-add-dialog__body" novalidate>
+    <h2 id="communityWatchAddTitle" class="qa-add-dialog__title">添加股票到观察池</h2>
+    <label class="qa-add-dialog__label" for="communityWatchAddInput">输入 A 股的汉字名称、6 位代码或拼音首字母</label>
+    <input id="communityWatchAddInput" class="qa-add-dialog__input" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="如：贵州茅台 / 600519 / gzmt">
+    <p class="community-watch-add__tip">所有已登录学员都能看到共享观察池和备注。</p>
+    <label class="qa-add-dialog__label" id="communityWatchAddNoteLabel" for="communityWatchAddNote">备注（可选，最多 40 字）</label>
+    <input id="communityWatchAddNote" class="qa-add-dialog__input" type="text" maxlength="40" autocomplete="off" placeholder="如：长期观察 / 等回调">
+    <div class="community-watch-add__results" id="communityWatchAddResults" role="listbox" hidden></div>
+    <p class="community-watch-add__pick" id="communityWatchAddPick" hidden>
+      <span>已选择</span><b id="communityWatchAddPickName"></b><em id="communityWatchAddPickCode"></em>
+    </p>
+    <p class="qa-add-dialog__msg" id="communityWatchAddMsg" role="alert" hidden></p>
+    <div class="qa-add-dialog__actions">
+      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="communityWatchAddCancel">取消</button>
+      <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="communityWatchAddOk" disabled>添加到观察池</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="communityWatchEditDialog" class="qa-add-dialog community-watch-edit" aria-labelledby="communityWatchEditTitle">
+  <form id="communityWatchEditForm" class="qa-add-dialog__body" novalidate>
+    <h2 id="communityWatchEditTitle" class="qa-add-dialog__title">编辑备注</h2>
+    <p class="community-watch-edit__stock"><b id="communityWatchEditName"></b><span id="communityWatchEditCode"></span></p>
+    <label class="qa-add-dialog__label" for="communityWatchEditNote">备注（可选，最多 40 字）</label>
+    <input id="communityWatchEditNote" class="qa-add-dialog__input" type="text" maxlength="40" autocomplete="off" placeholder="如：长期观察 / 等回调">
+    <p class="community-watch-add__tip">备注会显示在股票名称后面，所有学员都能看到。</p>
+    <p class="qa-add-dialog__msg" id="communityWatchEditMsg" role="alert" hidden></p>
+    <div class="qa-add-dialog__actions">
+      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="communityWatchEditCancel">取消</button>
+      <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="communityWatchEditOk">保存备注</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="communityWatchDeleteDialog" class="qa-add-dialog community-watch-delete" aria-labelledby="communityWatchDeleteTitle">
+  <form id="communityWatchDeleteForm" class="qa-add-dialog__body" novalidate>
+    <h2 id="communityWatchDeleteTitle" class="qa-add-dialog__title">删除观察股票</h2>
+    <p class="community-watch-delete__text">确定把 <b id="communityWatchDeleteName"></b> 从共享观察池删除吗？删除后所有学员都看不到它。</p>
+    <p class="qa-add-dialog__msg" id="communityWatchDeleteMsg" role="alert" hidden></p>
+    <div class="qa-add-dialog__actions">
+      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="communityWatchDeleteCancel">取消</button>
+      <button type="submit" class="acc-btn acc-btn--small community-watch-delete__ok" id="communityWatchDeleteOk">删除</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="community-watch-menu" id="communityWatchMenu" role="menu" aria-label="观察股票操作" hidden>
+  <div class="community-watch-menu__head" id="communityWatchMenuHead"></div>
+  <button type="button" class="community-watch-menu__item" data-watch-act="chart" role="menuitem">查看走势</button>
+  <button type="button" class="community-watch-menu__item" data-watch-act="discuss" role="menuitem">查看讨论</button>
+  <button type="button" class="community-watch-menu__item" data-watch-act="edit" role="menuitem">编辑备注</button>
+  <button type="button" class="community-watch-menu__item community-watch-menu__item--danger" data-watch-act="delete" role="menuitem">删除</button>
+</div>
+
+<!-- 与「中线临界点」个股双击后的走势弹窗同款：周期 + MA + MACD，复用 stocks.css 与同一套画法 -->
+<div id="stkDetailModal" class="stk-detail" role="dialog" aria-modal="true" aria-labelledby="stkDetailTitle" hidden>
+  <div class="stk-detail__card is-chart-only">
+    <div class="stk-detail__head">
+      <div class="stk-detail__titles">
+        <h2 id="stkDetailTitle">个股走势</h2>
+      </div>
+      <div class="stk-detail__periods" id="stkDetailPeriods" role="group" aria-label="走势图周期">
+        <button type="button" data-period="5">5 分钟</button>
+        <button type="button" data-period="15">15 分钟</button>
+        <button type="button" data-period="30">30 分钟</button>
+        <button type="button" data-period="60">1 小时</button>
+        <button type="button" data-period="d" class="is-on">日线</button>
+        <button type="button" data-period="w">周线</button>
+        <span id="stkDetailLegend" class="stk-detail__legend"></span>
+        <span id="stkDetailQuote" class="stk-detail__quote" hidden></span>
+        <span class="stk-detail__hint">不复权</span>
+      </div>
+      <button id="stkDetailClose" class="stk-iconbtn" type="button" aria-label="关闭">✕</button>
+    </div>
+
+    <div id="stkDetailLoading" class="stk-detail__loading" hidden>加载中…</div>
+
+    <div class="stk-detail__chartwrap">
+      <canvas id="stkDetailChart"></canvas>
+      <div id="stkDetailChartState" class="stk-detail__state">加载中…</div>
+      <button id="stkDetailPrev" class="stk-detail__nav stk-detail__nav--prev" type="button" aria-label="上一只个股" title="上一只">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <button id="stkDetailNext" class="stk-detail__nav stk-detail__nav--next" type="button" aria-label="下一只个股" title="下一只">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
   window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
 </script>
@@ -121,5 +228,7 @@
 <script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
 <script src="{{REL}}assets/js/qa-common.js?v={{ASSET_VER}}"></script>
 <script src="{{REL}}assets/js/questions.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/community-stock-chart.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/community-watch.js?v={{ASSET_VER}}"></script>
 </body>
 </html>

@@ -28,6 +28,7 @@
     postsError: '',
     postsSeq: 0
   };
+  var postEditingId = "";
 
   function h(tag, cls, text) {
     var el = document.createElement(tag);
@@ -730,6 +731,54 @@
       acts.appendChild(mark);
       acts.appendChild(open);
       card.appendChild(acts);
+      if (isQuestion) {
+        var replyBox = h('div', 'acc-msg-reply');
+        var replyInput = document.createElement('textarea');
+        replyInput.className = 'acc-msg-reply__input';
+        replyInput.rows = 2;
+        replyInput.placeholder = '直接回复这个问题…';
+        replyInput.setAttribute('aria-label', '直接回复 ' + whoName + ' 的提问');
+        var replyFoot = h('div', 'acc-msg-reply__foot');
+        replyFoot.appendChild(h('span', 'acc-msg-reply__hint', '回复会直接发到缠学社区这个帖子里'));
+        var replyBtn = h('button', 'acc-btn acc-btn--primary acc-btn--small acc-msg-reply__btn', '回复');
+        replyBtn.type = 'button';
+        var replyBusy = false;
+        function sendQuestionReply() {
+          if (replyBusy) return;
+          var text = String(replyInput.value || '').trim();
+          if (!text) {
+            C.toast('请输入回复内容');
+            replyInput.focus();
+            return;
+          }
+          replyBusy = true;
+          replyBtn.disabled = true;
+          replyBtn.textContent = '回复中…';
+          C.api('qaReply', { questionId: item.questionId, content: text }).then(function () {
+            return C.api('qaInboxRead', { id: item.id }).catch(function () {}).then(function () {
+              S.msgs = S.msgs.filter(function (x) { return x.id !== item.id; });
+              renderMessages();
+              C.toast('回复已发布');
+            });
+          }).catch(function (e) {
+            replyBusy = false;
+            replyBtn.disabled = false;
+            replyBtn.textContent = '回复';
+            C.toast('回复失败：' + C.msgOf(e && e.code));
+          });
+        }
+        replyBtn.addEventListener('click', sendQuestionReply);
+        replyInput.addEventListener('keydown', function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            sendQuestionReply();
+          }
+        });
+        replyFoot.appendChild(replyBtn);
+        replyBox.appendChild(replyInput);
+        replyBox.appendChild(replyFoot);
+        card.appendChild(replyBox);
+      }
       list.appendChild(card);
     });
   }
@@ -935,12 +984,22 @@
       var time = document.createElement('time');
       time.dateTime = new Date(Number(post.createdAt) || 0).toISOString();
       time.textContent = C.fmtDate(post.createdAt);
-      head.appendChild(time);
+      var meta = h('span', 'my-post__meta');
+      meta.appendChild(time);
+      if (Number(post.editedAt) > 0) meta.appendChild(h('span', 'my-post__edited', '已编辑'));
+      head.appendChild(meta);
+      var actions = h('div', 'my-post__actions');
+      var edit = h('button', 'my-post__edit', '编辑');
+      edit.type = 'button';
+      edit.setAttribute('aria-label', '编辑这篇帖子');
+      edit.addEventListener('click', function () { openPostEdit(post); });
+      actions.appendChild(edit);
       var del = h('button', 'my-post__delete', '删除');
       del.type = 'button';
       del.setAttribute('aria-label', '删除这篇帖子');
       del.addEventListener('click', function () { deleteMyPost(post, del); });
-      head.appendChild(del);
+      actions.appendChild(del);
+      head.appendChild(actions);
       card.appendChild(head);
 
       var href = (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(post.id);
@@ -953,6 +1012,99 @@
       postStats.appendChild(postStat('view', post.viewCount));
       card.appendChild(postStats);
       list.appendChild(card);
+    });
+  }
+
+  function setPostEditMsg(text) {
+    var msg = $('postEditMsg');
+    if (!msg) return;
+    msg.textContent = text || '';
+    msg.hidden = !text;
+  }
+
+  function closePostEdit() {
+    var dialog = $('postEditDialog');
+    postEditingId = '';
+    var save = $('postEditSave');
+    if (save) {
+      save.disabled = false;
+      save.textContent = '保存修改';
+    }
+    if (dialog && dialog.open && dialog.close) dialog.close();
+    else if (dialog) dialog.removeAttribute('open');
+  }
+
+  function openPostEdit(post) {
+    if (!post || !post.id || !S.account) return;
+    var dialog = $('postEditDialog');
+    var input = $('postEditText');
+    if (!dialog || !input) return;
+    postEditingId = post.id;
+    input.value = String(post.content || '');
+    var note = $('postEditNote');
+    if (note) {
+      var n = Number(post.imageCount) || 0;
+      note.textContent = n > 0 ? '原帖中有 ' + n + ' 张图片，修改文字时图片和原位置会保留。' : '';
+      note.hidden = n <= 0;
+    }
+    setPostEditMsg('');
+    try { dialog.showModal(); } catch (e) { dialog.setAttribute('open', ''); }
+    window.setTimeout(function () {
+      try {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      } catch (e) {}
+    }, 30);
+  }
+
+  function submitPostEdit() {
+    if (!postEditingId || !S.account) return;
+    var input = $('postEditText');
+    var save = $('postEditSave');
+    var id = postEditingId;
+    var old = null;
+    S.posts.forEach(function (p) { if (p.id === id) old = p; });
+    if (!old || !input) return;
+    var text = String(input.value || '').replace(/\r\n?/g, '\n').trim();
+    if (!text && !(Number(old.imageCount) > 0)) {
+      setPostEditMsg('帖子内容不能为空');
+      input.focus();
+      return;
+    }
+    if (text === String(old.content || '').replace(/\r\n?/g, '\n').trim()) {
+      closePostEdit();
+      return;
+    }
+    if (save) {
+      save.disabled = true;
+      save.textContent = '保存中…';
+    }
+    setPostEditMsg('');
+    C.api('qaEdit', { id: id, content: text }).then(function (j) {
+      S.posts.forEach(function (p) {
+        if (p.id !== id) return;
+        if (j && j.content != null) p.content = String(j.content);
+        if (j && j.excerpt != null) p.excerpt = String(j.excerpt);
+        p.updatedAt = Number(j && j.updatedAt) || Date.now();
+        p.editedAt = Number(j && j.editedAt) || p.updatedAt;
+        if (j && j.imageCount != null) p.imageCount = Number(j.imageCount) || 0;
+      });
+      closePostEdit();
+      renderMyPosts();
+      C.toast('帖子已修改');
+      loadMyPosts();
+    }).catch(function (e) {
+      if (save) {
+        save.disabled = false;
+        save.textContent = '保存修改';
+      }
+      if (e && e.code === 'question_not_found') {
+        closePostEdit();
+        C.toast('这篇帖子已经不存在了');
+        loadMyPosts();
+        return;
+      }
+      setPostEditMsg('保存失败：' + C.msgOf(e && e.code));
     });
   }
 
@@ -1073,6 +1225,14 @@
     on('myPostsRefresh', 'click', function () {
       if (!S.account) return;
       loadMyPosts();
+    });
+    on('postEditForm', 'submit', function (e) {
+      e.preventDefault();
+      submitPostEdit();
+    });
+    on('postEditCancel', 'click', closePostEdit);
+    on('postEditDialog', 'click', function (e) {
+      if (e.target === $('postEditDialog')) closePostEdit();
     });
 
     on('logoutBtn', 'click', function () { doLogout('login'); });

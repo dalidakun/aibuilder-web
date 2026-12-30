@@ -35,7 +35,7 @@
  *   qaInbox  {token}                                  已登录；收到的帖子回复消息
  *   qaInboxRead {token, id}                           已登录；把一条回复消息标记已读
  */
-const COLLECTIONS = ["qaQuestions", "qaReplies", "qaQuestionLikes", "qaNotifications"];
+const COLLECTIONS = ["qaQuestions", "qaReplies", "qaQuestionLikes", "qaNotifications", "qaWatchPool"];
 
 const MAX_CONTENT = 2000;
 const MAX_IMAGES = 3;
@@ -117,6 +117,7 @@ module.exports = function createQuestions(deps) {
   const replies = () => db.collection("qaReplies");
   const likes = () => db.collection("qaQuestionLikes");
   const notifications = () => db.collection("qaNotifications");
+  const watchPool = () => db.collection("qaWatchPool");
   const sessions = () => db.collection("tradeSessions");
 
   async function ensureCollections() {
@@ -644,17 +645,27 @@ module.exports = function createQuestions(deps) {
     return null;
   }
 
+  /** $股票筛选：带 $ 的标签和正文里直接写的纯股票名称都算（如「燕京啤酒」等同于「$燕京啤酒」）。 */
+  function textHasStockName(text, name) {
+    const needle = String(name || "").trim();
+    if (!needle) return false;
+    return String(text || "").toLowerCase().indexOf(needle.toLowerCase()) >= 0;
+  }
+
   function hasFilterTag(q, filter, childReplies) {
     if (!filter) return true;
-    const texts = [String(q.content || "")];
+    const ownContent = String(q.content || "");
+    if (filter.type === "stock") {
+      // $股票筛选只看原帖（含分享笔记自身的 $股票索引），不看回复正文。
+      if (Array.isArray(q.noteStocks) && q.noteStocks.indexOf(filter.name) >= 0) return true;
+      return textHasStockName(ownContent, filter.name);
+    }
+    // #话题仍保持原来的口径：原帖和回复里出现都算相关讨论。
+    const texts = [ownContent];
     for (const r of childReplies || []) texts.push(String(r.content || ""));
     const content = texts.join("\n");
-    if (filter.type === "topic") {
-      if (Array.isArray(q.noteTopics) && q.noteTopics.indexOf(filter.name) >= 0) return true;
-      return topicTokens(content).indexOf(filter.name) >= 0;
-    }
-    if (Array.isArray(q.noteStocks) && q.noteStocks.indexOf(filter.name) >= 0) return true;
-    return stockTokens(content).indexOf(filter.name) >= 0;
+    if (Array.isArray(q.noteTopics) && q.noteTopics.indexOf(filter.name) >= 0) return true;
+    return topicTokens(content).indexOf(filter.name) >= 0;
   }
 
   async function likedSetFor(uid) {
@@ -669,8 +680,8 @@ module.exports = function createQuestions(deps) {
 
   async function listQuestions(event) {
     const filter = requestedFilter(event);
-    let rows = await loadQuestions();
-    // 回复里的 #话题 / $股票 也算这条内容的相关讨论（和热榜聚合口径一致）。
+    const allQuestions = await loadQuestions();
+    // 回复正文里的 #话题 仍算相关讨论；$股票筛选在 hasFilterTag 里只看原帖正文 / 笔记索引。
     const allReplies = await loadReplies();
     const byQuestion = new Map();
     for (const r of allReplies) {
@@ -678,7 +689,16 @@ module.exports = function createQuestions(deps) {
       if (!byQuestion.has(qid)) byQuestion.set(qid, []);
       byQuestion.get(qid).push(r);
     }
-    rows = rows.filter((q) =>
+    // $股票筛选分两类结果：
+    //   1) 原帖自己带该股票 → 正常帖子卡片；
+    //   2) 原帖不带、但回复提到该股票 → 单独列出「这条回复」，不把整个原帖当匹配帖子。
+    const ownStockMatched = new Set();
+    if (filter && filter.type === "stock") {
+      for (const q of allQuestions) {
+        if (hasFilterTag(q, filter, [])) ownStockMatched.add(String(q._id || ""));
+      }
+    }
+    let rows = allQuestions.filter((q) =>
       hasFilterTag(q, filter, byQuestion.get(String(q._id || "")) || [])
     );
 
@@ -723,6 +743,54 @@ module.exports = function createQuestions(deps) {
     const limit = Math.min(50, Math.max(1, Math.floor(Number(event.limit) || 20)));
     const pageRows = rows.slice(offset, offset + limit);
 
+    let replyMatches = [];
+    let replyTotal = 0;
+    let replyHasMore = false;
+    let replyQuestions = {};
+    if (filter && filter.type === "stock") {
+      const qById = new Map();
+      for (const q of allQuestions) qById.set(String(q._id || ""), q);
+      let replyRows = allReplies.filter((r) => {
+        if (!r) return false;
+        if (!textHasStockName(r.content, filter.name)) return false;
+        const qid = String(r.questionId || "");
+        const q = qById.get(qid);
+        if (!q || ownStockMatched.has(qid)) return false;
+        if (sort === "teacher" && authorRoleFor(r.authorUid, r.authorName) !== "teacher") return false;
+        if (authorUid && String(r.authorUid || "") !== authorUid) return false;
+        return true;
+      });
+      replyRows.sort((a, b) => {
+        const t = num(b.createdAt) - num(a.createdAt);
+        return t !== 0 ? t : String(b._id || "").localeCompare(String(a._id || ""));
+      });
+      replyTotal = replyRows.length;
+      const replyOffset = Math.max(0, Math.floor(Number(event.replyOffset) || 0));
+      const replyLimit = Math.min(30, Math.max(1, Math.floor(Number(event.replyLimit) || 10)));
+      const replyPage = replyRows.slice(replyOffset, replyOffset + replyLimit);
+      replyHasMore = replyOffset + replyPage.length < replyTotal;
+      replyMatches = replyPage.map((r) => {
+        const out = replyView(r);
+        const q = qById.get(String(r.questionId || "")) || {};
+        out.questionId = String(r.questionId || "");
+        out.questionKind = normalizeKind(q.kind);
+        out.questionSourceType = q.sourceType === "tradeNote" ? "tradeNote" : "";
+        out.questionTitle =
+          q.sourceType === "tradeNote"
+            ? String(q.noteTitle || q.noteExcerpt || "").trim()
+            : excerptOf(String(q.content || ""));
+        out.questionAuthorName = q.authorName || "";
+        out.questionAuthorRole = authorRoleFor(q.authorUid, q.authorName);
+        return out;
+      });
+      // 相关回复要连同它所在的「原帖内容」一起显示；按 questionId 去重，避免同一原帖的
+      // 多条命中回复重复传整份正文 / 图片。
+      for (const r of replyMatches) {
+        const q = qById.get(r.questionId);
+        if (q) replyQuestions[r.questionId] = questionSummary(q);
+      }
+    }
+
     const uid = await optionalUid(event);
     const liked = await likedSetFor(uid);
 
@@ -736,10 +804,20 @@ module.exports = function createQuestions(deps) {
       avatarIds.push(it.authorUid);
       for (const r of it.replies || []) avatarIds.push(r.authorUid);
     }
+    for (const r of replyMatches) {
+      avatarIds.push(r.authorUid);
+      const q = replyQuestions[r.questionId];
+      if (q) avatarIds.push(q.authorUid);
+    }
     const avatars = await loadAvatars(avatarIds);
     for (const it of items) {
       it.authorAvatar = avatars[it.authorUid] || "";
       for (const r of it.replies || []) r.authorAvatar = avatars[r.authorUid] || "";
+    }
+    for (const r of replyMatches) r.authorAvatar = avatars[r.authorUid] || "";
+    for (const id of Object.keys(replyQuestions)) {
+      const q = replyQuestions[id];
+      q.authorAvatar = avatars[q.authorUid] || "";
     }
 
     return ok({
@@ -748,6 +826,10 @@ module.exports = function createQuestions(deps) {
       hasMore: offset + items.length < total,
       sort,
       filter: filter ? { type: filter.type, name: filter.name } : null,
+      replyMatches,
+      replyTotal,
+      replyHasMore,
+      replyQuestions,
     });
   }
 
@@ -846,6 +928,7 @@ module.exports = function createQuestions(deps) {
         excerpt: excerptOf(q.content),
         createdAt: num(q.createdAt),
         updatedAt: num(q.updatedAt),
+        editedAt: num(q.editedAt),
         replyCount: replies.length,
         viewCount: num(q.viewCount),
         likeCount: num(q.likeCount),
@@ -1155,6 +1238,71 @@ module.exports = function createQuestions(deps) {
     return ok({ id, deleted: true });
   }
 
+  /** 编辑自己发布的普通帖子：正文 / blocks / images 可替换，作者、回复、浏览统计保留。 */
+  async function editQuestion(event, uid) {
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("bad_request");
+    const hasBlocks = Array.isArray(event.blocks);
+    const hasContent = typeof event.content === "string";
+    if (!hasBlocks && !hasContent) return fail("bad_request");
+    let q = null;
+    try {
+      const doc = await questions().doc(id).get();
+      q = doc.data && doc.data[0];
+    } catch (e) {}
+    if (!q || q.deleted === true) return fail("question_not_found");
+    if (String(q.authorUid || "") !== String(uid)) return fail("not_found");
+    if (isSharedNoteQuestion(q)) return fail("bad_request");
+    if (rateLimited("qa-edit:" + uid, 30, 10 * 60 * 1000)) return fail("rate_limited");
+
+    let next = null;
+    if (hasBlocks) {
+      next = parseContentPayload(event);
+      if (next.error) return fail(next.error);
+    } else {
+      const c = cleanContent(event.content);
+      if (c.error) return fail(c.error);
+      const oldBlocks = storedBlocks(q);
+      const images = oldBlocks.filter((b) => b.type === "image").map((b) => b.src);
+      if (!c.content && !images.length) return fail("empty_content");
+      // 只改文字时保留原帖图片和它们在正文中的原位置；多段文字合并到第一个文字块的位置。
+      const out = [];
+      let placed = false;
+      for (const b of oldBlocks) {
+        if (b.type === "image") {
+          out.push({ type: "image", src: b.src });
+        } else if (!placed && c.content) {
+          out.push({ type: "text", text: c.content });
+          placed = true;
+        }
+      }
+      if (!placed && c.content) out.unshift({ type: "text", text: c.content });
+      next = cleanBlocks(out);
+      if (next.error) return fail(next.error);
+    }
+
+    const ts = Date.now();
+    try {
+      await questions().doc(id).update({
+        content: next.content,
+        images: next.images,
+        blocks: next.blocks,
+        updatedAt: ts,
+        editedAt: ts,
+      });
+    } catch (e) {
+      return fail("server_error");
+    }
+    return ok({
+      id,
+      content: next.content,
+      excerpt: excerptOf(next.content),
+      imageCount: next.images.length,
+      updatedAt: ts,
+      editedAt: ts,
+    });
+  }
+
   async function viewQuestion(event) {
     const id = String(event.id || "").trim();
     if (!id || id.length > 128) return fail("question_not_found");
@@ -1380,6 +1528,119 @@ module.exports = function createQuestions(deps) {
     return ok({ stocks: top(stocks), topics: top(topics), updatedAt: now });
   }
 
+  // ---------------- 缠学社区共享观察池 ----------------
+  // 任何已登录且可进入社区的成员都能增删改；列表全员共享，备注是纯文本（最多 40 字）。
+
+  const WATCH_SYM_RE = /^(?:(?:SH|SZ|BJ)\d{6}|HK\d{5}|US\.[A-Z0-9]+\.[A-Z0-9]+)$/;
+  const WATCH_NOTE_MAX = 40;
+  const WATCH_NAME_MAX = 30;
+
+  function normalizeWatchSym(raw) {
+    const sym = String(raw || "").trim().toUpperCase();
+    return WATCH_SYM_RE.test(sym) ? sym : "";
+  }
+
+  function cleanWatchNote(raw) {
+    return String(raw == null ? "" : raw).replace(/\s+/g, " ").trim().slice(0, WATCH_NOTE_MAX);
+  }
+
+  function watchView(row) {
+    return {
+      id: String((row && row._id) || (row && row.sym) || ""),
+      sym: String((row && row.sym) || ""),
+      name: String((row && row.name) || ""),
+      note: String((row && row.note) || ""),
+      createdBy: String((row && row.createdBy) || ""),
+      createdByName: String((row && row.createdByName) || ""),
+      createdAt: num(row && row.createdAt),
+      updatedAt: num(row && row.updatedAt),
+    };
+  }
+
+  async function watchPoolList() {
+    try {
+      const res = await watchPool().limit(1000).get();
+      const items = (res.data || [])
+        .map(watchView)
+        .filter((x) => x.sym)
+        .sort((a, b) => (a.createdAt - b.createdAt) || a.sym.localeCompare(b.sym));
+      return ok({ items });
+    } catch (e) {
+      return fail("load_failed");
+    }
+  }
+
+  async function watchPoolAdd(event, uid, acc) {
+    const sym = normalizeWatchSym(event.sym);
+    if (!sym) return fail("bad_request");
+    const name = String(event.name || "").replace(/\s+/g, " ").trim().slice(0, WATCH_NAME_MAX);
+    if (!name) return fail("bad_request");
+    const note = cleanWatchNote(event.note);
+    let existing = null;
+    try {
+      const got = await watchPool().doc(sym).get();
+      existing = got.data && got.data[0];
+    } catch (e) {}
+    if (existing) return ok({ created: false, item: watchView(existing) });
+    const now = Date.now();
+    const row = {
+      sym,
+      name,
+      note,
+      createdBy: String(uid || ""),
+      createdByName: String((acc && acc.username) || ""),
+      createdAt: now,
+      updatedAt: now,
+    };
+    try {
+      await watchPool().doc(sym).set(row);
+    } catch (e) {
+      return fail("server_error");
+    }
+    return ok({ created: true, item: watchView(Object.assign({ _id: sym }, row)) });
+  }
+
+  async function watchPoolUpdate(event, uid, acc) {
+    const sym = normalizeWatchSym(event.sym);
+    if (!sym) return fail("bad_request");
+    const note = cleanWatchNote(event.note);
+    let existing = null;
+    try {
+      const got = await watchPool().doc(sym).get();
+      existing = got.data && got.data[0];
+    } catch (e) {}
+    if (!existing) return fail("watch_not_found");
+    const now = Date.now();
+    try {
+      await watchPool().doc(sym).update({
+        note,
+        updatedAt: now,
+        updatedBy: String(uid || ""),
+        updatedByName: String((acc && acc.username) || ""),
+      });
+    } catch (e) {
+      return fail("server_error");
+    }
+    return ok({ item: watchView(Object.assign({}, existing, { note, updatedAt: now })) });
+  }
+
+  async function watchPoolRemove(event) {
+    const sym = normalizeWatchSym(event.sym);
+    if (!sym) return fail("bad_request");
+    let existing = null;
+    try {
+      const got = await watchPool().doc(sym).get();
+      existing = got.data && got.data[0];
+    } catch (e) {}
+    if (!existing) return ok({ removed: false, sym });
+    try {
+      await watchPool().doc(sym).remove();
+    } catch (e) {
+      return fail("server_error");
+    }
+    return ok({ removed: true, sym });
+  }
+
   /**
    * 返回 undefined 表示不是 qa* 动作，交给 index.js 原来的 switch。
    */
@@ -1408,10 +1669,15 @@ module.exports = function createQuestions(deps) {
       if (action === "qaAsk") return await askQuestion(event, uid, acc, admin);
       if (action === "qaReply") return await replyQuestion(event, uid, acc, admin);
       if (action === "qaDelete") return await deleteQuestion(event, uid);
+      if (action === "qaEdit") return await editQuestion(event, uid);
       if (action === "qaLike") return await likeQuestion(event, uid, acc, admin);
       if (action === "qaInbox") return await inbox(uid);
       if (action === "qaInboxRead") return await inboxRead(event, uid);
       if (action === "qaUnread") return await unreadCount(uid);
+      if (action === "qaWatchList") return await watchPoolList();
+      if (action === "qaWatchAdd") return await watchPoolAdd(event, uid, acc);
+      if (action === "qaWatchUpdate") return await watchPoolUpdate(event, uid, acc);
+      if (action === "qaWatchRemove") return await watchPoolRemove(event);
       return fail("unknown_action");
     } catch (e) {
       console.error("[qa] error:", action, e && e.stack ? e.stack : e);

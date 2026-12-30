@@ -1,8 +1,10 @@
-/* 交易复盘：读「交易练习」的本机/云端账户历史，逐笔平仓记录写复盘。
+/* 交易复盘：从云端读「交易练习」当前登录账号的历史，逐笔平仓记录写复盘。
+   交易记录、复盘正文和重置资金事件都按登录账号 uid 存云端，不再读 / 写浏览器 localStorage。
    阶段划分：重置资金（重置一次就开一个新阶段）为分界点。 */
 (function () {
   "use strict";
 
+  var C = window.AccountCommon || null;
   var listEl = document.getElementById("reviewList");
   var listEmpty = document.getElementById("reviewListEmpty");
   var countEl = document.getElementById("reviewCount");
@@ -19,13 +21,13 @@
   var lightboxImg = document.getElementById("reviewLightboxImg");
   var printEl = document.getElementById("reviewPrint");
   var yearSelect = document.getElementById("reviewYear");
+  var authTipEl = document.getElementById("reviewAuthTip");
 
   if (!listEl || !bodyEl) return;
 
-  var LS_GUEST = "huideng.trade.guest";
-  var LS_CACHE = "huideng.trade.cache";
-  var LS_REVIEWS = "huideng.trade.reviews";
-  var LS_RESETS = "huideng.trade.resets";
+  var LOGIN_SAVE_TIP = "请用姓名和手机号后6位登录，才可以保存。";
+  var EMPTY_TEXT = listEmpty ? listEmpty.textContent : "";
+  var HINT_TEXT = hintEl ? hintEl.textContent : "";
   var DEFAULT_CAPITAL = 100000;
 
   var records = []; // 时间正序
@@ -39,14 +41,14 @@
   var autoTimer = 0;
   var dirty = false;
   var AUTOSAVE_MS = 60000;
+  var loadSeq = 0;
+  var selectingId = "";
+  var noticeTimer = 0;
 
   function currentUser() {
     try {
-      var u = JSON.parse(window.localStorage.getItem("huideng.trade.user") || "null");
-      if (u && u.username) return String(u.username);
+      if (C && C.readLS) return String(C.readLS(C.USER_KEY) || "本机账户");
     } catch (e) {}
-    var cache = readJSON("huideng.trade.cache");
-    if (cache && cache.u) return String(cache.u);
     return "本机账户";
   }
 
@@ -54,19 +56,11 @@
     return String(name || "交易复盘").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40);
   }
 
-  function readJSON(key) {
+  function hasLogin() {
     try {
-      return JSON.parse(window.localStorage.getItem(key) || "null");
+      return !!(C && C.readLS && C.readLS(C.TOKEN_KEY));
     } catch (e) {
-      return null;
-    }
-  }
-
-  function writeJSON(key, value) {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) {
-      /* 存不了就只留在内存里 */
+      return false;
     }
   }
 
@@ -143,31 +137,6 @@
     return v > 0 ? "is-up" : v < 0 ? "is-down" : "";
   }
 
-  function loadAccount() {
-    var guest = readJSON(LS_GUEST);
-    var cache = readJSON(LS_CACHE);
-    var guestHist = (guest && guest.history) || [];
-    var cacheHist = (cache && cache.data && cache.data.history) || [];
-    if (cacheHist.length > guestHist.length) return cache.data;
-    if (guest) return guest;
-    return null;
-  }
-
-  function loadResets() {
-    var list = readJSON(LS_RESETS) || [];
-    if (!Array.isArray(list)) return [];
-    return list
-      .filter(function (r) {
-        return r && Number.isFinite(+r.at);
-      })
-      .map(function (r) {
-        return { at: +r.at, amount: +r.amount || 0 };
-      })
-      .sort(function (a, b) {
-        return a.at - b.at;
-      });
-  }
-
   function stageStartCapital(stage) {
     if (stage > 0) {
       var r = resets[stage - 1];
@@ -179,7 +148,6 @@
   function buildRecords(account) {
     var hist = (account && account.history) || [];
     baseCapital = num(account && account.baseCash) || DEFAULT_CAPITAL;
-    resets = loadResets();
 
     var opens = {};
     hist.forEach(function (h) {
@@ -379,29 +347,36 @@
     return !!bodyEl.textContent.replace(/\u200b/g, "").trim();
   }
 
-  /** 手动/定时保存；返回是否真的写了东西 */
-  function saveReview() {
-    var r = selectedRecord();
-    if (!r) return false;
-    var html = hasReviewContent() ? bodyEl.innerHTML : "";
-    reviews[r.id] = { html: html, at: Date.now() };
-    writeJSON(LS_REVIEWS, reviews);
-    dirty = false;
-    window.clearTimeout(autoTimer);
-    autoTimer = 0;
-    savedEl.hidden = false;
-    window.clearTimeout(savedTimer);
-    savedTimer = window.setTimeout(function () {
-      savedEl.hidden = true;
-    }, 1800);
-    renderList();
-    renderInfo(r);
-    return true;
+  function showAuthTip(text, isError) {
+    if (!authTipEl) return;
+    authTipEl.textContent = text || LOGIN_SAVE_TIP;
+    authTipEl.classList.toggle("is-error", !!isError);
+    authTipEl.hidden = false;
   }
 
-  /** 输入后一分钟保存一次；不在每次输入时重置计时 */
-  function markDirty() {
-    dirty = true;
+  function hideAuthTip() {
+    if (authTipEl) authTipEl.hidden = true;
+  }
+
+  function promptLogin() {
+    showAuthTip(LOGIN_SAVE_TIP, false);
+    if (hintEl) {
+      hintEl.hidden = false;
+      hintEl.textContent = LOGIN_SAVE_TIP;
+    }
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage(
+          { type: "review:action", action: "login" },
+          window.location.origin
+        );
+      } catch (e) {}
+    } else if (C && C.toast) {
+      C.toast(LOGIN_SAVE_TIP);
+    }
+  }
+
+  function scheduleAutoSave() {
     if (autoTimer) return;
     autoTimer = window.setTimeout(function () {
       autoTimer = 0;
@@ -409,8 +384,58 @@
     }, AUTOSAVE_MS);
   }
 
-  function select(id) {
-    if (dirty) saveReview();
+  /** 手动 / 定时保存复盘正文：只写当前登录账号的云端数据，不再写 localStorage。 */
+  function saveReview() {
+    var r = selectedRecord();
+    if (!r) return Promise.resolve(false);
+    if (!hasLogin()) {
+      promptLogin();
+      return Promise.resolve(false);
+    }
+    var tradeId = r.id;
+    var html = hasReviewContent() ? bodyEl.innerHTML : "";
+    return C.api("tradeReviewSave", { tradeId: tradeId, html: html }).then(function (j) {
+      var at = Number(j && j.at) || Date.now();
+      reviews[tradeId] = { html: html, at: at };
+      if (selectedId === tradeId) {
+        var cur = hasReviewContent() ? bodyEl.innerHTML : "";
+        if (cur === html) {
+          dirty = false;
+          window.clearTimeout(autoTimer);
+          autoTimer = 0;
+        } else {
+          dirty = true;
+          scheduleAutoSave();
+        }
+      }
+      hideAuthTip();
+      savedEl.hidden = false;
+      window.clearTimeout(savedTimer);
+      savedTimer = window.setTimeout(function () {
+        savedEl.hidden = true;
+      }, 1800);
+      renderList();
+      if (selectedId === tradeId) renderInfo(r);
+      return true;
+    }).catch(function (e) {
+      if (e && e.code === "unauthorized") {
+        if (C && C.clearLogin) C.clearLogin();
+        showLoggedOut();
+        return false;
+      }
+      showAuthTip("保存失败：" + (C ? C.msgOf(e && e.code) : (e && e.message) || "网络异常"), true);
+      if (selectedId === tradeId) scheduleAutoSave();
+      return false;
+    });
+  }
+
+  /** 输入后一分钟保存一次；不在每次输入时重置计时 */
+  function markDirty() {
+    dirty = true;
+    scheduleAutoSave();
+  }
+
+  function selectNow(id) {
     selectedId = id;
     var r = selectedRecord();
     renderList();
@@ -421,6 +446,7 @@
       bodyEl.setAttribute("contenteditable", "false");
       bodyEl.innerHTML = "";
       hintEl.hidden = false;
+      hintEl.textContent = HINT_TEXT;
       return;
     }
     hintEl.hidden = true;
@@ -435,6 +461,23 @@
       sel.removeAllRanges();
       sel.addRange(range);
     } catch (e) {}
+  }
+
+  function select(id) {
+    if (id === selectedId) {
+      if (dirty) saveReview();
+      return;
+    }
+    if (dirty && hasLogin()) {
+      if (selectingId) return;
+      selectingId = id;
+      saveReview().then(function (ok) {
+        selectingId = "";
+        if (ok) selectNow(id);
+      });
+      return;
+    }
+    selectNow(id);
   }
 
   /* ------------------------------ 图片压缩 / 粘贴 ------------------------------ */
@@ -863,9 +906,8 @@
     });
   }
 
-  function exportPdf() {
+  function exportPdfNow() {
     if (!records.length || !printEl) return;
-    if (dirty) saveReview();
     var year = yearSelect && !yearSelect.hidden ? +yearSelect.value || 0 : 0;
     var list = year
       ? records.filter(function (r) {
@@ -947,6 +989,17 @@
     window.addEventListener("afterprint", restoreTitle, { once: true });
     window.print();
     window.setTimeout(restoreTitle, 20000);
+  }
+
+  function exportPdf() {
+    if (!records.length || !printEl) return;
+    if (dirty) {
+      saveReview().then(function (ok) {
+        if (ok) exportPdfNow();
+      });
+      return;
+    }
+    exportPdfNow();
   }
 
   listEl.addEventListener("click", function (e) {
@@ -1042,25 +1095,103 @@
     yearSelect.hidden = false;
   }
 
-  function refreshAll() {
-    if (dirty) saveReview();
+  function showLoggedOut() {
+    loadSeq += 1;
+    reviews = {};
+    resets = [];
+    records = [];
+    selectedId = "";
+    selectingId = "";
+    dirty = false;
+    window.clearTimeout(autoTimer);
+    autoTimer = 0;
+    window.clearTimeout(savedTimer);
+    if (savedEl) savedEl.hidden = true;
+    renderYearSelect();
+    renderList();
+    if (listEmpty) {
+      listEmpty.hidden = false;
+      listEmpty.textContent = "请用姓名和手机号后6位登录后，查看交易记录并保存复盘。";
+    }
+    renderInfo(null);
+    renderStats(-1);
+    drawChart(null);
+    if (hintEl) {
+      hintEl.hidden = false;
+      hintEl.textContent = LOGIN_SAVE_TIP;
+    }
+    bodyEl.setAttribute("contenteditable", "false");
+    bodyEl.innerHTML = "";
+    showAuthTip(LOGIN_SAVE_TIP, false);
+  }
+
+  function applyReviewData(j) {
+    reviews = j && j.reviews && typeof j.reviews === "object" && !Array.isArray(j.reviews)
+      ? j.reviews
+      : {};
+    resets = (j && Array.isArray(j.resets) ? j.resets : [])
+      .filter(function (r) {
+        return r && Number.isFinite(+r.at);
+      })
+      .map(function (r) {
+        return { at: +r.at, amount: +r.amount || 0 };
+      })
+      .sort(function (a, b) {
+        return a.at - b.at;
+      });
     var keep = selectedId;
-    reviews = readJSON(LS_REVIEWS) || {};
-    if (typeof reviews !== "object" || Array.isArray(reviews)) reviews = {};
-    records = buildRecords(loadAccount());
+    records = buildRecords(j && j.account);
+    hideAuthTip();
+    if (listEmpty) listEmpty.textContent = EMPTY_TEXT;
     if (!records.length) {
       selectedId = "";
+      renderYearSelect();
       renderList();
       renderInfo(null);
       renderStats(-1);
       drawChart(null);
+      bodyEl.setAttribute("contenteditable", "false");
+      bodyEl.innerHTML = "";
+      if (hintEl) {
+        hintEl.hidden = false;
+        hintEl.textContent = HINT_TEXT;
+      }
       return;
     }
     renderYearSelect();
     var found = records.some(function (r) {
       return r.id === keep;
     });
-    select(found ? keep : records[records.length - 1].id);
+    selectNow(found ? keep : records[records.length - 1].id);
+  }
+
+  /** 重新从云端读当前账号的交易记录、复盘正文和重置资金事件。 */
+  function refreshAll() {
+    var mySeq = ++loadSeq;
+    var pending = dirty && hasLogin() ? saveReview() : Promise.resolve(true);
+    return pending.then(function (ok) {
+      if (mySeq !== loadSeq) return;
+      if (dirty && !ok) return;
+      if (!hasLogin()) {
+        showLoggedOut();
+        return;
+      }
+      return C.api("tradeReviewGet", {}).then(function (j) {
+        if (mySeq !== loadSeq) return;
+        applyReviewData(j);
+      }).catch(function (e) {
+        if (mySeq !== loadSeq) return;
+        if (e && e.code === "unauthorized") {
+          if (C && C.clearLogin) C.clearLogin();
+          showLoggedOut();
+          return;
+        }
+        showAuthTip(
+          "加载失败：" + (C ? C.msgOf(e && e.code) : (e && e.message) || "网络异常"),
+          true
+        );
+      });
+    });
   }
 
   var resizeTimer = 0;
@@ -1103,16 +1234,14 @@
     );
   }
 
-  // 启动
-  reviews = readJSON(LS_REVIEWS) || {};
-  if (typeof reviews !== "object" || Array.isArray(reviews)) reviews = {};
-  records = buildRecords(loadAccount());
-  renderYearSelect();
-  if (records.length) select(records[records.length - 1].id);
-  else {
-    renderList();
-    renderInfo(null);
-    renderStats(-1);
-    drawChart(null);
+  // 启动：未登录只提示登录；登录后从当前账号的云端数据读取。
+  if (!hasLogin()) {
+    showLoggedOut();
+  } else {
+    if (listEmpty) {
+      listEmpty.hidden = false;
+      listEmpty.textContent = "正在加载交易记录…";
+    }
+    refreshAll();
   }
 })();
