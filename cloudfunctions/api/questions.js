@@ -1212,6 +1212,10 @@ module.exports = function createQuestions(deps) {
       createdAt: ts,
       skip: notifiedUids,
     });
+    // 收到回复 / @ / 提问提醒后点「查看原文」回到本帖，并在这里回复了：
+    // 这个帖子里的未读提醒就算处理完了，自动标为已读。只点「查看原文」不回复不会到这一步，
+    // 提醒仍保留；之后别人再回复，会照常生成新的未读提醒。
+    await markQuestionInboxRead(uid, questionId, ts);
     return ok({ id: added.id, createdAt: ts, byAdmin: admin === true, parentId });
   }
 
@@ -1432,6 +1436,29 @@ module.exports = function createQuestions(deps) {
       return fail("server_error");
     }
     return ok({ id, read: true });
+  }
+
+  /** 在原帖回复后，把收件人在这个帖子里的未读回复 / @ / 提问提醒标成已读。 */
+  async function markQuestionInboxRead(uid, questionId, ts) {
+    if (!uid || !questionId) return 0;
+    let rows = [];
+    try {
+      const res = await notifications().where({ recipientUid: uid }).limit(1000).get();
+      rows = res.data || [];
+    } catch (e) {
+      return 0;
+    }
+    let changed = 0;
+    for (const n of rows) {
+      if (!n || String(n.recipientUid || "") !== String(uid)) continue;
+      if (n.read === true) continue;
+      if (String(n.questionId || "") !== String(questionId)) continue;
+      try {
+        await notifications().doc(n._id).update({ read: true, readAt: ts || Date.now() });
+        changed += 1;
+      } catch (e) {}
+    }
+    return changed;
   }
 
   /** 右上角头像角标用：只读当前账号未读的社区回复 / @ 消息条数。 */

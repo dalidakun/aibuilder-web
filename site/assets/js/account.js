@@ -754,7 +754,11 @@
           onSubmit: function (blocks) {
             return C.api('qaReply', { questionId: item.questionId, blocks: blocks }).then(function () {
               return C.api('qaInboxRead', { id: item.id }).catch(function () {}).then(function () {
-                S.msgs = S.msgs.filter(function (x) { return x.id !== item.id; });
+                // 后端回复后会把本帖的未读提醒都标已读，这里同步移除同一帖子的消息
+                S.msgs = S.msgs.filter(function (x) {
+                  return x.id !== item.id &&
+                    !(x.source === 'community' && item.questionId && x.questionId === item.questionId);
+                });
                 renderMessages();
                 C.toast('回复已发布');
               });
@@ -1282,7 +1286,10 @@
       refreshMessagesIfStale();
       refreshSignupBadgeIfStale();
     });
-    window.addEventListener('pageshow', function () {
+    window.addEventListener('pageshow', function (e) {
+      // 从「查看原文」的帖子详情返回（可能走 bfcache）：清掉节流，马上重拉消息；
+      // 在原帖回复过的话，后端已把这条提醒标已读，回来角标就消失。
+      if (e && e.persisted) msgLastLoadAt = 0;
       refreshMessagesIfStale();
       refreshSignupBadgeIfStale();
     });

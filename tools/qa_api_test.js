@@ -373,6 +373,39 @@ async function main() {
   ] }), "too_many_images");
   expectErr(await call("qaAsk", { token: zhang, blocks: [{ type: "video", src: "x" }] }), "bad_block");
 
+  // ---------------- 点「查看原文」到原帖回复后，未读回复提醒自动消失 ----------------
+  const noticePost = expectOk(await call("qaAsk", {
+    token: zhang, kind: "post", content: "回复提醒自动已读测试帖",
+  }));
+  const peerReply = expectOk(await call("qaReply", {
+    token: li, questionId: noticePost.id, content: "李四回复了测试帖",
+  }));
+  let noticeInbox = expectOk(await call("qaInbox", { token: zhang })).items;
+  const noticeBefore = noticeInbox.find((x) => x.questionId === noticePost.id && x.replyId === peerReply.id);
+  assert.ok(noticeBefore, "别人回复后，作者收到一条未读回复提醒");
+  const unreadBefore = expectOk(await call("qaUnread", { token: zhang })).count;
+  // 只点「查看原文」打开帖子（qaGet）但还没回复：提醒不能被清掉
+  expectOk(await call("qaGet", { id: noticePost.id, token: zhang }));
+  assert.ok(
+    expectOk(await call("qaInbox", { token: zhang })).items.some((x) => x.id === noticeBefore.id),
+    "只查看原文不回复，回复提醒仍然保留"
+  );
+  // 在原帖回复一条 → 本帖未读提醒自动标已读，未读数同步下降
+  expectOk(await call("qaReply", {
+    token: zhang, questionId: noticePost.id, parentId: peerReply.id, content: "张三在原帖回复了",
+  }));
+  noticeInbox = expectOk(await call("qaInbox", { token: zhang })).items;
+  assert.ok(!noticeInbox.some((x) => x.id === noticeBefore.id), "在原帖回复后，回复提醒自动消失");
+  assert.ok(!noticeInbox.some((x) => x.questionId === noticePost.id), "同一个帖子的未读提醒一起清掉");
+  assert.strictEqual(expectOk(await call("qaUnread", { token: zhang })).count, unreadBefore - 1, "未读数同步减少");
+  // 之后别人再回复，仍然会产生新的未读提醒
+  const laterReply = expectOk(await call("qaReply", {
+    token: li, questionId: noticePost.id, content: "李四后来又直接回复了主帖",
+  }));
+  noticeInbox = expectOk(await call("qaInbox", { token: zhang })).items;
+  assert.ok(noticeInbox.some((x) => x.questionId === noticePost.id && x.replyId === laterReply.id), "之后的新回复照常提醒");
+  assert.strictEqual(expectOk(await call("qaUnread", { token: zhang })).count, unreadBefore, "新回复让未读数重新加一");
+
 console.log("✓ 缠学社区接口自检通过：公开读 / 帖子 / 全部与最新最热排序 / 回复链 / 管理员身份标签 / 热榜 / 标签筛选 / 点赞与浏览 / 图文混排 blocks / 图片与字数校验");
 }
 

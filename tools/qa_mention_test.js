@@ -266,6 +266,51 @@ async function main() {
   expectOk(await call("qaInboxRead", { token: admin, id: qNotice.id }));
   assert.strictEqual(expectOk(await call("qaUnread", { token: admin })).count, 3);
 
+  // ---------------- 点「查看原文」到原帖回复后，未读回复 / @ 提醒自动消失 ----------------
+  const autoReadPost = expectOk(await call("qaAsk", {
+    token: zhang, kind: "post", content: "回复后自动已读测试帖",
+  }));
+  const replyByAdmin = expectOk(await call("qaReply", {
+    token: admin, questionId: autoReadPost.id, content: "管理员回复测试帖",
+  }));
+  let zhangInbox = expectOk(await call("qaInbox", { token: zhang })).items;
+  const replyNoticeToZhang = zhangInbox.find(
+    (x) => x.questionId === autoReadPost.id && x.replyId === replyByAdmin.id
+  );
+  assert.ok(replyNoticeToZhang, "收到别人的回复提醒");
+  const zhangUnreadBefore = expectOk(await call("qaUnread", { token: zhang })).count;
+  // 只点「查看原文」打开帖子（qaGet）但还没回复：提醒不能被清掉
+  expectOk(await call("qaGet", { id: autoReadPost.id, token: zhang }));
+  assert.ok(
+    expectOk(await call("qaInbox", { token: zhang })).items.some((x) => x.id === replyNoticeToZhang.id),
+    "只查看原文不回复，回复提醒仍然保留"
+  );
+  // 在原帖回复 → 本帖未读提醒自动标已读，未读数同步下降
+  expectOk(await call("qaReply", {
+    token: zhang, questionId: autoReadPost.id, content: "张三回到原帖回复",
+  }));
+  zhangInbox = expectOk(await call("qaInbox", { token: zhang })).items;
+  assert.ok(!zhangInbox.some((x) => x.id === replyNoticeToZhang.id), "在原帖回复后，回复提醒自动消失");
+  assert.strictEqual(expectOk(await call("qaUnread", { token: zhang })).count, zhangUnreadBefore - 1, "未读数同步减少");
+
+  // mention 提醒同理：管理员在这个帖子回复后，未读的 @ 提醒也一起清掉
+  const adminThreadUnread = expectOk(await call("qaInbox", { token: admin })).items
+    .filter((x) => x.questionId === postByLi.id);
+  assert.ok(adminThreadUnread.length > 0, "管理员在这个帖子里还有未读的 @ 提醒");
+  const adminUnreadBefore = expectOk(await call("qaUnread", { token: admin })).count;
+  expectOk(await call("qaReply", {
+    token: admin, questionId: postByLi.id, content: "管理员在原帖回复",
+  }));
+  assert.strictEqual(
+    expectOk(await call("qaInbox", { token: admin })).items.filter((x) => x.questionId === postByLi.id).length,
+    0,
+    "@ 提醒也随原帖回复自动消失"
+  );
+  assert.ok(
+    expectOk(await call("qaUnread", { token: admin })).count < adminUnreadBefore,
+    "@ 提醒的未读数同步减少"
+  );
+
   console.log("✓ 缠学社区提醒自检通过：@姓名 / 提问通知管理员 / 仅发布不通知 / 去重 / 不提醒自己 / 已读");
 }
 

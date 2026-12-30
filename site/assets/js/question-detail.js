@@ -170,6 +170,8 @@
           S.justReplyId = j.id || '';
           S.replyToId = '';
           C.toast('回复已发布');
+          // 在原帖回复后，后端会把本帖相关的未读提醒自动标已读：马上刷新头像角标
+          if (window.refreshAvatarUnread) window.refreshAvatarUnread(true);
           return load().then(scrollToJustReply);
         });
       }
