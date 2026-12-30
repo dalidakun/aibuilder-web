@@ -550,6 +550,11 @@ SIDE_ICONS = {
         '<path d="M12 3.6 20 7.3l-8 3.7-8-3.7z"/><path d="M4 12l8 3.7 8-3.7"/>'
         '<path d="M4 16.4l8 3.7 8-3.7"/>'
     ),
+    "course": (
+        '<path d="m3.5 9 8.5-4 8.5 4-8.5 4-8.5-4Z"/>'
+        '<path d="M7 11.2V16c2.7 1.8 7.3 1.8 10 0v-4.8"/>'
+        '<path d="M20.5 9v5"/>'
+    ),
 }
 
 # 不是线条 SVG、而是用原图 alpha 做成的「可换色」图标：
@@ -561,6 +566,8 @@ ICON_MASKS = {
 
 SIDE_LINKS = (
     ("community", "questions/index.html", "缠学社区", ""),
+    # 网课报名开关打开后，由顶部脚本去掉 hidden；独立夹在社区和缠中说禅之间，并做高亮强调。
+    ("course", "pages/index.html", "网课报名", " hidden data-nav-course"),
     ("chan", "chan/index.html", "缠中说禅", ""),
     ("trade", "index.html", "模拟练习", ""),
 )
@@ -578,7 +585,6 @@ SIDE_SUBMENUS = {
     "chan": (
         {"kind": "link", "slug": "lessons", "name": "股票108课", "href": "chan/index.html", "view": "chan"},
         {"kind": "group", "slug": "stocks", "name": "选股工具", "items": STOCK_TOOLS},
-        {"kind": "link", "slug": "course", "name": "网课报名", "href": "pages/index.html"},
     ),
 }
 
@@ -589,8 +595,8 @@ NAV_CURRENT = {
     "index.html": "trade",
     "review/index.html": "trade",
     "chan/index.html": "chan",
-    "pages/index.html": "chan",
-    "pages/admin.html": "chan",
+    "pages/index.html": "course",
+    "pages/admin.html": "course",
     "stocks/index.html": "chan",
     "stocks/short/index.html": "chan",
     "stocks/compare/index.html": "chan",
@@ -600,11 +606,9 @@ NAV_CURRENT = {
     "questions/user.html": "community",
 }
 
-# 子菜单里哪一项高亮（选股工具的四个子项 / 股票108课 / 网课报名）。
+# 子菜单里哪一项高亮（选股工具的四个子项 / 股票108课）。网课报名已改为独立一级入口。
 NAV_SUB = {
     "chan/index.html": "lessons",
-    "pages/index.html": "course",
-    "pages/admin.html": "course",
     "stocks/short/index.html": "short",
     "stocks/compare/index.html": "mid",
     "stocks/sector/index.html": "sector",
@@ -716,7 +720,7 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
     }
     window.setHeaderAccountIdentity = applyHeaderAccountIdentity;
     function setCourseMenuVisible(open) {
-      var links = document.querySelectorAll('[data-nav-sub="course"]');
+      var links = document.querySelectorAll('[data-nav-course]');
       for (var i = 0; i < links.length; i += 1) links[i].hidden = open !== true;
     }
     window.setCourseMenuVisible = setCourseMenuVisible;
@@ -919,10 +923,10 @@ NAVSHEET_SCRIPT = """<script>
 def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "") -> str:
     """渲染全站统一的顶部横向菜单。
 
-    一级菜单固定三项：缠学社区 / 缠中说禅 / 模拟练习。
-    「缠中说禅」带下拉子菜单：股票108课、选股工具（二级展开四个工具）；
-    网课报名入口默认隐藏，报名开关开启后由脚本显示。
-    移动端（≤760px）换成底部导航，点「缠中说禅」从底部弹出同一组入口。
+    一级菜单：缠学社区 / 网课报名（报名开关开启后才显示）/ 缠中说禅 / 模拟练习。
+    「网课报名」是独立一级入口，用实心绿底高亮，不再放进缠中说禅子菜单。
+    「缠中说禅」带下拉子菜单：股票108课、选股工具（二级展开四个工具）。
+    移动端（≤760px）换成底部导航，网课报名同样作为高亮的独立项；点「缠中说禅」从底部弹出子入口。
     """
     stock_slugs = {slug for slug, _name, _desc, _href in STOCK_TOOLS}
     stock_page = sub in stock_slugs
@@ -936,6 +940,8 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
         if on:
             attrs += ' aria-current="page"'
         cls = "topnav__item is-on" if on else "topnav__item"
+        if key == "course":
+            cls += " topnav__item--course"
         if key in ICON_MASKS:
             icon = f'<span class="topnav__ico topnav__ico--{key}" aria-hidden="true"></span>'
         else:
@@ -983,14 +989,6 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
             )
         sub_parts.append('</div></div>')
 
-        course_on = sub == "course"
-        course_cur = ' aria-current="page"' if course_on else ""
-        course_cls = "topnav__subitem is-on" if course_on else "topnav__subitem"
-        sub_parts.append(
-            f'<a class="{course_cls}" role="menuitem" href="{rel}pages/index.html"'
-            f' data-nav-sub="course" hidden{course_cur}><strong>网课报名</strong></a>'
-        )
-
         caret = (
             '<svg class="topnav__caret" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
             ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -1006,16 +1004,18 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
         )
     menu = "\n      ".join(items)
 
-    # 手机端底部 App 式导航：三个入口，和顶部菜单一致
+    # 手机端底部 App 式导航：入口和顶部菜单一致（网课报名同样按开关显隐）
     bnav = []
     for key, href, label, extra_attrs in SIDE_LINKS:
         on = key == current
-        attrs = f' data-nav="{key}"'
+        attrs = f' data-nav="{key}"' + extra_attrs
         if views and key in {"trade", "chan"}:
             attrs += f' data-view="{key}"'
         if on:
             attrs += ' aria-current="page"'
         bcls = "bottomnav__item is-on" if on else "bottomnav__item"
+        if key == "course":
+            bcls += " bottomnav__item--course"
         if key in ICON_MASKS:
             bicon = f'<span class="bottomnav__ico bottomnav__ico--{key}" aria-hidden="true"></span>'
         else:
@@ -1044,7 +1044,6 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
   <div class="navsheet__panel" data-sheet-panel="main" role="dialog" aria-modal="true" aria-label="缠中说禅">
     <a class="navsheet__item" href="{rel}chan/index.html">股票108课</a>
     <button class="navsheet__item navsheet__item--sub" type="button" data-sheet-open="stocks" aria-haspopup="dialog" aria-controls="sheet-panel-stocks"><span>选股工具</span><svg class="navsheet__subcaret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-    <a class="navsheet__item" href="{rel}pages/index.html" data-nav-sub="course" hidden>网课报名</a>
   </div>
   <div class="navsheet__panel navsheet__panel--sub" data-sheet-panel="sub" id="sheet-panel-stocks" role="dialog" aria-modal="true" aria-label="选股工具" hidden><button class="navsheet__back" type="button" data-sheet-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>选股工具</span></button><div class="navsheet__grid" id="sheet-sub-stocks">
     {stock_sheet_items}
