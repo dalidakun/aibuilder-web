@@ -1711,11 +1711,11 @@ a:hover {
   display: none !important;
 }
 
-/* 网课报名独立入口（报名开关打开后才显示）：比普通菜单稍显眼即可，浅绿底 + 细边，无阴影 / 动画。 */
+/* 网课报名独立入口（报名开关打开后才显示）：只加一层很浅的绿色底，无边框 / 阴影 / 动画。 */
 .topnav__item--course {
   height: 30px;
   padding: 0 11px;
-  border: 1px solid rgba(48, 92, 56, 0.2);
+  border: 0;
   border-radius: 999px;
   background: rgba(48, 92, 56, 0.09);
   color: var(--accent-deep);
@@ -1731,7 +1731,6 @@ a:hover {
 .topnav__item--course:hover,
 .topnav__item--course.is-on,
 .topnav__item--course[aria-current="page"] {
-  border-color: rgba(48, 92, 56, 0.3);
   background: rgba(48, 92, 56, 0.16);
   color: var(--accent-deep);
   font-weight: 700;
@@ -2101,7 +2100,7 @@ a:hover {
   .bottomnav__item--course {
     flex: 1 1 0;
     margin: 6px 4px;
-    border: 1px solid rgba(48, 92, 56, 0.14);
+    border: 0;
     border-radius: 14px;
     background: rgba(48, 92, 56, 0.09);
     color: var(--accent-deep);
