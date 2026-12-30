@@ -194,7 +194,7 @@
         referrerName: data.referrerName,
         referrerPhone: data.referrerPhone,
         session: data.session,
-        price: info.price,
+        price: Number(data.price) > 0 ? Number(data.price) : info.price,
         at: Date.now(),
       }));
     } catch (e) {}
@@ -213,6 +213,10 @@
     setText('courseInfoSession', sessionText(s.session));
     setText('courseInfoReferrerName', s.referrerName || '—');
     setText('courseInfoReferrerPhone', s.referrerPhone || '—');
+    // 弹窗里这张报名单的价格：刚提交的就是提交时的价格；旧记录没存价格时退回当前报价。
+    var price = Number(s.price);
+    if (!isFinite(price) || price <= 0) price = Number(info.price);
+    setText('courseInfoPrice', fmtPrice(price));
   }
 
   function render(next) {
@@ -343,6 +347,8 @@
         return;
       }
       render(res);
+      // 记下这次提交时锁定的价格，弹窗和之后「查看报名信息」都显示它
+      data.price = Number(info.price) || 0;
       rememberSignup(data);
       syncViewButton();
       formMsg('', '');

@@ -667,6 +667,48 @@ html.course-page body::-webkit-scrollbar {
   text-align: left;
 }
 
+.course-dialog__price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 8px 14px 10px;
+  border: 1px solid rgba(48, 92, 56, 0.2);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(48, 92, 56, 0.08);
+  color: var(--accent-deep);
+}
+
+.course-dialog__price-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.course-dialog__price-value {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.course-dialog__price-yen {
+  margin-right: 3px;
+  font-size: 0.62em;
+  font-weight: 600;
+}
+
+.course-dialog__price-unit {
+  margin-left: 4px;
+  font-family: var(--font);
+  font-size: 0.48em;
+  font-weight: 600;
+}
+
 .course-dialog__info {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -940,6 +982,10 @@ p.course-mode__promise {
   .course-dialog__title {
     font-size: 19px;
     text-align: center;
+  }
+
+  .course-dialog__price {
+    justify-content: center;
   }
 
   .course-dialog__pay-text {
