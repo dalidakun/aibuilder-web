@@ -2321,8 +2321,39 @@
      连线不存坐标，每次按父子当前包围盒重算，所以拖动节点时会跟着走。 */
   function branchParentBounds(id) {
     var p = findObject(id);
+    // 正在编辑的节点被临时移出 page.objects，它的子节点连线仍要连到编辑框上
+    if (!p && textState && textState.obj && textState.obj.id === id) {
+      p = textState.obj;
+    }
     if (!p) return null;
     return p.type === "image" ? groupBounds(groupObjects(p)) : objectBounds(p);
+  }
+
+  /* 正在编辑的文字节点有没有已经连着它的子节点（别人 linkFrom 它）。 */
+  function editingTextHasChildren() {
+    if (!textState || !textState.obj || !page) return false;
+    var id = textState.obj.id;
+    for (var i = 0; i < page.objects.length; i++) {
+      if (page.objects[i].type === "text" && page.objects[i].linkFrom === id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* 正在编辑的文字节点是否连着思维导图线：有父节点（linkFrom）或已有子节点。
+     编辑时文字框会随输入变宽变高，这些线都要按编辑框的新位置重画。 */
+  function editingTextHasBranches() {
+    if (!textState || !textState.obj || !page) return false;
+    return !!textState.chainFromId || editingTextHasChildren();
+  }
+
+  /* 编辑框尺寸变了以后重画思维导图线：父节点连过来的线在 live 层，重画很便宜；
+     只有子节点的线在底图上，才需要整块重画底图。 */
+  function redrawEditingBranches() {
+    if (!editingTextHasBranches()) return;
+    if (editingTextHasChildren()) drawAll();
+    drawLive();
   }
 
   function strokeBranch(ctx, color, from, to) {
@@ -3073,8 +3104,9 @@
     delete t._rich;
     fitEditingTextBox(t);
     positionText();
-    // 输入时文字框会长高，父节点连过来的那根线也要跟着重新对位
-    if (textState.chainFromId) drawLive();
+    // 输入时文字框会变宽变高：父节点连过来的线、以及从这里连到子节点的线
+    // 都要跟着重新对位，不能停在旧位置或消失
+    redrawEditingBranches();
   }
 
   /** 加粗：编辑中且有选区 → 只加粗选中部分；否则整段 */
@@ -3089,6 +3121,7 @@
       }
       textState.obj.bold = textState.obj.bold ? 0 : 1;
       applyTextStyle();
+      redrawEditingBranches();
       return true;
     }
     var t = selectedTextObject();
@@ -3334,6 +3367,9 @@
       index: idx >= 0 ? idx : page.objects.length,
       removed: idx >= 0
     };
+    // 重新编辑已有节点时沿用它的父节点连线：编辑期间原对象被临时移出
+    // page.objects，这条线仍要由 live 层画出来，不能在输入时消失。
+    if (existing && existing.linkFrom) textState.chainFromId = existing.linkFrom;
     selectedId = null;
     el.textEdit.hidden = false;
     el.textEdit.innerHTML = editorHtmlFor(obj);
@@ -5771,6 +5807,8 @@
       textState.obj.fontSize = next;
       fitEditingTextBox(textState.obj);
       positionText();
+      // 字号变了，编辑框大小也跟着变：连着它的思维导图线要重新对位
+      redrawEditingBranches();
     }
     syncWidthUi();
     saveSettings();
