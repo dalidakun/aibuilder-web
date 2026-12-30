@@ -7,6 +7,7 @@
   'use strict';
 
   var C = window.AccountCommon;
+  var Q = window.QaCommon;
   var $ = function (id) { return document.getElementById(id); };
   var msgLastLoadAt = 0;
 
@@ -733,50 +734,28 @@
       card.appendChild(acts);
       if (isQuestion) {
         var replyBox = h('div', 'acc-msg-reply');
-        var replyInput = document.createElement('textarea');
-        replyInput.className = 'acc-msg-reply__input';
-        replyInput.rows = 2;
-        replyInput.placeholder = '直接回复这个问题…';
-        replyInput.setAttribute('aria-label', '直接回复 ' + whoName + ' 的提问');
-        var replyFoot = h('div', 'acc-msg-reply__foot');
-        replyFoot.appendChild(h('span', 'acc-msg-reply__hint', '回复会直接发到缠学社区这个帖子里'));
-        var replyBtn = h('button', 'acc-btn acc-btn--primary acc-btn--small acc-msg-reply__btn', '回复');
-        replyBtn.type = 'button';
-        var replyBusy = false;
-        function sendQuestionReply() {
-          if (replyBusy) return;
-          var text = String(replyInput.value || '').trim();
-          if (!text) {
-            C.toast('请输入回复内容');
-            replyInput.focus();
-            return;
-          }
-          replyBusy = true;
-          replyBtn.disabled = true;
-          replyBtn.textContent = '回复中…';
-          C.api('qaReply', { questionId: item.questionId, content: text }).then(function () {
-            return C.api('qaInboxRead', { id: item.id }).catch(function () {}).then(function () {
-              S.msgs = S.msgs.filter(function (x) { return x.id !== item.id; });
-              renderMessages();
-              C.toast('回复已发布');
+        replyBox.appendChild(h('p', 'acc-msg-reply__hint', '回复会直接发到缠学社区这个帖子里'));
+        var replyComposer = Q.composer({
+          placeholder: '直接回复这个问题…（可直接粘贴截图）',
+          ariaLabel: '直接回复 ' + whoName + ' 的提问',
+          submitLabel: '回复',
+          busyLabel: '回复中…',
+          submitClass: 'acc-btn--primary acc-btn--small',
+          draftKey: 'huideng.qa.draft.account.reply.v1.' +
+            encodeURIComponent(C.readLS(C.USER_KEY) || '') + '.' +
+            encodeURIComponent(String(item.id || item.questionId || '')),
+          onSubmit: function (blocks) {
+            return C.api('qaReply', { questionId: item.questionId, blocks: blocks }).then(function () {
+              return C.api('qaInboxRead', { id: item.id }).catch(function () {}).then(function () {
+                S.msgs = S.msgs.filter(function (x) { return x.id !== item.id; });
+                renderMessages();
+                C.toast('回复已发布');
+              });
             });
-          }).catch(function (e) {
-            replyBusy = false;
-            replyBtn.disabled = false;
-            replyBtn.textContent = '回复';
-            C.toast('回复失败：' + C.msgOf(e && e.code));
-          });
-        }
-        replyBtn.addEventListener('click', sendQuestionReply);
-        replyInput.addEventListener('keydown', function (e) {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-            e.preventDefault();
-            sendQuestionReply();
           }
         });
-        replyFoot.appendChild(replyBtn);
-        replyBox.appendChild(replyInput);
-        replyBox.appendChild(replyFoot);
+        replyComposer.el.classList.add('acc-msg-reply__composer');
+        replyBox.appendChild(replyComposer.el);
         card.appendChild(replyBox);
       }
       list.appendChild(card);
