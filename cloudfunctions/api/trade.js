@@ -31,6 +31,7 @@ const {
 const {
   COURSE_SESSION_THRESHOLD,
   courseSessionByKey,
+  courseIsPendingStatus,
   courseSessionStats,
 } = require("./course-config");
 
@@ -2312,6 +2313,16 @@ module.exports = function createTrade(deps) {
     }
   }
 
+  /** 报名名单里「待处理」的条数：导航头像 / 个人账户「报名管理」的绿色角标用。 */
+  async function coursePendingSignupCount() {
+    try {
+      const res = await db.collection("courseSignups").limit(1000).get();
+      return (res.data || []).filter((s) => courseIsPendingStatus(s && s.status)).length;
+    } catch (e) {
+      return 0;
+    }
+  }
+
   /** 报名总开关；没有设置过 global 记录时默认开启。 */
   async function courseRegistrationOpen() {
     try {
@@ -2407,6 +2418,12 @@ module.exports = function createTrade(deps) {
       await getOrCreateAccount(me);
 
       // ==================== 网课报名管理（仅管理员） ====================
+      // 报名提醒角标：待处理（新人报名）数量；只有课程管理员 randeng 能拿到。
+      if (action === "tradeCourseAdminPendingCount") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        return ok({ pendingCount: await coursePendingSignupCount() });
+      }
+
       if (action === "tradeCourseAdminList") {
         if (!(await isCourseAdmin(me))) return fail("forbidden");
         const signupsRes = await db.collection("courseSignups").limit(1000).get();
@@ -2424,6 +2441,7 @@ module.exports = function createTrade(deps) {
         })).sort((a, b) => b.createdAt - a.createdAt);
         return ok({
           signups,
+          pendingCount: rawSignups.filter((s) => courseIsPendingStatus(s && s.status)).length,
           registrationOpen: await courseRegistrationOpen(),
           sessionThreshold: COURSE_SESSION_THRESHOLD,
           sessionStats: courseSessionStats(rawSignups, Date.now()),

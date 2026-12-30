@@ -329,6 +329,35 @@ async function main() {
     name: "被推荐丁", phone: "13300133004", referrerName: longName, referrerPhone: "13300139999",
     price: 500, status: "paid", createdAt: Date.now() - 4000,
   });
+  // 新报名提醒：管理员头像 / 报名管理入口的绿色角标 = 待处理报名数。
+  assert.strictEqual(
+    expectOk(await call("tradeCourseAdminPendingCount", { token: ownerToken })).pendingCount,
+    1,
+    "待处理报名数只统计还没处理的报名（已付费 / 已取消不算）"
+  );
+  assert.strictEqual(
+    expectOk(await call("tradeCourseAdminList", { token: ownerToken })).pendingCount,
+    1,
+    "报名管理列表也返回待处理数量"
+  );
+  const notifySignup = await db.collection("courseSignups").add({
+    name: "报名提醒测试", phone: "13200132000", referrerName: "提醒推荐人", referrerPhone: "13200132001",
+    price: 500, status: "pending", session: "evening", createdAt: Date.now(),
+  });
+  assert.strictEqual(
+    expectOk(await call("tradeCourseAdminPendingCount", { token: ownerToken })).pendingCount,
+    2,
+    "有新人报名后待处理数量加一"
+  );
+  expectOk(await call("tradeCourseAdminStatus", { token: ownerToken, id: notifySignup.id, status: "cancelled" }));
+  assert.strictEqual(
+    expectOk(await call("tradeCourseAdminPendingCount", { token: ownerToken })).pendingCount,
+    1,
+    "取消后不再算待处理，绿色角标数字回落"
+  );
+  expectOk(await call("tradeCourseAdminDelete", { token: ownerToken, id: notifySignup.id }));
+  expectFail(await call("tradeCourseAdminPendingCount", { token: longLogin.token }), "forbidden");
+  expectFail(await call("tradeCourseAdminPendingCount", {}), "unauthorized");
   // 管理员可以给旧报名（没有场次）指定 / 修改场次，指定后计入该场次已付费人数。
   const listBeforeSession = expectOk(await call("tradeCourseAdminList", { token: ownerToken }));
   const oldPaidRow = listBeforeSession.signups.find((s) => s.phone === "13300133001");

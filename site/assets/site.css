@@ -41,6 +41,8 @@
     "SimSun", serif;
   /* 朱印色：只给印章这类小面积用，不参与按钮和正文 */
   --seal: #9B3B2B;
+  /* 新报名提醒：绿色角标，和朱红的未读消息角标区分开 */
+  --signup-green: #227A45;
 }
 
 *,
@@ -1455,6 +1457,14 @@ a:hover {
   display: none;
 }
 
+/* 新报名待处理：绿色角标放在头像右下角，和右上角的朱红未读角标分开 */
+.topnav__account-badge--signup {
+  top: auto;
+  right: -5px;
+  bottom: -4px;
+  background: var(--signup-green);
+}
+
 @media (max-width: 720px) {
   .topnav__account--link img {
     width: 28px;
@@ -1514,6 +1524,12 @@ a:hover {
     min-width: 17px;
     height: 17px;
     font-size: 10px;
+  }
+
+  .topnav__account-badge--signup {
+    top: auto;
+    right: -4px;
+    bottom: -4px;
   }
 }
 

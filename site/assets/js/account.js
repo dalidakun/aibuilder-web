@@ -21,6 +21,9 @@
     msgSeq: 0,
     courseSwitchBusy: false,
     courseSwitchSeq: 0,
+    signupPending: 0,
+    signupSeq: 0,
+    signupLastLoadAt: 0,
     avatarLoaded: false,
     notesFrameLoaded: false,
     posts: [],
@@ -186,6 +189,8 @@
   function showAuth(mode) {
     var reset = mode === 'reset';
     document.body.classList.remove('is-account-member');
+    S.signupSeq += 1;
+    updateSignupBadge(0);
     resetNotesFrame();
     syncNotesHeight();
     $('authView').hidden = false;
@@ -245,6 +250,8 @@
     if ($('courseAdminLink')) $('courseAdminLink').hidden = !a.isAdmin;
     if ($('courseSwitchBox')) $('courseSwitchBox').hidden = !a.isAdmin;
     if (a.isAdmin) loadCourseSwitch();
+    if (a.isAdmin) loadSignupBadge();
+    else updateSignupBadge(0);
   }
 
   function applyCourseSwitch(open, busy) {
@@ -825,6 +832,44 @@
     if (window.setAvatarUnreadBadge) window.setAvatarUnreadBadge(n);
   }
 
+  /** 新报名待处理角标：左侧「报名管理」绿色角标 + 右上角头像的绿色角标。 */
+  function updateSignupBadge(count) {
+    var n = Math.max(0, Number(count) || 0);
+    S.signupPending = n;
+    var b = $('navSignupBadge');
+    if (b) {
+      b.textContent = n > 99 ? '99+' : String(n);
+      b.hidden = n <= 0;
+    }
+    var link = $('courseAdminLink');
+    if (link) {
+      link.title = n > 0 ? '报名管理 · ' + n + ' 条新报名待处理' : '报名管理';
+      link.setAttribute('aria-label', n > 0 ? '报名管理，' + n + ' 条新报名待处理' : '报名管理');
+    }
+    window.__avatarSignupBadgeFromAccount = true;
+    if (window.setAvatarSignupBadge) window.setAvatarSignupBadge(n);
+  }
+
+  function loadSignupBadge() {
+    if (!S.account || !S.account.isAdmin) {
+      updateSignupBadge(0);
+      return;
+    }
+    var seq = ++S.signupSeq;
+    S.signupLastLoadAt = Date.now();
+    C.api('tradeCourseAdminPendingCount').then(function (j) {
+      if (seq !== S.signupSeq || !S.account || !S.account.isAdmin) return;
+      updateSignupBadge(j && j.pendingCount);
+    }).catch(function () {});
+  }
+
+  function refreshSignupBadgeIfStale() {
+    if (document.hidden) return;
+    if (!S.account || !S.account.isAdmin) return;
+    if (Date.now() - S.signupLastLoadAt < 8000) return;
+    loadSignupBadge();
+  }
+
   /**
    * 消息卡的位置 / 显隐：
    *  - 已登录：它属于右侧「消息」面板，显隐交给 showPanel；先拉一次消息给左侧菜单显示未读数。
@@ -1228,10 +1273,19 @@
     window.addEventListener('resize', syncNotesHeight);
     window.addEventListener('load', syncNotesHeight);
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) refreshMessagesIfStale();
+      if (!document.hidden) {
+        refreshMessagesIfStale();
+        refreshSignupBadgeIfStale();
+      }
     });
-    window.addEventListener('focus', refreshMessagesIfStale);
-    window.addEventListener('pageshow', refreshMessagesIfStale);
+    window.addEventListener('focus', function () {
+      refreshMessagesIfStale();
+      refreshSignupBadgeIfStale();
+    });
+    window.addEventListener('pageshow', function () {
+      refreshMessagesIfStale();
+      refreshSignupBadgeIfStale();
+    });
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target.closest('[data-goto-panel]') : null;
       if (!t) return;

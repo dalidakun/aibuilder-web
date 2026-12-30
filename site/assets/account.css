@@ -1915,6 +1915,13 @@ html.page-account-admin-doc::-webkit-scrollbar {
   line-height: 1;
 }
 
+/* 新报名待处理：绿色角标，和头像上的朱红未读角标区分 */
+.account-nav__badge--signup,
+.account-nav__item.is-on .account-nav__badge--signup {
+  background: var(--signup-green);
+  color: #F7F2E6;
+}
+
 .account-content {
   min-width: 0;
 }

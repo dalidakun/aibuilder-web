@@ -17,6 +17,7 @@ const {
   courseDateKey,
   courseNextMondayKey,
   courseIsPaidStatus,
+  courseIsPendingStatus,
   courseSessionByKey,
   courseSessionStats,
 } = require("../cloudfunctions/api/course-config.js");
@@ -328,6 +329,13 @@ function testConfig() {
   assert.strictEqual(courseIsPaidStatus("confirmed"), true);
   assert.strictEqual(courseIsPaidStatus("pending"), false);
   assert.strictEqual(courseIsPaidStatus("cancelled"), false);
+  // 新报名提醒的「待处理」口径：没标 paid / confirmed / cancelled 的都算。
+  assert.strictEqual(courseIsPendingStatus("pending"), true);
+  assert.strictEqual(courseIsPendingStatus("contacted"), true);
+  assert.strictEqual(courseIsPendingStatus(""), true);
+  assert.strictEqual(courseIsPendingStatus("paid"), false);
+  assert.strictEqual(courseIsPendingStatus("confirmed"), false);
+  assert.strictEqual(courseIsPendingStatus("cancelled"), false);
 }
 
 // ───────────────────────── courseInfo / courseSignup 测试 ─────────────────────────

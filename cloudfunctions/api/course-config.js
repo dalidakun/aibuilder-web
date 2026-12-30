@@ -91,6 +91,12 @@ function courseIsPaidStatus(status) {
   return s === "paid" || s === "confirmed";
 }
 
+/** 是否待处理（新报名）：还没标成已付费 / 已取消的都算；旧数据的 contacted / 空状态也算。 */
+function courseIsPendingStatus(status) {
+  const s = String(status || "pending");
+  return s !== "paid" && s !== "confirmed" && s !== "cancelled";
+}
+
 /** 报名记录变成「已付费」的时间：优先 paidAt，旧数据退回 updatedAt / createdAt。 */
 function courseSessionPaidAt(row) {
   return (
@@ -162,5 +168,6 @@ module.exports = {
   courseNextMondayKey,
   courseSessionByKey,
   courseIsPaidStatus,
+  courseIsPendingStatus,
   courseSessionStats,
 };

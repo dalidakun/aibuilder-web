@@ -621,6 +621,7 @@ ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}ac
       <span class="topnav__account-avatar">
         <img src="{rel}assets/icon.png" alt="">
         <span class="topnav__account-badge" id="navAvatarBadge" hidden></span>
+        <span class="topnav__account-badge topnav__account-badge--signup" id="navAvatarSignupBadge" hidden></span>
       </span>
       <span class="topnav__account-text">
         <span class="topnav__account-name" id="navAccountName">未登录</span>
@@ -632,28 +633,45 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
   (function () {
     var HEADER_IDENTITY_KEY = 'huideng.trade.headerIdentity';
     var COURSE_MENU_KEY = 'huideng.trade.courseMenuOpen.v1';
+    var avatarUnreadN = 0;
+    var avatarSignupN = 0;
+    function syncAvatarBadgeLabel() {
+      var link = document.querySelector('.topnav__account--link');
+      if (!link) return;
+      var parts = [];
+      if (avatarUnreadN > 0) parts.push(avatarUnreadN + ' 条未读消息');
+      if (avatarSignupN > 0) parts.push(avatarSignupN + ' 条新报名待处理');
+      link.setAttribute('aria-label', parts.length ? '个人账户，' + parts.join('，') : '个人账户');
+      link.title = parts.length ? '个人账户 · ' + parts.join(' · ') : '个人账户';
+    }
     function applyAvatarUnreadBadge(count) {
       var badge = document.getElementById('navAvatarBadge');
-      var link = document.querySelector('.topnav__account--link');
       if (!badge) return;
-      var n = Math.max(0, Number(count) || 0);
-      if (!n) {
+      avatarUnreadN = Math.max(0, Number(count) || 0);
+      if (!avatarUnreadN) {
         badge.hidden = true;
         badge.textContent = '';
-        if (link) {
-          link.setAttribute('aria-label', '个人账户');
-          link.title = '个人账户';
-        }
-        return;
+      } else {
+        badge.hidden = false;
+        badge.textContent = avatarUnreadN > 99 ? '99+' : String(avatarUnreadN);
       }
-      badge.hidden = false;
-      badge.textContent = n > 99 ? '99+' : String(n);
-      if (link) {
-        link.setAttribute('aria-label', '个人账户，' + n + ' 条未读消息');
-        link.title = '个人账户 · ' + n + ' 条未读消息';
-      }
+      syncAvatarBadgeLabel();
     }
     window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
+    function applyAvatarSignupBadge(count) {
+      var badge = document.getElementById('navAvatarSignupBadge');
+      if (!badge) return;
+      avatarSignupN = Math.max(0, Number(count) || 0);
+      if (!avatarSignupN) {
+        badge.hidden = true;
+        badge.textContent = '';
+      } else {
+        badge.hidden = false;
+        badge.textContent = avatarSignupN > 99 ? '99+' : String(avatarSignupN);
+      }
+      syncAvatarBadgeLabel();
+    }
+    window.setAvatarSignupBadge = applyAvatarSignupBadge;
     var unreadInFlight = false;
     var unreadLastAt = 0;
     function getUnreadToken() {
@@ -685,6 +703,34 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       });
     }
     window.refreshAvatarUnread = refreshAvatarUnread;
+    var signupInFlight = false;
+    var signupLastAt = 0;
+    function refreshAvatarSignupBadge(force) {
+      if (window.__avatarSignupBadgeFromAccount) return;
+      var token = getUnreadToken();
+      if (!token || window.__headerIsAdmin !== true) { applyAvatarSignupBadge(0); return; }
+      if (signupInFlight) return;
+      if (!force && Date.now() - signupLastAt < 8000) return;
+      signupInFlight = true;
+      signupLastAt = Date.now();
+      fetch('{{API_URL}}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer {{API_KEY}}',
+          'x-device-id': 'web'
+        },
+        body: JSON.stringify({ action: 'tradeCourseAdminPendingCount', token: token })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j && j.ok && getUnreadToken() === token && !window.__avatarSignupBadgeFromAccount) {
+          applyAvatarSignupBadge(j.pendingCount);
+        }
+      }).catch(function () {}).then(function () {
+        signupInFlight = false;
+        if (getUnreadToken() !== token) refreshAvatarSignupBadge(true);
+      });
+    }
+    window.refreshAvatarSignupBadge = refreshAvatarSignupBadge;
     function applyHeaderAccountIdentity(account) {
       var nameEl = document.getElementById('navAccountName');
       var roleEl = document.getElementById('navAccountRole');
@@ -768,15 +814,34 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         } catch (e) {}
       }
       refreshAvatarUnread(true);
+      window.__headerIsAdmin = false;
+      refreshAvatarSignupBadge(true);
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) refreshAvatarUnread(false);
+        if (!document.hidden) {
+          refreshAvatarUnread(false);
+          refreshAvatarSignupBadge(false);
+        }
       });
-      window.addEventListener('focus', function () { refreshAvatarUnread(false); });
-      window.addEventListener('pageshow', function () { refreshAvatarUnread(false); });
+      window.addEventListener('focus', function () {
+        refreshAvatarUnread(false);
+        refreshAvatarSignupBadge(false);
+      });
+      window.addEventListener('pageshow', function () {
+        refreshAvatarUnread(false);
+        refreshAvatarSignupBadge(false);
+      });
       window.addEventListener('storage', function (e) {
-        if (e && e.key === 'huideng.trade.token') refreshAvatarUnread(true);
+        if (e && e.key === 'huideng.trade.token') {
+          refreshAvatarUnread(true);
+          refreshAvatarSignupBadge(true);
+        }
       });
-      if (!token) { applyAvatarUnreadBadge(0); applyHeaderAccountIdentity(null); return; }
+      if (!token) {
+        applyAvatarUnreadBadge(0);
+        applyAvatarSignupBadge(0);
+        applyHeaderAccountIdentity(null);
+        return;
+      }
       fetch('{{API_URL}}', {
         method: 'POST',
         headers: {
@@ -786,8 +851,15 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         },
         body: JSON.stringify({ action: 'tradeAccountGet', token: token })
       }).then(function (res) { return res.json(); }).then(function (j) {
-        if (j && j.ok && j.account) applyHeaderAccountIdentity(j.account);
-        else if (j && !j.ok) applyHeaderAccountIdentity(null);
+        if (j && j.ok && j.account) {
+          applyHeaderAccountIdentity(j.account);
+          window.__headerIsAdmin = j.account.isAdmin === true;
+          refreshAvatarSignupBadge(true);
+        } else if (j && !j.ok) {
+          applyHeaderAccountIdentity(null);
+          window.__headerIsAdmin = false;
+          applyAvatarSignupBadge(0);
+        }
       }).catch(function () {});
     } catch (e) {}
   })();
