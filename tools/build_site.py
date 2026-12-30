@@ -631,6 +631,7 @@ ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}ac
 ACCOUNT_AVATAR_SCRIPT = """<script>
   (function () {
     var HEADER_IDENTITY_KEY = 'huideng.trade.headerIdentity';
+    var COURSE_MENU_KEY = 'huideng.trade.courseMenuOpen.v1';
     function applyAvatarUnreadBadge(count) {
       var badge = document.getElementById('navAvatarBadge');
       var link = document.querySelector('.topnav__account--link');
@@ -720,11 +721,19 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
     }
     window.setHeaderAccountIdentity = applyHeaderAccountIdentity;
     function setCourseMenuVisible(open) {
+      var on = open === true;
       var links = document.querySelectorAll('[data-nav-course]');
-      for (var i = 0; i < links.length; i += 1) links[i].hidden = open !== true;
+      for (var i = 0; i < links.length; i += 1) links[i].hidden = !on;
+      try { localStorage.setItem(COURSE_MENU_KEY, on ? '1' : '0'); } catch (e) {}
     }
     window.setCourseMenuVisible = setCourseMenuVisible;
     try {
+      // 先按上次开关状态同步恢复菜单，避免每次切页都先隐藏再等 courseInfo 回来突然闪出。
+      try {
+        var cachedCourseMenu = localStorage.getItem(COURSE_MENU_KEY);
+        if (cachedCourseMenu === '1') setCourseMenuVisible(true);
+        else if (cachedCourseMenu === '0') setCourseMenuVisible(false);
+      } catch (e) {}
       var img = document.querySelector('.topnav__account img');
       var cached = localStorage.getItem('huideng.trade.avatar');
       if (img && cached) img.src = cached;

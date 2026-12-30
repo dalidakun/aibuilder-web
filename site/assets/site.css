@@ -1711,62 +1711,32 @@ a:hover {
   display: none !important;
 }
 
-/* 网课报名独立入口（报名开关打开后才显示）：实心深绿胶囊 + 金色图标 + 轻微呼吸光环。 */
+/* 网课报名独立入口（报名开关打开后才显示）：比普通菜单稍显眼即可，浅绿底 + 细边，无阴影 / 动画。 */
 .topnav__item--course {
-  position: relative;
   height: 30px;
-  padding: 0 13px;
-  border: 1px solid rgba(255, 248, 232, 0.16);
+  padding: 0 11px;
+  border: 1px solid rgba(48, 92, 56, 0.2);
   border-radius: 999px;
-  background: linear-gradient(135deg, #2f7045 0%, #24452b 100%);
-  color: #fff8e8;
+  background: rgba(48, 92, 56, 0.09);
+  color: var(--accent-deep);
   font-weight: 700;
-  letter-spacing: 0.02em;
-  box-shadow: 0 3px 10px rgba(36, 69, 43, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: none;
   text-decoration: none;
 }
 
 .topnav__item--course .topnav__ico {
-  color: #f2ce7c;
-}
-
-.topnav__item--course::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border: 1px solid rgba(48, 92, 56, 0.34);
-  border-radius: 999px;
-  animation: topnav-course-pulse 2.4s ease-out infinite;
-  pointer-events: none;
+  color: var(--accent);
 }
 
 .topnav__item--course:hover,
 .topnav__item--course.is-on,
 .topnav__item--course[aria-current="page"] {
-  background: linear-gradient(135deg, #32784a 0%, #1e3d25 100%);
-  color: #fffdf4;
+  border-color: rgba(48, 92, 56, 0.3);
+  background: rgba(48, 92, 56, 0.16);
+  color: var(--accent-deep);
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 5px 15px rgba(36, 69, 43, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-
-@keyframes topnav-course-pulse {
-  0% {
-    opacity: 0.7;
-    transform: scale(0.96);
-  }
-
-  70%,
-  100% {
-    opacity: 0;
-    transform: scale(1.12);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .topnav__item--course::after {
-    animation: none;
-  }
+  box-shadow: none;
 }
 
 .topnav__ico {
@@ -2127,24 +2097,25 @@ a:hover {
     font-weight: 600;
   }
 
-  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，用实心绿胶囊突出显示。 */
+  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，只加一层很浅的绿色底，不抢眼。 */
   .bottomnav__item--course {
     flex: 1 1 0;
     margin: 6px 4px;
+    border: 1px solid rgba(48, 92, 56, 0.14);
     border-radius: 14px;
-    background: linear-gradient(145deg, #2f7045 0%, #24452b 100%);
-    color: #fff8e8;
+    background: rgba(48, 92, 56, 0.09);
+    color: var(--accent-deep);
     font-weight: 700;
-    box-shadow: 0 5px 14px rgba(36, 69, 43, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    box-shadow: none;
   }
 
   .bottomnav__item--course .bottomnav__ico {
-    color: #f2ce7c;
+    color: var(--accent);
   }
 
   .bottomnav__item--course.is-on,
   .bottomnav__item--course[aria-current="page"] {
-    color: #fffdf4;
+    color: var(--accent-deep);
     font-weight: 700;
   }
 
