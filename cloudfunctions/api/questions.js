@@ -1470,10 +1470,16 @@ module.exports = function createQuestions(deps) {
     } catch (e) {
       return fail("load_failed");
     }
-    const live = await liveQuestionMap();
-    let count = 0;
+    const unread = [];
     for (const n of rows) {
       if (!n || String(n.recipientUid || "") !== uid || n.read === true) continue;
+      unread.push(n);
+    }
+    // 没有未读消息就直接返回，不再全量加载帖子（qaUnread 每个页面都会调用）。
+    if (!unread.length) return ok({ count: 0 });
+    const live = await liveQuestionMap();
+    let count = 0;
+    for (const n of unread) {
       if (live && !live.has(String(n.questionId || ""))) continue;
       count += 1;
     }

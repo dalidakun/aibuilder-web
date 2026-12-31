@@ -821,7 +821,7 @@
   function refreshMessagesIfStale() {
     if (document.hidden) return;
     if (!S.account && !C.hasChanIdentity()) return;
-    if (Date.now() - msgLastLoadAt < 8000) return;
+    if (Date.now() - msgLastLoadAt < 60000) return;
     loadMessages();
   }
 
@@ -870,7 +870,7 @@
   function refreshSignupBadgeIfStale() {
     if (document.hidden) return;
     if (!S.account || !S.account.isAdmin) return;
-    if (Date.now() - S.signupLastLoadAt < 8000) return;
+    if (Date.now() - S.signupLastLoadAt < 60000) return;
     loadSignupBadge();
   }
 

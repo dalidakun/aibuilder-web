@@ -25,6 +25,20 @@
     editSym: "",
     deleteSym: ""
   };
+  var POOL_CACHE_KEY = "huideng.qa.watchPool.v1";
+  var POOL_TTL_MS = 60000;
+  function readPoolCache() {
+    try {
+      var v = JSON.parse(sessionStorage.getItem(POOL_CACHE_KEY) || "null");
+      if (!v || !Array.isArray(v.items) || !v.at || Date.now() - v.at > POOL_TTL_MS) return null;
+      return v;
+    } catch (e) { return null; }
+  }
+  function writePoolCache() {
+    try {
+      sessionStorage.setItem(POOL_CACHE_KEY, JSON.stringify({ at: Date.now(), items: S.items }));
+    } catch (e) {}
+  }
 
   function isStockSym(sym) {
     return /^(SH|SZ|BJ)\d{6}$/.test(sym) || /^HK\d{5}$/.test(sym) ||
@@ -204,6 +218,7 @@
         });
       });
       S.items = out;
+      writePoolCache();
       if (S.chartSym && !findItem(S.chartSym)) closeChart();
       renderList();
       loadQuotes();
@@ -685,7 +700,15 @@
   function init() {
     var listEl = $("communityWatchList");
     if (!listEl) return;
-    loadWatchPool(true);
+    var cachedPool = C.readLS(C.TOKEN_KEY) ? readPoolCache() : null;
+    if (cachedPool) {
+      S.items = cachedPool.items;
+      S.lastPoolLoadAt = cachedPool.at;
+      renderList();
+      loadQuotes();
+    } else {
+      loadWatchPool(true);
+    }
 
     listEl.addEventListener("dblclick", function (e) {
       var row = e.target && e.target.closest ? e.target.closest(".community-watch__row") : null;
@@ -824,7 +847,7 @@
 
     function maybeReloadPool() {
       if (document.hidden) return;
-      if (Date.now() - S.lastPoolLoadAt < 5000) return;
+      if (Date.now() - S.lastPoolLoadAt < 60000) return;
       loadWatchPool(false);
     }
     window.addEventListener("focus", maybeReloadPool);

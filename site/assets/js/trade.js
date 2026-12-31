@@ -1429,8 +1429,12 @@
   }
 
   /** 登录后拉云端自选；和本地合并（并集），避免一端列表少时把另一端覆盖掉。 */
+  var watchPullAt = 0;
   function cloudWatchPull() {
     if (Account.mode !== 'cloud' || !Account.token) return;
+    // 回到页面 / 切前台都会触发；60 秒内只拉一次，避免反复 focus 打接口。
+    if (Date.now() - watchPullAt < 60000) return;
+    watchPullAt = Date.now();
     api('tradeWatchGet').then(function (j) {
       var cloud = Array.isArray(j.watch) ? j.watch.filter(watchValid) : [];
       var merged = cloud.slice();
@@ -4343,8 +4347,13 @@
     var img = document.querySelector('.topnav__account img');
     if (img) img.src = src || ((cfg.rel || '') + 'assets/icon.png');
     try {
-      if (src) localStorage.setItem('huideng.trade.avatar', src);
-      else localStorage.removeItem('huideng.trade.avatar');
+      if (src) {
+        localStorage.setItem('huideng.trade.avatar', src);
+        localStorage.setItem('huideng.trade.avatarAt', String(Date.now()));
+      } else {
+        localStorage.removeItem('huideng.trade.avatar');
+        localStorage.removeItem('huideng.trade.avatarAt');
+      }
     } catch (e) {}
   }
 
@@ -4355,6 +4364,18 @@
       return;
     }
     if (avatarLoaded && !force) return;
+    if (!force) {
+      try {
+        var cachedAvatar = localStorage.getItem('huideng.trade.avatar');
+        var cachedAvatarAt = Number(localStorage.getItem('huideng.trade.avatarAt') || 0);
+        if (cachedAvatar && Date.now() - cachedAvatarAt < 24 * 60 * 60 * 1000) {
+          avatarLoaded = true;
+          var cachedAvatarImg = document.querySelector('.topnav__account img');
+          if (cachedAvatarImg) cachedAvatarImg.src = cachedAvatar;
+          return;
+        }
+      } catch (e) {}
+    }
     avatarLoaded = true;
     api('tradeAvatarGet', {})
       .then(function (j) {

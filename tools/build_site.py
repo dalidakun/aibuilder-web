@@ -635,6 +635,21 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
     var COURSE_MENU_KEY = 'huideng.trade.courseMenuOpen.v1';
     var avatarUnreadN = 0;
     var avatarSignupN = 0;
+    // 资源点节省：页头这些自动请求很容易每次开页都打一遍，按 TTL 缓存到本地。
+    var UNREAD_CACHE_KEY = 'huideng.trade.unreadCache.v1';
+    var SIGNUP_CACHE_KEY = 'huideng.trade.signupCache.v1';
+    var ACCOUNT_CACHE_KEY = 'huideng.trade.headerAccount.v1';
+    var COURSE_CHECK_KEY = 'huideng.trade.courseMenuCheckedAt.v1';
+    var UNREAD_TTL_MS = 60000;
+    var SIGNUP_TTL_MS = 60000;
+    var ACCOUNT_TTL_MS = 30 * 60 * 1000;
+    var COURSE_TTL_MS = 3 * 60 * 1000;
+    function readCacheObj(key) {
+      try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+    }
+    function writeCacheObj(key, obj) {
+      try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
+    }
     function syncAvatarBadgeLabel() {
       var link = document.querySelector('.topnav__account--link');
       if (!link) return;
@@ -655,6 +670,10 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         badge.hidden = false;
         badge.textContent = avatarUnreadN > 99 ? '99+' : String(avatarUnreadN);
       }
+      var unreadTokenNow = getUnreadToken();
+      if (unreadTokenNow) {
+        writeCacheObj(UNREAD_CACHE_KEY, { token: unreadTokenNow, count: avatarUnreadN, at: Date.now() });
+      }
       syncAvatarBadgeLabel();
     }
     window.setAvatarUnreadBadge = applyAvatarUnreadBadge;
@@ -669,6 +688,10 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         badge.hidden = false;
         badge.textContent = avatarSignupN > 99 ? '99+' : String(avatarSignupN);
       }
+      var signupTokenNow = getUnreadToken();
+      if (signupTokenNow && window.__headerIsAdmin === true) {
+        writeCacheObj(SIGNUP_CACHE_KEY, { token: signupTokenNow, count: avatarSignupN, at: Date.now() });
+      }
       syncAvatarBadgeLabel();
     }
     window.setAvatarSignupBadge = applyAvatarSignupBadge;
@@ -682,6 +705,14 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       if (!token) { applyAvatarUnreadBadge(0); return; }
       if (window.__avatarBadgeFromAccount) return;
       if (unreadInFlight) return;
+      if (!force) {
+        var unreadCache = readCacheObj(UNREAD_CACHE_KEY);
+        if (unreadCache && unreadCache.token === token && Date.now() - unreadCache.at < UNREAD_TTL_MS) {
+          applyAvatarUnreadBadge(unreadCache.count);
+          unreadLastAt = unreadCache.at;
+          return;
+        }
+      }
       if (!force && Date.now() - unreadLastAt < 8000) return;
       unreadInFlight = true;
       unreadLastAt = Date.now();
@@ -710,6 +741,14 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       var token = getUnreadToken();
       if (!token || window.__headerIsAdmin !== true) { applyAvatarSignupBadge(0); return; }
       if (signupInFlight) return;
+      if (!force) {
+        var signupCache = readCacheObj(SIGNUP_CACHE_KEY);
+        if (signupCache && signupCache.token === token && Date.now() - signupCache.at < SIGNUP_TTL_MS) {
+          applyAvatarSignupBadge(signupCache.count);
+          signupLastAt = signupCache.at;
+          return;
+        }
+      }
       if (!force && Date.now() - signupLastAt < 8000) return;
       signupInFlight = true;
       signupLastAt = Date.now();
@@ -773,6 +812,35 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       try { localStorage.setItem(COURSE_MENU_KEY, on ? '1' : '0'); } catch (e) {}
     }
     window.setCourseMenuVisible = setCourseMenuVisible;
+    var courseMenuInFlight = false;
+    function refreshCourseMenu() {
+      if (courseMenuInFlight) return;
+      var cachedMenu = null;
+      var lastCheck = 0;
+      try {
+        cachedMenu = localStorage.getItem(COURSE_MENU_KEY);
+        lastCheck = Number(localStorage.getItem(COURSE_CHECK_KEY)) || 0;
+      } catch (e) {}
+      // 3 分钟内已经问过报名开关就不再问（网课报名页自己有 courseInfo，会拿最新值）。
+      if (cachedMenu !== null && Date.now() - lastCheck < COURSE_TTL_MS) return;
+      courseMenuInFlight = true;
+      fetch('{{API_URL}}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer {{API_KEY}}',
+          'x-device-id': 'web'
+        },
+        body: JSON.stringify({ action: 'courseInfo' })
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        if (j && j.ok) {
+          setCourseMenuVisible(j.registrationOpen === true);
+          try { localStorage.setItem(COURSE_CHECK_KEY, String(Date.now())); } catch (e) {}
+        }
+      }).catch(function () {}).then(function () {
+        courseMenuInFlight = false;
+      });
+    }
     try {
       // 先按上次开关状态同步恢复菜单，避免每次切页都先隐藏再等 courseInfo 回来突然闪出。
       try {
@@ -783,17 +851,7 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       var img = document.querySelector('.topnav__account img');
       var cached = localStorage.getItem('huideng.trade.avatar');
       if (img && cached) img.src = cached;
-      fetch('{{API_URL}}', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer {{API_KEY}}',
-          'x-device-id': 'web'
-        },
-        body: JSON.stringify({ action: 'courseInfo' })
-      }).then(function (res) { return res.json(); }).then(function (j) {
-        if (j && j.ok) setCourseMenuVisible(j.registrationOpen === true);
-      }).catch(function () {});
+      refreshCourseMenu();
       var token = localStorage.getItem('huideng.trade.token') || '';
       if (token) {
         try {
@@ -813,9 +871,9 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
           }
         } catch (e) {}
       }
-      refreshAvatarUnread(true);
+      refreshAvatarUnread(false);
       window.__headerIsAdmin = false;
-      refreshAvatarSignupBadge(true);
+      refreshAvatarSignupBadge(false);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
           refreshAvatarUnread(false);
@@ -842,6 +900,14 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         applyHeaderAccountIdentity(null);
         return;
       }
+      var cachedAccount = readCacheObj(ACCOUNT_CACHE_KEY);
+      if (cachedAccount && cachedAccount.token === token && cachedAccount.account &&
+          Date.now() - cachedAccount.at < ACCOUNT_TTL_MS) {
+        applyHeaderAccountIdentity(cachedAccount.account);
+        window.__headerIsAdmin = cachedAccount.account.isAdmin === true;
+        refreshAvatarSignupBadge(false);
+        return;
+      }
       fetch('{{API_URL}}', {
         method: 'POST',
         headers: {
@@ -854,7 +920,8 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
         if (j && j.ok && j.account) {
           applyHeaderAccountIdentity(j.account);
           window.__headerIsAdmin = j.account.isAdmin === true;
-          refreshAvatarSignupBadge(true);
+          writeCacheObj(ACCOUNT_CACHE_KEY, { token: token, account: j.account, at: Date.now() });
+          refreshAvatarSignupBadge(false);
         } else if (j && !j.ok) {
           applyHeaderAccountIdentity(null);
           window.__headerIsAdmin = false;

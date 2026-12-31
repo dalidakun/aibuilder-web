@@ -577,22 +577,25 @@ exports.main = async (event, context) => {
 
   const uid = await resolveUid(event, context);
 
-  // 诊断日志：观察调用者身份从哪个渠道进来（首次部署时查看）
-  try {
-    const rawEnv = context.environment;
-    console.log("[api] diag context.environment type:", typeof rawEnv);
-    if (typeof rawEnv === "string") {
-      console.log("[api] diag context.environment keys:", Object.keys(JSON.parse(rawEnv)).join(","));
-      console.log("[api] diag context.environment.TCB_UUID:", (JSON.parse(rawEnv).TCB_UUID) || "");
+  // 诊断日志默认关闭：每次调用打 4~5 行会消耗 CLS 日志资源点；
+  // 需要排查身份解析时把云函数环境变量 API_DEBUG_LOG 设为 1 再打开。
+  if (process.env.API_DEBUG_LOG === "1") {
+    try {
+      const rawEnv = context.environment;
+      console.log("[api] diag context.environment type:", typeof rawEnv);
+      if (typeof rawEnv === "string") {
+        console.log("[api] diag context.environment keys:", Object.keys(JSON.parse(rawEnv)).join(","));
+        console.log("[api] diag context.environment.TCB_UUID:", (JSON.parse(rawEnv).TCB_UUID) || "");
+      }
+      const ctx = typeof app.parseContext === "function" ? app.parseContext(context) : (typeof cloudbase.parseContext === "function" ? cloudbase.parseContext(context) : {});
+      console.log(
+        "[api] diag ctx.environ keys:",
+        ctx && ctx.environ ? Object.keys(ctx.environ).join(",") : "none"
+      );
+      console.log("[api] diag process.env.TCB_UUID:", process.env.TCB_UUID || "");
+    } catch (e) {
+      console.log("[api] diag error:", e.message);
     }
-    const ctx = typeof app.parseContext === "function" ? app.parseContext(context) : (typeof cloudbase.parseContext === "function" ? cloudbase.parseContext(context) : {});
-    console.log(
-      "[api] diag ctx.environ keys:",
-      ctx && ctx.environ ? Object.keys(ctx.environ).join(",") : "none"
-    );
-    console.log("[api] diag process.env.TCB_UUID:", process.env.TCB_UUID || "");
-  } catch (e) {
-    console.log("[api] diag error:", e.message);
   }
 
   const db = app.database();
@@ -1711,7 +1714,9 @@ exports.main = async (event, context) => {
   }
 
   const action = event.action;
-  console.log(`[api] action=${action} uid=${uid} tokenPresent=${!!(event.__accessToken)}`);
+  if (process.env.API_DEBUG_LOG === "1") {
+    console.log(`[api] action=${action} uid=${uid} tokenPresent=${!!(event.__accessToken)}`);
+  }
 
   try {
     // 学习提问走独立模块；不是 qa* action 就返回 undefined，继续下面。
