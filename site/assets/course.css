@@ -730,6 +730,34 @@ html.course-page body::-webkit-scrollbar {
   font-weight: 600;
 }
 
+.course-dialog__paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--accent-deep);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.course-dialog__paid input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.course-dialog__paid input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .course-dialog__info {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

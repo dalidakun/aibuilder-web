@@ -194,10 +194,36 @@
         referrerName: data.referrerName,
         referrerPhone: data.referrerPhone,
         session: data.session,
-        price: Number(data.price) > 0 ? Number(data.price) : info.price,
         at: Date.now(),
       }));
     } catch (e) {}
+  }
+
+  function signupDisplayPrice(signup) {
+    var s = signup || {};
+    // 勾选「已付费」后锁定当时页面上的价格；没勾选就始终跟页面当前价格同步。
+    if (s.paid === true && Number(s.lockedPrice) > 0) return Number(s.lockedPrice);
+    return Number(info.price);
+  }
+
+  function setSignupPaid(paid) {
+    var saved = loadSavedSignup();
+    if (!saved) return;
+    if (paid) {
+      saved.paid = true;
+      saved.lockedPrice = Number(info.price) || 0;
+      saved.paidAt = Date.now();
+    } else {
+      delete saved.paid;
+      delete saved.lockedPrice;
+      delete saved.paidAt;
+    }
+    // 清掉旧版「提交时就记下价格」的字段，未勾选已付费时不再使用旧快照。
+    delete saved.price;
+    try {
+      localStorage.setItem(SIGNUP_KEY, JSON.stringify(saved));
+    } catch (e) {}
+    renderSignupInfo(saved);
   }
 
   function syncViewButton() {
@@ -213,10 +239,9 @@
     setText('courseInfoSession', sessionText(s.session));
     setText('courseInfoReferrerName', s.referrerName || '—');
     setText('courseInfoReferrerPhone', s.referrerPhone || '—');
-    // 弹窗里这张报名单的价格：刚提交的就是提交时的价格；旧记录没存价格时退回当前报价。
-    var price = Number(s.price);
-    if (!isFinite(price) || price <= 0) price = Number(info.price);
-    setText('courseInfoPrice', fmtPrice(price));
+    setText('courseInfoPrice', fmtPrice(signupDisplayPrice(s)));
+    var paidBox = $('courseInfoPaid');
+    if (paidBox) paidBox.checked = s.paid === true && Number(s.lockedPrice) > 0;
   }
 
   function render(next) {
@@ -229,6 +254,12 @@
         priceCard.classList.remove('is-loading');
         priceCard.removeAttribute('aria-busy');
       }
+    }
+    // 弹窗开着时（未勾选已付费）价格要与上方当前价格保持同步；已勾选则继续显示锁定价。
+    var openDialog = $('courseSuccessDialog');
+    if (openDialog && openDialog.open) {
+      var openSaved = loadSavedSignup();
+      if (openSaved) renderSignupInfo(openSaved);
     }
     setText('coursePrice', fmtPrice(info.price));
     var open = info.registrationOpen === true;
@@ -355,15 +386,13 @@
         return;
       }
       render(res);
-      // 记下这次提交时锁定的价格，弹窗和之后「查看报名信息」都显示它
-      data.price = Number(info.price) || 0;
       rememberSignup(data);
       syncViewButton();
       formMsg('', '');
       var form = $('courseForm');
       if (form) form.reset();
       finishSubmit();
-      openPayDialog(data);
+      openPayDialog(loadSavedSignup() || data);
     }, function () {
       formMsg('网络不稳定，请稍后重试。', 'err');
       finishSubmit();
@@ -387,6 +416,12 @@
     }
     var dlg = $('courseSuccessDialog');
     var close = $('courseSuccessClose');
+    var paidBox = $('courseInfoPaid');
+    if (paidBox) {
+      paidBox.addEventListener('change', function () {
+        setSignupPaid(paidBox.checked);
+      });
+    }
     if (close) {
       close.addEventListener('click', function () {
         if (!dlg) return;
