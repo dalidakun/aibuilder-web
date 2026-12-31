@@ -33,7 +33,9 @@
   }
 
   function detailHref(id) {
-    return 'detail.html?id=' + encodeURIComponent(id);
+    // 社区首页已换到站点根目录（index.html），详情页仍在 /questions/detail.html；
+    // 用站点根的相对路径，首页 / 详情 / 用户主页里打开都不会丢 questions/ 目录。
+    return (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(id);
   }
 
   /** 用户主页链接：头像用 uid；帖子正文里的 @姓名 用 name（后端兼容老师别名与前缀写法）。 */
