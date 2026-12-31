@@ -1465,6 +1465,52 @@ a:hover {
   background: var(--signup-green);
 }
 
+/* 只有账号 randeng 的管理员才会挂 is-randeng-admin：鼠标悬停头像时在下方弹出
+   「成员管理 / 报名管理」两个入口；其他账号的这块菜单始终 display:none。 */
+.topnav__adminmenu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 10px;
+  z-index: 70;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 148px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.16);
+}
+
+.topnav__adminmenu a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topnav__adminmenu a:hover,
+.topnav__adminmenu a:focus-visible {
+  outline: none;
+  background: var(--tint-bg);
+  color: var(--accent-deep);
+}
+
+@media (min-width: 721px) {
+  html.is-randeng-admin .topnav__account:hover + .topnav__adminmenu,
+  html.is-randeng-admin .topnav__account:focus-visible + .topnav__adminmenu,
+  html.is-randeng-admin .topnav__adminmenu:hover,
+  html.is-randeng-admin .topnav__adminmenu:focus-within {
+    display: flex;
+  }
+}
+
 @media (max-width: 720px) {
   .topnav__account--link img {
     width: 28px;
@@ -1548,7 +1594,7 @@ a:hover {
   left: 0;
   right: 0;
   top: 100%;
-  height: 10px;
+  height: 12px;
 }
 
 /* 静态页账户菜单：和首页同一套结构，头像悬停 / 点击展开 */

@@ -627,7 +627,11 @@ ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}ac
         <span class="topnav__account-name" id="navAccountName">未登录</span>
         <span class="topnav__account-role" id="navAccountRole">未登录</span>
       </span>
-    </a>"""
+    </a>
+    <nav class="topnav__adminmenu" id="topnavAdminMenu" aria-label="管理员入口">
+      <a href="{rel}account/admin.html">成员管理</a>
+      <a href="{rel}pages/admin.html">报名管理</a>
+    </nav>"""
 
 ACCOUNT_AVATAR_SCRIPT = """<script>
   (function () {
@@ -773,6 +777,13 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
     function applyHeaderAccountIdentity(account) {
       var nameEl = document.getElementById('navAccountName');
       var roleEl = document.getElementById('navAccountRole');
+      // 只有账号 randeng 的管理员头像才有下拉入口；其他账号不加 class、不显示任何弹出。
+      try {
+        document.documentElement.classList.toggle(
+          'is-randeng-admin',
+          String((account && account.username) || '').trim().toLowerCase() === 'randeng'
+        );
+      } catch (e) {}
       if (!nameEl || !roleEl) return;
       if (!account || !account.username) {
         nameEl.textContent = '未登录';
