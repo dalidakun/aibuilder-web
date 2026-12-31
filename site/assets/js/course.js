@@ -240,8 +240,10 @@
     setText('courseInfoReferrerName', s.referrerName || '—');
     setText('courseInfoReferrerPhone', s.referrerPhone || '—');
     setText('courseInfoPrice', fmtPrice(signupDisplayPrice(s)));
-    var paidBox = $('courseInfoPaid');
-    if (paidBox) paidBox.checked = s.paid === true && Number(s.lockedPrice) > 0;
+    var paidBtn = $('courseInfoPaid');
+    if (paidBtn) {
+      paidBtn.setAttribute('aria-pressed', s.paid === true && Number(s.lockedPrice) > 0 ? 'true' : 'false');
+    }
   }
 
   function render(next) {
@@ -416,10 +418,13 @@
     }
     var dlg = $('courseSuccessDialog');
     var close = $('courseSuccessClose');
-    var paidBox = $('courseInfoPaid');
-    if (paidBox) {
-      paidBox.addEventListener('change', function () {
-        setSignupPaid(paidBox.checked);
+    var paidBtn = $('courseInfoPaid');
+    if (paidBtn) {
+      paidBtn.addEventListener('click', function () {
+        var savedNow = loadSavedSignup();
+        if (!savedNow) return;
+        var paidNow = savedNow.paid === true && Number(savedNow.lockedPrice) > 0;
+        setSignupPaid(!paidNow);
       });
     }
     if (close) {

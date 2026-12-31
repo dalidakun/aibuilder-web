@@ -229,10 +229,6 @@
       <div class="course-dialog__price">
         <span class="course-dialog__price-label">当前价格</span>
         <strong class="course-dialog__price-value"><span class="course-dialog__price-yen">¥</span><span id="courseInfoPrice">500</span><span class="course-dialog__price-unit">元</span></strong>
-        <label class="course-dialog__paid" title="扫码付款后勾选：按当前价格锁定，之后涨价也不变">
-          <input type="checkbox" id="courseInfoPaid">
-          <span>已付费</span>
-        </label>
       </div>
       <div class="course-dialog__info" id="courseSignupInfo">
         <div><span>姓名</span><strong id="courseInfoName">—</strong></div>
@@ -242,7 +238,10 @@
         <div><span>推荐人手机号</span><strong id="courseInfoReferrerPhone">—</strong></div>
       </div>
       <p class="course-dialog__pay-text">付费成功后，添加微信<strong>liyankun007</strong>，<br>发送付款截图，申请加入课程微信群。</p>
-      <button id="courseSuccessClose" class="course-dialog__btn" type="button">知道了</button>
+      <div class="course-dialog__actions">
+        <button id="courseSuccessClose" class="course-dialog__btn" type="button">知道了</button>
+        <button id="courseInfoPaid" class="course-dialog__btn" type="button" aria-pressed="false" title="扫码付款后点击：按当前价格锁定；再次点击可取消">已付费</button>
+      </div>
     </div>
   </div>
 </dialog>
