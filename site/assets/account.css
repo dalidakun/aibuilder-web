@@ -2104,12 +2104,12 @@ html.page-account-admin-doc::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
-  flex: 0 1 380px;
-  width: 380px;
+  gap: 8px;
+  flex: 0 1 280px;
+  width: 280px;
   max-width: 100%;
   min-width: 0;
-  padding: 12px;
+  padding: 10px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
   background: var(--tint-bg);
@@ -2163,8 +2163,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .account-video-card__play {
   position: relative;
   z-index: 1;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   filter: drop-shadow(0 4px 10px rgba(15, 31, 20, 0.28));
 }
 
@@ -2179,9 +2179,9 @@ html.page-account-admin-doc::-webkit-scrollbar {
   margin-top: 0;
   color: var(--text);
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
@@ -2191,7 +2191,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   }
 
   .account-video-card {
-    gap: 10px;
+    gap: 8px;
     padding: 10px;
   }
 }
