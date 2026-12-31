@@ -1773,13 +1773,14 @@ a:hover {
   display: none !important;
 }
 
-/* 网课报名独立入口（报名开关打开后才显示）：只加一层很浅的绿色底，无边框 / 阴影 / 动画。 */
+/* 网课报名独立入口（报名开关打开后才显示）：默认就用悬停 / 当前页时的加深绿底，
+   看起来像已经被触发，不用等 hover 或点进报名页才突出；无边框 / 阴影 / 动画。 */
 .topnav__item--course {
   height: 30px;
   padding: 0 11px;
   border: 0;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.09);
+  background: rgba(48, 92, 56, 0.16);
   color: var(--accent-deep);
   font-weight: 700;
   box-shadow: none;
@@ -2158,13 +2159,13 @@ a:hover {
     font-weight: 600;
   }
 
-  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，只加一层很浅的绿色底，不抢眼。 */
+  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，默认就是触发后的加深绿底。 */
   .bottomnav__item--course {
     flex: 1 1 0;
     margin: 6px 4px;
     border: 0;
     border-radius: 14px;
-    background: rgba(48, 92, 56, 0.09);
+    background: rgba(48, 92, 56, 0.16);
     color: var(--accent-deep);
     font-weight: 700;
     box-shadow: none;
