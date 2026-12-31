@@ -234,7 +234,7 @@
     if (currentCount) currentCount.hidden = !open;
     var threshold = Number(info.sessionThreshold) || 20;
     setText('courseSignupLead', open
-      ? '每天三场，每天 1-2 小时、连续 5 天，选一个适合你的时间；每个场次报满 ' + threshold +
+      ? '三场选择，每天 1-2 小时、连续 5 天，选一个适合你的时间；任意场次报满 ' + threshold +
         ' 人后，将在之后的星期一开课。填写姓名、手机号和推荐人信息即可提交。'
       : '报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(sessionPaidTotal()));
