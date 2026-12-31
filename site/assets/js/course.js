@@ -1,6 +1,6 @@
 /* 网课报名（/pages/index.html）
  * 不再分期、不设截止时间，随时可以报名；报名需要姓名、手机号、推荐人姓名和手机号。
- * 价格按累计已付费人数分档：500 元起，累计满 50 人后每增加 1 人，新报名上涨 1%（四舍五入到元）。
+ * 价格按累计已付费人数分档：500 元起，累计满 40 人后每增加 1 人，新报名上涨 1%（四舍五入到元）。
  * 每天三场（早上 09:00 / 下午 15:00 / 晚上 19:00，每天 1-2 小时、连续 5 天），报名时必选一个场次；
  * 某个场次报满 20 人（已付费）后，在之后的星期一开课，人数与开课日期由 courseInfo 返回。
  */
@@ -21,10 +21,10 @@
     paidCount: 0,
     cumulative: 37,
     openThreshold: 20,
-    nextThreshold: 50,
+    nextThreshold: 40,
     nextPrice: 505,
     basePrice: 500,
-    firstThreshold: 50,
+    firstThreshold: 40,
     stepPeople: 1,
     increasePct: 1,
     registrationOpen: true,
@@ -239,10 +239,10 @@
       : '报名还未开启，请稍后再来。');
     setText('coursePaidCount', String(sessionPaidTotal()));
     setText('courseCumulative', String(Number(info.cumulative) || 0));
-    setText('courseNextThreshold', String(Number(info.nextThreshold) || 50));
+    setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
     setText('courseNextPrice', fmtPrice(info.nextPrice));
     setText('coursePriceNote',
-      '年费按累计已付费人数分档：满 ' + (Number(info.firstThreshold) || 50) +
+      '年费按累计已付费人数分档：满 ' + (Number(info.firstThreshold) || 40) +
       ' 人起，每增加 ' + (Number(info.stepPeople) || 1) +
       ' 人，新报名价格在上一档基础上上涨 ' + (Number(info.increasePct) || 1) +
       '%（四舍五入到元）。2026年12月最初起始价格' + fmtPrice(info.basePrice) + '元。');
