@@ -1,234 +1,600 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="page-qa-doc">
+<html lang="zh-CN" data-chart-bg="paper">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>缠学社区 · {{SITE_NAME}}</title>
-<meta name="description" content="缠学社区：所有学员的提问和帖子都在这里，按热度排序；用 $股票 和 #话题 标记内容，回复沿回复链连接。">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>实时行情 · 模拟交易</title>
+<meta name="description" content="实时行情：最新价、24 小时涨跌幅与成交量，1 分钟到 1 月多档 K 线，可自定义均线（MA）与 MACD、成交量副图，配一套虚拟资金的模拟交易盘。">
 <meta name="theme-color" content="#E9DFC7">
+<meta property="og:type" content="website">
+<meta property="og:title" content="实时行情 · 模拟交易">
+<meta property="og:description" content="实时价格与多档 K 线，虚拟资金按当前价开仓、平仓，持仓与盈亏统计。">
+<meta property="og:image" content="{{BASE_URL}}/assets/icon.png">
+<meta property="og:url" content="{{BASE_URL}}/questions/index.html">
+<meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
+<link rel="apple-touch-icon" href="{{REL}}assets/icon-180.png">
+<link rel="canonical" href="{{BASE_URL}}/questions/index.html">
+<script>
+  // 走势图背景：样式生效前先读本地偏好，刷新时不会先闪一下默认底色
+  try {
+    var __chartBg = localStorage.getItem('huideng.trade.chartbg');
+    if (__chartBg === 'white' || __chartBg === 'dark' || __chartBg === 'paper') {
+      document.documentElement.setAttribute('data-chart-bg', __chartBg);
+    }
+  } catch (e) {}
+</script>
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
-<link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
-<link rel="stylesheet" href="{{REL}}assets/qa.css?v={{ASSET_VER}}">
-<link rel="stylesheet" href="{{REL}}assets/stocks.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/trade.css?v={{ASSET_VER}}">
 </head>
-<body class="page-account page-qa page-community">
-<a class="skip-link" href="#qaMain">跳到主要内容</a>
+<body class="page-trade" data-pane="trade">
+<a class="skip-link" href="#main">跳到主要内容</a>
 
 {{SITE_NAV}}
 
-<main class="account-main" id="qaMain">
-  <div class="account-wrap">
-    <h1 class="sr-only">缠学社区</h1>
+<div class="page-viewport" id="pageViewport">
+  <div class="page-track" id="pageTrack">
+    <section class="page-pane page-pane--trade" id="tradePane">
 
-    <div class="qa-access-shell" id="communityAccess" hidden>
-      <div class="qa-feed qa-access-backdrop" id="communityBackdrop" aria-hidden="true" inert></div>
-      <section class="qa-access-gate qa-access-gate--overlay" id="communityGate" aria-labelledby="communityGateTitle" hidden>
-        <div class="qa-access-gate__box">
-          <h2 class="qa-access-gate__title" id="communityGateTitle">你还未登录</h2>
-          <p class="qa-access-gate__text" id="communityGateText">请登录成员账号后查看缠学社区内容。</p>
-          <a class="acc-btn acc-btn--primary" id="communityGateLogin" href="../account/index.html?next=questions" hidden>去登录</a>
+<main id="main" class="trade-main">
+
+  <!-- 一整块：左列 = K 线 + 持仓 / 历史记录（两者同宽），
+       右列 = 自选、下单、持仓明细、仓位计算、账户数据，从顶一直铺到底部边缘 -->
+  <section class="panel desk-panel" id="deskPanel">
+    <div class="desk-main">
+      <div class="desk-chart">
+      <div class="chartwrap" id="chartWrap">
+        <div class="pane pane--main">
+          <div class="chart" id="chart"></div>
+          <canvas class="axis-layer" id="axisLayer" aria-hidden="true"></canvas>
+          <div class="chart-price-tag" id="priceTag" hidden></div>
+          <div class="chart-price-tag chart-price-tag--hover" id="hoverTag" hidden></div>
+          <canvas class="draw-layer" id="drawLayer" aria-hidden="true"></canvas>
+          <div class="line-handles" id="lineHandles" aria-hidden="true"></div>
+          <!-- 成交量上沿：按住上下拖，改成交量带高度 -->
+          <div class="vol-split" id="volSplit" role="separator" aria-orientation="horizontal" aria-label="拖动调整成交量高度" tabindex="0" hidden></div>
+          <div class="chart__inds" id="chartInds">
+            <!-- 第一行：周期（可折叠）+ 右侧工具；第二行：标的 / 均线 / 涨跌 / 量 -->
+            <div class="chart-tf-row">
+              <div class="tf" id="tf" role="tablist" aria-label="K 线周期">
+                <button type="button" data-iv="1m" class="is-on">1分</button>
+                <button type="button" data-iv="3m">3分</button>
+                <button type="button" data-iv="5m">5分</button>
+                <button type="button" data-iv="15m">15分</button>
+                <button type="button" data-iv="30m">30分</button>
+                <button type="button" data-iv="1h">1时</button>
+                <button type="button" data-iv="2h">2时</button>
+                <button type="button" data-iv="4h">4时</button>
+                <button type="button" data-iv="6h">6时</button>
+                <button type="button" data-iv="8h">8时</button>
+                <button type="button" data-iv="10h">10时</button>
+                <button type="button" data-iv="12h">12时</button>
+                <button type="button" data-iv="1d">1天</button>
+                <button type="button" data-iv="2d">2天</button>
+                <button type="button" data-iv="3d">3天</button>
+                <button type="button" data-iv="4d">4天</button>
+                <button type="button" data-iv="5d">5天</button>
+                <button type="button" data-iv="10d">10天</button>
+                <button type="button" data-iv="1w">1周</button>
+                <button type="button" data-iv="1M">1月</button>
+              </div>
+              <button type="button" class="tf-more-btn" id="tfMoreBtn" aria-haspopup="true" aria-expanded="false" title="更多周期 / 设置常用周期">⋯</button>
+            </div>
+
+            <div class="chart__ind chart__ind--ohlc chart__ind-row chart-legend" id="legend">
+              <!-- 当前标的：BTCUSDT / 贵州茅台 600519 -->
+              <b class="chart-sym" id="chartSym" title=""></b>
+              <!-- 均线数值放在原来开高低收的位置，隐藏的均线也在，只是按下线样式显示 -->
+              <span class="ma-strip" id="maLegend"></span>
+              <span>涨跌 <b id="lgChg">--</b></span>
+              <span class="lg-vol">量 <b id="lgV">--</b></span>
+            </div>
+
+            <div class="chart-legend-tools">
+              <div class="chart-ind-tools">
+                <button type="button" class="ma-toggle" id="maToggle" aria-haspopup="true" title="添加一条均线">+均线</button>
+                <button type="button" class="ma-toggle" id="btnForce" aria-pressed="false" aria-haspopup="true" title="力度对比：趋势力度（面积）/ 平均力度">力度</button>
+                <button type="button" class="ma-toggle" id="btnReset" title="重置当前周期走势（撤销右侧压扁/拉伸，恢复默认视图）">重置</button>
+              </div>
+
+              <div class="pane-tools">
+                <button type="button" class="toolbtn" id="btnHist" title="显示历史开平仓点">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnDraw" aria-pressed="false" title="画线：拖动自由画，按住 Shift 画直线">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20z"/><path d="M14 6.5l3.5 3.5"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnLine" aria-pressed="false" title="直线：点两下画一条；再点此按钮清掉重画；拖动两端点可调整">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 21.5L21.5 2.5"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnAutoLine" aria-haspopup="dialog" hidden title="自动直线（仅 BTC）：输入斜率 k，直线经过 2013-11 的 1242（当月K线最高点），按 y=1242+1500×k×x 计算">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 19 5"/><path d="m17.5 3 1.1 2.4 2.4.9-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-.9z"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnMeasure" aria-pressed="false" title="测距：按住从起点拖到终点，显示涨跌幅">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 16.6L16.6 3.2l4.2 4.2L7.4 20.8z"/><path d="M7 13l2 2M9.6 10.4l2 2M12.2 7.8l2 2M14.8 5.2l2 2"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnHideDraw" aria-pressed="false" aria-label="隐藏画线" title="隐藏画线：暂时藏起走势图上的所有画线，再点一次恢复显示">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.3 12S5.9 5.7 12 5.7 21.7 12 21.7 12 18.1 18.3 12 18.3 2.3 12 2.3 12z"/><circle cx="12" cy="12" r="3.1"/><path class="toolbtn__slash" d="M4 20 20 4"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnErase" title="擦除全部画线（Ctrl+Z 可撤销）">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l8-8 5 5-8 8H7l-3-3z"/><path d="M9 21h11"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnShot" title="截图当前走势图（含画线和交易记录）">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3l1.4-2h8.2l1.4 2h3v10h-17z"/><circle cx="12" cy="13" r="3.2"/></svg>
+                </button>
+                <button type="button" class="toolbtn" id="btnBg" aria-haspopup="true" aria-expanded="false" aria-controls="bgPop" aria-label="走势图背景" title="走势图背景：素白 / 墨黑 / 米黄">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 交易面板：从右侧栏独立出来，浮在走势图上，按住标题栏拖动；默认收起 -->
+          <div class="trade-float is-min" id="tradeFloat" aria-label="交易面板">
+            <div class="trade-float__chip" id="tradeFloatChip" hidden title="点击展开交易面板">
+              <div class="chart-poscard__rows" id="tradeFloatChipRows"></div>
+              <button type="button" class="trade-float__chip-expand" id="tradeFloatExpand" aria-label="展开交易面板" title="展开交易面板">展开</button>
+            </div>
+            <div class="trade-float__head" id="tradeFloatHead" title="按住拖动位置">
+              <span class="trade-float__grip" aria-hidden="true">⠿</span>
+              <b class="trade-float__title">交易</b>
+              <button type="button" class="trade-float__min" id="tradeFloatMin" aria-label="展开交易面板" title="收起 / 展开">+</button>
+            </div>
+            <div class="trade-float__body" id="tradeFloatBody">
+              <section class="order-panel" id="orderPanel">
+                <div class="order" id="orderForm">
+                  <!-- 方向：背景偏白，点或左右滑动切换看多（红 ↗）/ 看空（绿 ↘），选中的一侧是浅色 -->
+                  <div class="dir-seg" id="dirSeg" data-side="long" role="radiogroup" aria-label="选择方向">
+                    <span class="dir-seg__thumb" aria-hidden="true"></span>
+                    <button type="button" class="dir-seg__btn is-on" data-side="long" role="radio" aria-checked="true">
+                      <svg class="dir-seg__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6"/><path d="M9 6h9v9"/></svg>
+                      <span>看多</span>
+                    </button>
+                    <button type="button" class="dir-seg__btn" data-side="short" role="radio" aria-checked="false">
+                      <svg class="dir-seg__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6 18 18"/><path d="M9 18h9V9"/></svg>
+                      <span>看空</span>
+                    </button>
+                  </div>
+
+                  <div class="order__qtyrow" id="qtyRow">
+                    <div class="order__avail" id="orderAvail">
+                      <span>可用余额</span>
+                      <span class="order__avail-val"><b id="qtyAvail">--</b></span>
+                    </div>
+                    <label class="field field--qty">
+                      <em class="field__prefix">仓位</em>
+                      <input type="text" inputmode="decimal" id="fAmount" placeholder="0.00" autocomplete="off" aria-label="仓位">
+                    </label>
+                    <div class="pct-slider" id="openPctSlider" role="slider" aria-label="开仓比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                      <div class="pct-slider__track">
+                        <i class="pct-slider__line"></i>
+                        <button type="button" class="pct-slider__dot" data-pct="0" style="left:0%" title="0%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="25" style="left:25%" title="25%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="50" style="left:50%" title="50%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="75" style="left:75%" title="75%"></button>
+                        <button type="button" class="pct-slider__dot" data-pct="100" style="left:100%" title="100%"></button>
+                        <span class="pct-slider__thumb" style="left:0%"><b class="pct-slider__bubble">0%</b></span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" class="ord-open" id="btnOpen">开仓</button>
+                </div>
+              </section>
+
+              <section class="side-summary" id="sideSummary" aria-label="持仓" hidden>
+                <div class="side-summary__list" id="sidePos"></div>
+                <div class="side-summary__foot">
+                  <button type="button" class="close-all" id="btnCloseAll" title="按市价把全部持仓一次平掉">平仓</button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="chart-poscard" id="chartPosCard" hidden aria-label="浮动持仓" title="拖动调整位置">
+            <div class="chart-poscard__rows" id="chartPosCardRows"></div>
+          </div>
+
+          <!-- 手机：右边缘长按后上下拖，压扁 / 拉伸走势（顶替原来那条看不见的价格轴） -->
+          <div class="scale-strip" id="scaleStrip" aria-hidden="true"><i></i></div>
+
+          <!-- 手机：右下角全屏看盘 -->
+          <button type="button" class="chart-fs" id="btnFs" aria-label="全屏查看走势图" title="全屏查看走势图" aria-pressed="false">
+            <svg class="fs-ico fs-ico--open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5"/><path d="M15 4h5v5"/><path d="M20 15v5h-5"/><path d="M4 15v5h5"/></svg>
+            <svg class="fs-ico fs-ico--close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h5V4"/><path d="M20 9h-5V4"/><path d="M15 20v-5h5"/><path d="M9 20v-5H4"/></svg>
+          </button>
         </div>
+
+        <!-- 主图 / 副图之间的分隔条：长按后上下拖，改 MACD 区高度 -->
+        <div class="pane-split" id="paneSplit" role="separator" aria-orientation="horizontal" aria-label="长按拖动调整 MACD 高度" title="长按后上下拖动，调整 MACD 高度" tabindex="0"></div>
+
+        <div class="pane pane--macd" id="macdPane">
+          <div class="chart" id="chartMacd"></div>
+          <div class="chart__ind chart__ind--macd" id="macdLegend" aria-hidden="true"></div>
+        </div>
+
+        <div class="chart__msg" id="chartMsg">正在加载 K 线…</div>
+        </div>
+      </div>
+    </div><!-- /.desk-main -->
+
+    <aside class="desk-side is-hidden" id="deskSide">
+    <!-- 自选移到侧栏顶部：点「自选」向下展开，列表浮在下单面板上方 -->
+    <div class="watch-dock">
+      <div class="watch-head" id="watchHead">
+        <button type="button" class="watch-toggle" id="watchToggle" aria-expanded="true" aria-controls="watchBox">
+          <span>自选</span>
+        </button>
+        <button type="button" class="watch-search-btn" id="watchSearchBtn" aria-label="搜索标的" title="搜索标的">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+      </div>
+
+      <section class="watch-box" id="watchBox" aria-label="自选标的">
+        <div class="watch-list" id="watchList"></div>
+        <p class="watch-empty" id="watchEmpty">搜索后点 ☆ 加入自选</p>
       </section>
     </div>
 
-    <div id="communityContent" class="community-layout" hidden>
-      <aside class="community-watch" id="communityWatch" aria-label="观察池">
-        <div class="community-watch__head">
-          <h2 class="community-watch__title">观察池</h2>
-          <span class="community-watch__count" id="communityWatchCount"></span>
-          <button type="button" class="community-watch__add" id="communityWatchAdd" aria-label="添加股票到观察池" title="添加股票">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
-        </div>
-        <div class="community-watch__list" id="communityWatchList"></div>
-        <p class="community-watch__hint" id="communityWatchHint">双击看走势 · 右键更多操作</p>
-      </aside>
-      <div class="community-main">
-    <!-- 页面顶部：一个输入框，直接发布 -->
-    <section class="community-compose" id="askCard" aria-label="发布内容">
-      <div id="composerHost"></div>
-    </section>
+    <!-- 手机端：开仓 / 平仓面板放回这里，跟页面底部一起滚，不悬浮 -->
+    <div class="side-order-slot" id="mobileOrderSlot"></div>
 
-    <div class="qa-filter-bar" id="filterBar" hidden>
-      <span class="qa-filter-bar__label" id="filterLabel"></span>
-      <a class="qa-filter-clear" id="filterClear" href="index.html">清除筛选 ×</a>
-    </div>
-
-    <section class="qa-feed-section" aria-labelledby="listTitle">
-      <div class="account-card__head qa-feed-head">
-        <h2 class="account-card__title sr-only" id="listTitle">全部帖子</h2>
-        <div class="qa-feed-tools">
-          <div class="qa-sort" id="sortTabs" role="group" aria-label="帖子筛选与排序">
-            <button type="button" class="qa-sort__btn is-on" data-sort="all" aria-pressed="true">全部</button>
-            <button type="button" class="qa-sort__btn" data-sort="latest" aria-pressed="false">最新</button>
-            <button type="button" class="qa-sort__btn" data-sort="hot" aria-pressed="false">最热</button>
-            <button type="button" class="qa-sort__btn" data-sort="teacher" aria-pressed="false">老师</button>
-            <button type="button" class="qa-sort__btn qa-sort__add" id="sortAddBtn" aria-label="添加自定义选项" title="添加人物或股票选项">添加+</button>
-          </div>
-          <button type="button" class="qa-refresh-btn" id="refreshBtn" aria-label="刷新" title="刷新">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.8L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.8L20 15"/><path d="M20 20v-5h-5"/></svg>
-          </button>
+    <!-- 账户数据：底部一组，默认折叠（点「账户」展开），把位置让给仓位计算 -->
+    <section class="acct-dock" id="acctDock" aria-label="账户概览">
+      <div class="pos-calc__head acct-dock__head">
+        <button type="button" class="pos-calc__toggle" id="acctToggle" aria-expanded="false" aria-controls="acctBody">
+          <span>账户</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="acct-dock__body" id="acctBody" hidden>
+        <div class="acct">
+          <div class="acct__cell"><span>总资产</span><b id="acctEquity">--</b></div>
+          <div class="acct__cell"><span>可用余额</span><b id="acctCash">--</b></div>
+          <div class="acct__cell"><span>整体盈亏</span><b id="acctPnl">--</b></div>
+          <div class="acct__cell"><span>操作次数</span><b id="statOps">0/0</b></div>
+          <div class="acct__cell"><span>最近回撤</span><b id="statDD">--</b></div>
+          <div class="acct__cell"><span>胜率</span><b id="statWin">--</b></div>
         </div>
       </div>
-      <div class="qa-feed" id="qaList">
-        <p class="qa-empty">正在加载内容…</p>
-      </div>
-      <div class="qa-more-wrap">
-        <button type="button" class="acc-btn acc-btn--ghost qa-more" id="moreBtn" hidden>加载更多</button>
-      </div>
-      <p class="qa-list-note" id="listNote" hidden></p>
     </section>
-    <button type="button" class="qa-back-top" id="backTop" aria-label="回到顶部" title="回到顶部" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-    </button>
+
+    <!-- 仓位计算：初始资金 × 单笔风险R ÷ 止损距离 = 仓位，杠杆 = 仓位 ÷ 初始资金
+         初始资金跟随账户「总资产」自动更新，不用手填；单笔风险R 填一次就记住；
+         止损距离每单都不一样，每次自己填。 -->
+    <section class="pos-calc" id="posCalc" aria-label="仓位计算">
+      <div class="pos-calc__head">
+        <button type="button" class="pos-calc__toggle" id="posCalcToggle" aria-expanded="false" aria-controls="posCalcBody">
+          <span>仓位计算</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
       </div>
-      <aside class="community-side" id="communitySide" aria-label="股票和话题">
-        <section class="community-hot" id="hotTags" aria-label="帖子中提到的股票和话题（按讨论热度排序）" hidden></section>
-        <p class="community-side__hint" id="communityHotHint">正在加载…</p>
-      </aside>
-    </div>
-  </div>
+      <div class="pos-calc__body" id="posCalcBody" hidden>
+      <div class="pos-calc__row">
+        <span class="pos-calc__label">初始资金<em class="pos-calc__auto" id="calcAutoTag">自动</em></span>
+        <span class="pos-calc__field">
+          <input type="text" inputmode="decimal" id="calcCapital" autocomplete="off" spellcheck="false" placeholder="0" aria-label="初始资金" title="默认跟随账户总资产，也可以自己改来当计算器用；有持仓时锁死跟随总资产">
+        </span>
+      </div>
+      <label class="pos-calc__row">
+        <span class="pos-calc__label">单笔风险R</span>
+        <span class="pos-calc__field">
+          <input type="text" inputmode="decimal" id="calcRisk" autocomplete="off" spellcheck="false" placeholder="0" aria-label="单笔风险 R（百分比）">
+          <i>%</i>
+        </span>
+      </label>
+      <label class="pos-calc__row">
+        <span class="pos-calc__label">止损距离</span>
+        <span class="pos-calc__field">
+          <input type="text" inputmode="decimal" id="calcStop" autocomplete="off" spellcheck="false" placeholder="0" aria-label="止损距离（百分比）">
+          <i>%</i>
+        </span>
+      </label>
+      <div class="pos-calc__grid">
+        <div class="pos-calc__cell" title="仓位 = 初始资金 × 单笔风险R ÷ 止损距离">
+          <span>仓位</span>
+          <b id="calcPosition">0</b>
+        </div>
+        <div class="pos-calc__cell" title="杠杆 = 仓位 ÷ 初始资金">
+          <span>杠杆</span>
+          <b id="calcLeverage">--</b>
+        </div>
+      </div>
+      <p class="pos-calc__note">仓位 = 初始资金 × 风险R ÷ 止损距离<br>杠杆 = 仓位 ÷ 初始资金</p>
+      </div>
+    </section>
+    </aside>
+
+    <div class="desk-split" id="deskSplit" role="separator" aria-orientation="vertical" aria-valuemin="270" aria-valuemax="720" aria-valuenow="288" aria-label="拖动调整走势图与右侧面板宽度" title="拖动调整宽度，双击恢复默认" hidden></div>
+  </section>
+
 </main>
 
-<div class="account-toast" id="accountToast" role="status" aria-live="polite"></div>
+<footer class="trade-foot">
+  <div class="trade-foot__line">
+    <span class="trade-foot__copy">© {{YEAR}} · 模拟交易为虚拟资金记账，不构成投资建议</span>
+    <span class="trade-foot__links">
+      <a href="mailto:{{CONTACT_EMAIL}}">联系我们</a>
+    </span>
+    <span class="trade-foot__beian">{{BEIAN_HTML}}</span>
+    <span class="livebar" id="liveBar">
+      <i class="tick__dot" id="srcDot"></i>
+      <span id="srcText">连接中…</span>
+      <span class="livebar__sep" aria-hidden="true"></span>
+      <span class="livebar__vol">24h 成交额 <b id="vol24">--</b></span>
+    </span>
+  </div>
+</footer>
+    </section>
 
-<div class="qa-reply-sheet" id="replySheet" hidden>
-  <div class="qa-reply-sheet__backdrop" id="replySheetBackdrop" aria-hidden="true"></div>
-  <section class="qa-reply-sheet__panel" id="replySheetDialog" role="dialog" aria-modal="true" aria-labelledby="replySheetTitle" tabindex="-1">
-    <div class="qa-reply-sheet__head">
-      <div class="qa-reply-sheet__titles">
-        <h2 class="qa-reply-sheet__title" id="replySheetTitle">回复</h2>
-        <p class="qa-reply-sheet__sub" id="replySheetSubtitle" hidden></p>
-      </div>
-      <button type="button" class="qa-reply-sheet__close" id="replySheetClose" aria-label="关闭回复框" title="关闭">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
-      </button>
-    </div>
-    <div class="qa-reply-sheet__host" id="replySheetHost"></div>
-  </section>
+    <!-- 缠论读书会页：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
+    <section class="page-pane page-pane--chan" id="chanPane" aria-hidden="true" inert>
+      <iframe id="chanFrame" title="缠论读书会"></iframe>
+    </section>
+
+    <!-- 选股工具：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
+    <section class="page-pane page-pane--stocks" id="stocksPane" aria-hidden="true" inert>
+      <iframe id="stocksFrame" title="选股工具"></iframe>
+    </section>
+
+    <!-- 燃灯页：和行情页并排，整页左右推拉；iframe 内隐藏重复导航 -->
+    <section class="page-pane page-pane--app" id="appPane" aria-hidden="true" inert>
+      <iframe id="appFrame" title="燃灯"></iframe>
+      <div class="app-pane__loading" id="appLoading">正在加载…</div>
+    </section>
+  </div>
 </div>
 
-<dialog id="sortAddDialog" class="qa-add-dialog" aria-labelledby="sortAddTitle">
-  <form id="sortAddForm" class="qa-add-dialog__body" novalidate>
-    <h2 id="sortAddTitle" class="qa-add-dialog__title">添加选项</h2>
-    <div class="qa-add-dialog__types" role="radiogroup" aria-label="要添加的类型">
-      <label class="qa-add-dialog__type"><input type="radio" name="sortAddType" value="person" checked><span>人物</span></label>
-      <label class="qa-add-dialog__type"><input type="radio" name="sortAddType" value="stock"><span>股票</span></label>
-    </div>
-    <label class="qa-add-dialog__label" id="sortAddLabel" for="sortAddInput">人物姓名</label>
-    <input id="sortAddInput" class="qa-add-dialog__input" type="text" maxlength="50" autocomplete="off" spellcheck="false" placeholder="输入姓名">
-    <p class="qa-add-dialog__msg" id="sortAddMsg" role="alert" hidden></p>
-    <div id="sortAddExistingWrap" class="qa-add-dialog__existing" hidden>
-      <p class="qa-add-dialog__sub">已添加的选项</p>
-      <div id="sortAddExisting" class="qa-add-dialog__chips"></div>
-    </div>
-    <div class="qa-add-dialog__actions">
-      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="sortAddCancel">取消</button>
-      <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="sortAddOk">添加</button>
-    </div>
-  </form>
-</dialog>
+<aside class="notes-slide" id="notesSlide" aria-label="交易笔记" aria-hidden="true">
+  <iframe class="notes-slide__frame" id="notesFrame" title="交易笔记"></iframe>
+  <button type="button" class="notes-slide__close" id="notesSlideClose" aria-label="关闭交易笔记" title="关闭">×</button>
+</aside>
 
-<dialog id="communityWatchAddDialog" class="qa-add-dialog community-watch-add" aria-labelledby="communityWatchAddTitle">
-  <form id="communityWatchAddForm" class="qa-add-dialog__body" novalidate>
-    <h2 id="communityWatchAddTitle" class="qa-add-dialog__title">添加股票到观察池</h2>
-    <label class="qa-add-dialog__label" for="communityWatchAddInput">输入 A 股的汉字名称、6 位代码或拼音首字母</label>
-    <input id="communityWatchAddInput" class="qa-add-dialog__input" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="如：贵州茅台 / 600519 / gzmt">
-    <p class="community-watch-add__tip">所有已登录学员都能看到共享观察池和备注。</p>
-    <label class="qa-add-dialog__label" id="communityWatchAddNoteLabel" for="communityWatchAddNote">备注（可选，最多 40 字）</label>
-    <input id="communityWatchAddNote" class="qa-add-dialog__input" type="text" maxlength="40" autocomplete="off" placeholder="如：长期观察 / 等回调">
-    <div class="community-watch-add__results" id="communityWatchAddResults" role="listbox" hidden></div>
-    <p class="community-watch-add__pick" id="communityWatchAddPick" hidden>
-      <span>已选择</span><b id="communityWatchAddPickName"></b><em id="communityWatchAddPickCode"></em>
-    </p>
-    <p class="qa-add-dialog__msg" id="communityWatchAddMsg" role="alert" hidden></p>
-    <div class="qa-add-dialog__actions">
-      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="communityWatchAddCancel">取消</button>
-      <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="communityWatchAddOk" disabled>添加到观察池</button>
-    </div>
-  </form>
-</dialog>
+<!-- 交易复盘：右侧边缘下部、搜索按钮上方的绿色竖排开关（照收起右侧面板那个 TRADE 竖条的做法），
+     折叠右侧栏时 TRADE 会回到右上角，这条开关在右下角，两者不重叠；
+     点一下从最右侧边缘一路铺到左侧边缘、整屏把顶栏和走势一起盖住；
+     展开后开关还露在原位，再点一下收起。iframe 里隐藏重复导航，进来直接是三栏复盘界面。 -->
+<section class="review-overlay" id="reviewOverlay" aria-label="交易复盘" aria-hidden="true" inert>
+  <iframe class="review-overlay__frame" id="reviewFrame" title="交易复盘"></iframe>
+</section>
 
-<dialog id="communityWatchEditDialog" class="qa-add-dialog community-watch-edit" aria-labelledby="communityWatchEditTitle">
-  <form id="communityWatchEditForm" class="qa-add-dialog__body" novalidate>
-    <h2 id="communityWatchEditTitle" class="qa-add-dialog__title">编辑备注</h2>
-    <p class="community-watch-edit__stock"><b id="communityWatchEditName"></b><span id="communityWatchEditCode"></span></p>
-    <label class="qa-add-dialog__label" for="communityWatchEditNote">备注（可选，最多 40 字）</label>
-    <input id="communityWatchEditNote" class="qa-add-dialog__input" type="text" maxlength="40" autocomplete="off" placeholder="如：长期观察 / 等回调">
-    <p class="community-watch-add__tip">备注会显示在股票名称后面，所有学员都能看到。</p>
-    <p class="qa-add-dialog__msg" id="communityWatchEditMsg" role="alert" hidden></p>
-    <div class="qa-add-dialog__actions">
-      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="communityWatchEditCancel">取消</button>
-      <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="communityWatchEditOk">保存备注</button>
-    </div>
-  </form>
-</dialog>
+<!-- 右侧面板折叠 / 展开：固定在「交易复盘」上方，位置不随侧栏开合变化 -->
+<button type="button" class="trade-tab" id="tradeTab" aria-expanded="false" aria-controls="deskSide" title="展开右侧面板"><span>TRADE</span></button>
+<button type="button" class="review-tab" id="btnReview" aria-controls="reviewOverlay" aria-expanded="false" aria-label="展开交易复盘" title="展开交易复盘">交易复盘</button>
 
-<dialog id="communityWatchDeleteDialog" class="qa-add-dialog community-watch-delete" aria-labelledby="communityWatchDeleteTitle">
-  <form id="communityWatchDeleteForm" class="qa-add-dialog__body" novalidate>
-    <h2 id="communityWatchDeleteTitle" class="qa-add-dialog__title">删除观察股票</h2>
-    <p class="community-watch-delete__text">确定把 <b id="communityWatchDeleteName"></b> 从共享观察池删除吗？删除后所有学员都看不到它。</p>
-    <p class="qa-add-dialog__msg" id="communityWatchDeleteMsg" role="alert" hidden></p>
-    <div class="qa-add-dialog__actions">
-      <button type="button" class="acc-btn acc-btn--ghost acc-btn--small" id="communityWatchDeleteCancel">取消</button>
-      <button type="submit" class="acc-btn acc-btn--small community-watch-delete__ok" id="communityWatchDeleteOk">删除</button>
-    </div>
-  </form>
-</dialog>
 
-<div class="community-watch-menu" id="communityWatchMenu" role="menu" aria-label="观察股票操作" hidden>
-  <div class="community-watch-menu__head" id="communityWatchMenuHead"></div>
-  <button type="button" class="community-watch-menu__item" data-watch-act="chart" role="menuitem">查看走势</button>
-  <button type="button" class="community-watch-menu__item" data-watch-act="discuss" role="menuitem">查看讨论</button>
-  <button type="button" class="community-watch-menu__item" data-watch-act="edit" role="menuitem">编辑备注</button>
-  <button type="button" class="community-watch-menu__item community-watch-menu__item--danger" data-watch-act="delete" role="menuitem">删除</button>
+<!-- 均线编辑浮层 -->
+<div class="pop" id="maPop" hidden>
+  <div class="pop__head"><b id="maPopTitle">MA5</b><span>选择周期</span></div>
+  <div class="pop__chips" id="maChips"></div>
+  <div class="pop__color-wrap" id="maColorWrap" hidden>
+    <div class="pop__label">颜色</div>
+    <div class="pop__colors" id="maColors"></div>
+  </div>
+  <div class="pop__custom">
+    <input type="text" inputmode="numeric" enterkeyhint="done" id="maCustom" placeholder="自定义周期" maxlength="3" autocomplete="off">
+    <button type="button" id="maApply">应用</button>
+  </div>
+  <button type="button" class="pop__hide" id="maHide">隐藏这条均线</button>
+  <button type="button" class="pop__danger" id="maDelete">删除这条均线</button>
+  <p class="pop__tip">右键 K 线上的均线也可以删除</p>
 </div>
 
-<!-- 与「中线临界点」个股双击后的走势弹窗同款：周期 + MA + MACD，复用 stocks.css 与同一套画法 -->
-<div id="stkDetailModal" class="stk-detail" role="dialog" aria-modal="true" aria-labelledby="stkDetailTitle" hidden>
-  <div class="stk-detail__card is-chart-only">
-    <div class="stk-detail__head">
-      <div class="stk-detail__titles">
-        <h2 id="stkDetailTitle">个股走势</h2>
-      </div>
-      <div class="stk-detail__periods" id="stkDetailPeriods" role="group" aria-label="走势图周期">
-        <button type="button" data-period="5">5 分钟</button>
-        <button type="button" data-period="15">15 分钟</button>
-        <button type="button" data-period="30">30 分钟</button>
-        <button type="button" data-period="60">1 小时</button>
-        <button type="button" data-period="d" class="is-on">日线</button>
-        <button type="button" data-period="w">周线</button>
-        <span id="stkDetailLegend" class="stk-detail__legend"></span>
-        <span id="stkDetailQuote" class="stk-detail__quote" hidden></span>
-        <span class="stk-detail__hint">不复权</span>
-      </div>
-      <button id="stkDetailClose" class="stk-iconbtn" type="button" aria-label="关闭">✕</button>
+<!-- 周期折叠 / 常用周期设置 -->
+<div class="ctx tf-more" id="tfMore" hidden></div>
+<!-- 图表右键菜单 -->
+<div class="ctx" id="ctxMenu" hidden></div>
+<div class="ctx line-ctx" id="lineMenu" hidden></div>
+<!-- 力度对比：趋势力度（面积）/ 平均力度 -->
+<div class="ctx force-pop" id="forcePop" hidden></div>
+<!-- 走势图背景：素白 / 墨黑 / 米黄 -->
+<div class="ctx bg-pop" id="bgPop" role="menu" aria-label="走势图背景" hidden></div>
+
+<!-- 直线的价位 / 可见周期 -->
+<div class="modal" id="lineDlg" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="lineDlgTitle">
+    <h2 id="lineDlgTitle">输入价位</h2>
+    <p id="lineDlgHint"></p>
+    <div class="line-dlg__field" id="lineDlgField">
+      <input id="lineDlgInput" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="价位">
     </div>
-
-    <div id="stkDetailLoading" class="stk-detail__loading" hidden>加载中…</div>
-
-    <div class="stk-detail__chartwrap">
-      <canvas id="stkDetailChart"></canvas>
-      <div id="stkDetailChartState" class="stk-detail__state">加载中…</div>
-      <button id="stkDetailPrev" class="stk-detail__nav stk-detail__nav--prev" type="button" aria-label="上一只个股" title="上一只">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
-      </button>
-      <button id="stkDetailNext" class="stk-detail__nav stk-detail__nav--next" type="button" aria-label="下一只个股" title="下一只">
-        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
-      </button>
+    <div class="line-dlg__field line-dlg__note" id="lineDlgNoteWrap">
+      <input id="lineDlgNote" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="备注（可选，只保存，不显示在图上）" aria-label="备注">
+    </div>
+    <div class="line-dlg__tfs" id="lineDlgTfs" hidden></div>
+    <div class="line-dlg__quick" id="lineDlgQuick" hidden>
+      <button type="button" class="line-dlg__quickbtn" data-tfq="all">全部</button>
+      <button type="button" class="line-dlg__quickbtn" data-tfq="cur">仅当前</button>
+    </div>
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="lineDlgCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="lineDlgOk">确定</button>
     </div>
   </div>
 </div>
 
+<!-- 自动直线：BTC / 上证指数，输入斜率 k -->
+<div class="modal" id="autoLineDlg" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="autoLineTitle">
+    <h2 id="autoLineTitle">自动直线</h2>
+    <div class="line-dlg__field">
+      <input id="autoLineInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="输入斜率 k，例如 11/32" aria-label="斜率 k">
+    </div>
+    <div class="modal__err" id="autoLineErr"></div>
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="autoLineCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="autoLineOk">添加直线</button>
+    </div>
+  </div>
+</div>
+
+<!-- 登录：账号由管理员统一开通，这里只有登录，不提供注册。
+     点右上角头像进入「个人账户」页，登录 / 改密码 / 换头像 / 绑定邮箱 / 消息都在那里。 -->
+<div class="modal" id="authModal" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <h2 id="authTitle">登录账户</h2>
+    <p>用管理员为你开通的姓名和密码登录，手机和电脑上的模拟账户就是同一份。账号由管理员统一开通，本站不开放注册。</p>
+
+    <div class="order" style="padding:14px 0 0">
+      <label class="field">
+        <span>姓名（用户名）</span>
+        <input type="text" id="aUser" placeholder="管理员登记的姓名" autocomplete="username" autocapitalize="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" id="aPass" placeholder="首次登录为手机号后六位" autocomplete="current-password" maxlength="64">
+      </label>
+      <button type="button" class="linkbtn linkbtn--left" id="btnForgot">忘记密码？去个人账户用绑定手机号重设</button>
+      <div class="modal__err" id="authErr"></div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="authCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="authSubmit">登录</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 绑定邮箱 / 找回密码（邮箱验证码走云开发验证码服务） -->
+<div class="modal" id="emailModal" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="emailTitle">
+    <h2 id="emailTitle">绑定邮箱</h2>
+    <p id="emailIntro">绑定后可以用邮箱验证码重置密码，忘了密码不至于找不回来。</p>
+
+    <div class="order" style="padding:14px 0 0">
+      <label class="field">
+        <span>邮箱</span>
+        <input type="email" id="eEmail" placeholder="you@example.com" autocomplete="email" maxlength="120">
+      </label>
+
+      <div class="field">
+        <span>邮箱验证码 <em id="eHint">先填邮箱</em></span>
+        <div class="codeRow">
+          <input type="text" inputmode="numeric" id="eCode" placeholder="6 位验证码" autocomplete="one-time-code" maxlength="8">
+          <button type="button" class="btn btn--ghost btn--code" id="eSend">获取验证码</button>
+        </div>
+      </div>
+
+      <label class="field" id="ePwdField" hidden>
+        <span>新密码</span>
+        <input type="password" id="eNewPwd" placeholder="至少 6 位" autocomplete="new-password">
+      </label>
+
+      <div class="modal__err" id="eErr"></div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="eCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="eSubmit">绑定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 重置资金：默认 10 万，可自定义金额 -->
+<div class="modal" id="resetModal" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <h2 id="resetTitle">重置资金</h2>
+    <p>现金回到指定额度，清空持仓和挂单；历史成交、总单数和胜率保留。</p>
+
+    <div class="order" style="padding:14px 0 0">
+      <label class="field">
+        <span>重置金额</span>
+        <input type="text" inputmode="decimal" id="resetAmount" value="100000" placeholder="100000" autocomplete="off">
+      </label>
+      <div class="pct reset-quick" id="resetQuick">
+        <button type="button" data-amount="10000">1 万</button>
+        <button type="button" data-amount="50000">5 万</button>
+        <button type="button" data-amount="100000">10 万</button>
+        <button type="button" data-amount="200000">20 万</button>
+        <button type="button" data-amount="500000">50 万</button>
+      </div>
+      <div class="modal__err" id="resetErr"></div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="resetCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="resetSubmit">确认重置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 一键清仓确认：替换浏览器原生 confirm，沿用站点的米黄纸面弹窗 -->
+<div class="modal" id="flattenModal" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="flattenTitle">
+    <h2 id="flattenTitle">一键清仓</h2>
+    <p id="flattenIntro">按当前价平掉全部持仓。</p>
+    <p class="flatten-note">按当前价结算盈亏并记入历史，不会重置资金。</p>
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="flattenCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="flattenOk">确认清仓</button>
+    </div>
+  </div>
+</div>
+
+<!-- 我的名字：注释 / 提问 / 回复的署名 -->
+<div class="modal" id="nameModal" hidden>
+  <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+    <h2 id="nameTitle">我的名字</h2>
+    <p>这个名字会显示在你发表的注释、提问和回复上；改完旧内容也会一起换成新名字。</p>
+
+    <div class="order" style="padding:14px 0 0">
+      <label class="field">
+        <span>我的名字</span>
+        <input type="text" id="displayNameInput" maxlength="20" placeholder="输入中文名字" autocomplete="nickname">
+      </label>
+      <div class="modal__err" id="nameErr"></div>
+    </div>
+
+    <div class="modal__actions">
+      <button type="button" class="btn btn--ghost" id="nameCancel">取消</button>
+      <button type="button" class="btn btn--primary" id="nameSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 手机：右下角固定自选按钮，点开浮出自选面板。放在 page-track 外面，fixed 才不被 transform 限制。 -->
+<button type="button" class="watch-fab" id="watchFab" aria-label="自选" title="自选">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>
+</button>
+
+<!-- 搜索面板：从自选条左侧弹出，Crypto / A股 两个 tab，整体走站点的米黄纸面风格。
+     放在 page-track 外面，position: fixed 才不会被轨道的 transform 关在轨道里。 -->
+<div class="sympanel-backdrop" id="symBackdrop" hidden></div>
+<div class="sympanel" id="symPanel" hidden role="dialog" aria-modal="true" aria-label="搜索标的">
+  <div class="sympanel__head">
+    <div class="sympanel__tabs" id="symTabs" role="tablist" aria-label="标的类型">
+      <button type="button" class="sympanel__tab is-on" data-tab="stock" role="tab" aria-selected="true">A股</button>
+      <button type="button" class="sympanel__tab" data-tab="hk" role="tab" aria-selected="false">港股</button>
+      <button type="button" class="sympanel__tab" data-tab="us" role="tab" aria-selected="false">美股</button>
+      <button type="button" class="sympanel__tab" data-tab="crypto" role="tab" aria-selected="false">Crypto</button>
+    </div>
+    <button type="button" class="sympanel__close" id="symClose" aria-label="关闭搜索">×</button>
+  </div>
+
+  <div class="sympanel__search">
+    <svg class="sympanel__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input type="search" id="symInput" placeholder="搜索币种，看走势 / 加自选" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜索标的">
+  </div>
+
+  <div class="symsearch__list" id="symList" role="listbox"></div>
+</div>
+
+<script src="{{REL}}assets/js/lightweight-charts.standalone.production.js?v={{ASSET_VER}}"></script>
+<script src="{{REL}}assets/js/trade.js?v={{ASSET_VER}}"></script>
 <script>
-  window.ACCOUNT_CFG = { api: "{{API_URL}}", key: "{{API_KEY}}", rel: "{{REL}}" };
+  TradePage.start({
+    api: "{{API_URL}}",
+    key: "{{API_KEY}}",
+    rel: "{{REL}}",
+    // 大正藏经页的内容指纹：只改 HTML 文案时 ASSET_VER 不会变，
+    // 这里单独给 app iframe 换 URL，免得用户还看到缓存里的旧页面。
+    appVer: "{{APP_VER}}",
+    // 自建行情反代（site.config.json → market），留空就是直连交易所
+    restBase: "{{MARKET_REST}}",
+    wsBase: "{{MARKET_WS}}"
+  });
 </script>
-<script src="{{REL}}assets/js/qrcode.min.js?v={{ASSET_VER}}"></script>
-<script src="{{REL}}assets/js/account-common.js?v={{ASSET_VER}}"></script>
-<script src="{{REL}}assets/js/qa-common.js?v={{ASSET_VER}}"></script>
-<script src="{{REL}}assets/js/questions.js?v={{ASSET_VER}}"></script>
-<script src="{{REL}}assets/js/community-stock-chart.js?v={{ASSET_VER}}"></script>
-<script src="{{REL}}assets/js/community-watch.js?v={{ASSET_VER}}"></script>
 </body>
 </html>

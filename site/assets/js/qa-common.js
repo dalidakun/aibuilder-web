@@ -1048,7 +1048,7 @@
       var nowSort = new URLSearchParams(window.location.search).get('sort');
       if (nowSort === 'hot' || nowSort === 'latest') sort = '&sort=' + nowSort;
     } catch (e) {}
-    return (C.CFG.rel || '') + 'questions/index.html?' +
+    return (C.CFG.rel || '') + 'index.html?' +
       (type === 'stock' ? 'stock=' : 'topic=') + encodeURIComponent(name) + sort;
   }
 

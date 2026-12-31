@@ -351,7 +351,7 @@
       return;
     }
     if (S.next === 'questions' || S.next === 'ask') {
-      window.location.href = (C.CFG.rel || '') + 'questions/index.html' +
+      window.location.href = (C.CFG.rel || '') + 'index.html' +
         (S.next === 'ask' ? '#ask' : '');
       return;
     }
@@ -371,7 +371,7 @@
         ? (C.CFG.rel || '') + 'questions/detail.html?id=' + encodeURIComponent(qid) +
           (/^[A-Za-z0-9_-]{1,64}$/.test(rid) ? '&reply=' + encodeURIComponent(rid) : '') +
           '#replyForm'
-        : (C.CFG.rel || '') + 'questions/index.html';
+        : (C.CFG.rel || '') + 'index.html';
       return;
     }
     S.next = '';
@@ -943,7 +943,7 @@
     try {
       sessionStorage.setItem('huideng.pendingChanMsg', JSON.stringify(item));
     } catch (e) {}
-    window.location.href = (C.CFG.rel || '') + 'index.html#chan';
+    window.location.href = (C.CFG.rel || '') + 'questions/index.html#chan';
   }
 
   // ---------------------------------------------------------------- 我的帖子

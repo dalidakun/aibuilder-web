@@ -11309,7 +11309,7 @@
         try { url = new URL(a.href, doc.baseURI); } catch (e) { return; }
         if (url.origin !== location.origin) return;
         var path = url.pathname.replace(/\/+$/, '') || '/';
-        if (path === '/' || path === '/index.html' || path === location.pathname) {
+        if (path === location.pathname) {
           ev.preventDefault();
           setPane(0, true);
         }

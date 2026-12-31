@@ -32,7 +32,7 @@
   var TAG_RE = /(\$[^\s#$，。！？,;:!?（）()@\[\]]+)|(#([^\s#，。！？,;:!?（）()]+))/g;
   var BEFORE_RE = /[0-9A-Za-z\u4e00-\u9fa5]/;
   function tagHref(type, name) {
-    return (CFG.rel || '') + 'questions/index.html?' +
+    return (CFG.rel || '') + 'index.html?' +
       (type === 'stock' ? 'stock=' : 'topic=') + encodeURIComponent(name);
   }
   function linkifyTags(root) {

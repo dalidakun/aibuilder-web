@@ -565,11 +565,11 @@ ICON_MASKS = {
 }
 
 SIDE_LINKS = (
-    ("community", "questions/index.html", "缠学社区", ""),
+    ("community", "index.html", "缠学社区", ""),
     # 网课报名开关打开后，由顶部脚本去掉 hidden；独立夹在社区和缠中说禅之间，并做高亮强调。
     ("course", "pages/index.html", "网课报名", " hidden data-nav-course"),
     ("chan", "chan/index.html", "缠中说禅", ""),
-    ("trade", "index.html", "模拟练习", ""),
+    ("trade", "questions/index.html", "模拟练习", ""),
 )
 
 # 选股工具挂在「缠中说禅」二级菜单里；移动端从底部面板进入。
@@ -592,7 +592,7 @@ SIDE_SUBMENUS = {
 # 交易复盘（review/index.html）不再进菜单：它现在挂在交易练习页右下角按钮上，
 # 单独打开时高亮「交易练习」。
 NAV_CURRENT = {
-    "index.html": "trade",
+    "index.html": "community",
     "review/index.html": "trade",
     "chan/index.html": "chan",
     "pages/index.html": "course",
@@ -601,7 +601,7 @@ NAV_CURRENT = {
     "stocks/short/index.html": "chan",
     "stocks/compare/index.html": "chan",
     "stocks/sector/index.html": "chan",
-    "questions/index.html": "community",
+    "questions/index.html": "trade",
     "questions/detail.html": "community",
     "questions/user.html": "community",
 }
@@ -1210,7 +1210,7 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
 </div>"""
 
     brand = (
-        f'<a class="topnav__brand topnav__brand--site" href="{rel}questions/index.html" '
+        f'<a class="topnav__brand topnav__brand--site" href="{rel}index.html" '
         f'aria-label="进入缠学社区" title="缠学社区">'
         f'<img class="topnav__logo" src="{rel}assets/site-logo.png?v={common.get("SITE_LOGO_VER", "")}" '
         f'alt="缠学社"></a>'
@@ -1406,7 +1406,8 @@ PWA_ICON_PADDING = 0.04
 # 认为整站可安装。路径一律写相对形式：dist 会同时部署到域名根目录和 /huideng
 # 子目录，相对路径在两处都指向自己那一份，不用为两个地址各生成一套。
 PWA_SHORTCUTS = (
-    ("模拟练习", "./index.html"),
+    ("缠学社区", "./index.html"),
+    ("模拟练习", "./questions/index.html"),
     ("缠中说禅", "./chan/index.html"),
     ("选股工具", "./stocks/index.html"),
     ("大正藏经", "./app/index.html"),
@@ -1482,7 +1483,7 @@ def pwa_manifest(config: dict, icon_ver: str) -> dict:
         "lang": "zh-CN",
         # 安装到桌面 / 手机主屏幕后，双击图标默认打开顶部一级菜单第一项「缠学社区」。
         # id 保持 ./index.html，已有安装的 PWA 身份不变，只更新启动页。
-        "start_url": "./questions/index.html",
+        "start_url": "./index.html",
         "scope": "./",
         "display": "standalone",
         # 用 Edge 默认的标准标题栏（应用名 + 最小化 / 最大化 / 关闭）。
@@ -1847,7 +1848,7 @@ def build(args: argparse.Namespace) -> pathlib.Path:
         # 右上角统一走 ACCOUNT_LINK（render_side 里按 rel 生成），不再有头像下拉菜单。
         extra = ""
         page["SITE_NAV"] = render_side(
-            common, rel, nav_key, extra=extra, views=rel_path.as_posix() == "index.html", sub=nav_sub
+            common, rel, nav_key, extra=extra, views=rel_path.as_posix() == "questions/index.html", sub=nav_sub
         )
 
         out = src.read_text(encoding="utf-8")
