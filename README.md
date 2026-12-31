@@ -22,7 +22,7 @@
 | `site/pages/admin.html`、`site/assets/admin.css`、`site/assets/js/admin.js` | 「网课报名管理」页（`/pages/admin.html`，仅 randeng 管理员可用）：复用网页账户登录态查看报名名单，支持搜索、修改报名状态和导出 CSV；报名列表「操作」下拉新增「加入成员」：选择后按报名时的姓名 / 手机号自动创建成员账号（同名自动加数字后缀，同手机号已是成员则不重复开户），成员管理列表自动出现，服务期限为加入当天（北京时间）起 1 年，同时把这条报名状态改成已付费（列表左侧「待处理」变「已付费」、统计数字同步变化）；将报名状态设为“已付费”时，会按手机号给对应成员账号自动写入一年服务期限（已有未到期的手续期限不覆盖）；全局「报名开关」（`courseRegistration/global`，未设置时默认开启）已移到管理员个人账户的「个人资料」面板；不再有期次切换、截止日期和推荐人统计页；报名名单额外显示推荐人姓名、推荐人手机号和「上课场次」，支持按推荐人 / 场次名搜索，CSV 增加上课场次列；上方「上课场次」卡显示各场次已付费人数、进度和开课日期（只统计已付费；没选场次的旧报名可在名单里下拉指定 / 修改场次，未指定前不计入场次人数）；接口 `tradeCourseAdminList` / `tradeCourseAdminRegistration` / `tradeCourseAdminStatus` / `tradeCourseAdminSession` / `tradeCourseAdminJoinMember` / `tradeCourseAdminDelete` |
 | `site/assets/data/stock-boards.json` | 行业板块静态目录（320 个原始板块，带 `sub` 的 881xxx 表示可下钻到列出的三级行业；无 Key 时兜底） |
 | `site/community.template.html` + `site/data/communities.json` | 20 个栏目邀请页（构建时生成 20 页） |
-| `site/chan.template.html` + `site/data/chan-lessons.json` | 缠论读书会（108 课），左上角「下载 108 课 PDF」按钮（整本 327 页 PDF，含插图/目录/书签），右上角整屏教学白板 |
+| `site/chan.template.html` + `site/data/chan-lessons.json` | 缠论读书会（108 课），左上角下载图标（整本 327 页 PDF，含插图/目录/书签），右上角整屏教学白板 |
 | `site/legal.template.html` + `site/data/legal/*.md` | 隐私政策 / 用户协议 |
 | `site/site.config.json` | 站点配置：域名、备案号、下载路径、云环境、接口凭证、导航 |
 | `site/account/`、`site/assets/account.css`、`site/assets/js/account*.js` | 个人账户页（`/account/`）：所有页面右上角头像的入口，登录 / 改密 / 换头像 / 绑定邮箱 / 读书会消息 / 退出 / 安装到桌面都在这里；「大正藏经」链接紧挨在「退出登录」上面，点击独立页面打开；「缠学社区」「模拟练习」只在顶部菜单，不在个人账户重复；`/account/admin.html` 是管理员用的「成员管理」；管理员在「个人资料」面板还可切换网课报名开关。详见 `docs/个人账户.md` |
