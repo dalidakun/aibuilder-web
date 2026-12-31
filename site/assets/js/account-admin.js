@@ -29,6 +29,7 @@
   var ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.4-10.4a2.12 2.12 0 0 0-3-3L5 17v3Z"/><path d="m14.6 6.6 2.8 2.8"/></svg>';
   var ICON_RESET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L4 8"/><path d="M4 3.8V8h4.2"/></svg>';
   var ICON_POWER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.5a8 8 0 1 0 11.2 0"/></svg>';
+  var ICON_INFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6h.01"/></svg>';
 
   function iconButton(icon, label, cls, act) {
     var button = h('button', cls || '');
@@ -136,17 +137,11 @@
     box.appendChild(stat('已停用', disabled));
   }
 
-  function metaItem(label, value) {
-    var span = h('span', '', label + ' ');
-    span.appendChild(h('b', '', value == null || value === '' ? '—' : String(value)));
-    return span;
-  }
-
   function closeReferralPopovers() {
     Array.prototype.forEach.call(document.querySelectorAll('.admin-member__referral-pop'), function (pop) {
       pop.hidden = true;
     });
-    Array.prototype.forEach.call(document.querySelectorAll('.admin-member__referral-btn'), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-member__referral-btn, .admin-member__info-btn'), function (btn) {
       btn.setAttribute('aria-expanded', 'false');
     });
   }
@@ -208,6 +203,41 @@
       ul.appendChild(li);
     });
     pop.appendChild(ul);
+    wrap.appendChild(btn);
+    wrap.appendChild(pop);
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      toggleReferralPopover(btn, pop);
+    });
+    return wrap;
+  }
+
+  /** 推荐人信息：不直接铺在卡片上，收进编辑按钮旁边的 ⓘ 图标弹层里。 */
+  function referrerInfoPopover(m) {
+    var wrap = h('div', 'admin-member__info-menu');
+    var popId = 'memberReferrerPop-' + String(m.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    var btn = iconButton(ICON_INFO, '推荐人信息', 'admin-member__info-btn', 'referrer-info');
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', popId);
+    btn.title = '查看推荐人信息';
+
+    var pop = h('div', 'admin-member__referral-pop admin-member__info-pop');
+    pop.id = popId;
+    pop.hidden = true;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', '推荐人信息');
+    var head = h('div', 'admin-member__referral-pop-head');
+    head.appendChild(h('span', '', '推荐人信息'));
+    pop.appendChild(head);
+    var rows = h('div', 'admin-member__info-rows');
+    [['推荐人', m.referrerName], ['推荐人手机', m.referrerPhone]].forEach(function (pair) {
+      var row = h('div', 'admin-member__info-row');
+      row.appendChild(h('span', '', pair[0]));
+      row.appendChild(h('strong', '', pair[1] || '—'));
+      rows.appendChild(row);
+    });
+    pop.appendChild(rows);
     wrap.appendChild(btn);
     wrap.appendChild(pop);
     btn.addEventListener('click', function (e) {
@@ -355,6 +385,7 @@
       var toggle = iconButton(ICON_POWER, toggleLabel, m.disabled ? '' : 'is-danger', 'toggle');
       toggle.addEventListener('click', function () { toggleDisabled(m); });
       if (Array.isArray(m.referrals) && m.referrals.length) acts.appendChild(referralPopover(m));
+      if (m.referrerName || m.referrerPhone) acts.appendChild(referrerInfoPopover(m));
       acts.appendChild(edit);
       acts.appendChild(reset);
       acts.appendChild(toggle);
@@ -367,13 +398,6 @@
     if (m.disabled) tags.appendChild(h('span', 'acc-tag', '已停用'));
     head.appendChild(tags);
     card.appendChild(head);
-
-    if (m.referrerName || m.referrerPhone) {
-      var meta = h('div', 'admin-member__meta');
-      meta.appendChild(metaItem('推荐人', m.referrerName || '—'));
-      meta.appendChild(metaItem('推荐人手机', m.referrerPhone || '—'));
-      card.appendChild(meta);
-    }
 
     if (S.editing === m.uid) {
       card.appendChild(editNode(m));
@@ -614,7 +638,8 @@
     on('bulkDisableBtn', 'click', function () { bulkSetDisabled(true); });
     on('bulkExpiryBtn', 'click', bulkSetExpiry);
     document.addEventListener('click', function (e) {
-      if (e.target && e.target.closest && e.target.closest('.admin-member__referral-menu')) return;
+      if (e.target && e.target.closest &&
+        (e.target.closest('.admin-member__referral-menu') || e.target.closest('.admin-member__info-menu'))) return;
       closeReferralPopovers();
     });
     document.addEventListener('keydown', function (e) {

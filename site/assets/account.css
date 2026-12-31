@@ -1423,24 +1423,55 @@ html.page-account-admin-doc::-webkit-scrollbar {
   font-weight: 500;
 }
 
-.admin-member__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 16px;
-  margin-top: 4px;
-  color: var(--text-sec);
-  font-size: 13px;
-}
-
-.admin-member__meta span b {
-  color: var(--text);
-  font-weight: 500;
-}
-
 .admin-member__referral-menu {
   position: relative;
   display: inline-flex;
   align-items: center;
+}
+
+.admin-member__info-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.admin-member__info-rows {
+  display: grid;
+  margin-top: 7px;
+}
+
+.admin-member__info-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.admin-member__info-row:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+
+.admin-member__info-row:last-child {
+  padding-bottom: 0;
+}
+
+.admin-member__info-row span {
+  color: var(--text-hint);
+  white-space: nowrap;
+}
+
+.admin-member__info-row strong {
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-member__acts .admin-member__referral-btn {
@@ -1594,6 +1625,11 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .admin-member__acts button:hover {
+  background: var(--tint-bg);
+  color: var(--text);
+}
+
+.admin-member__acts button[aria-expanded="true"] {
   background: var(--tint-bg);
   color: var(--text);
 }
