@@ -168,6 +168,15 @@ function expectFail(res, code) {
   return res;
 }
 
+function bjTodayKey() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function oneYearAfterKey(key) {
+  const [y, m, d] = String(key).split("-").map(Number);
+  return new Date(Date.UTC(y + 1, m - 1, d)).toISOString().slice(0, 10);
+}
+
 async function main() {
   const users = db.collection("userAccounts");
   const salt = "owner-salt";
@@ -290,6 +299,12 @@ async function main() {
   const paidMember = membersAfterPaid.members.find((m) => m.uid === memberUid);
   assert.ok(paidMember && /^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceExpiresOn), "已付费后自动写入服务期限");
   assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(paidMember.serviceStartedOn), "已付费后自动写入服务期限起始日");
+  assert.strictEqual(paidMember.serviceStartedOn, bjTodayKey(), "已付费后从当天起算服务期限");
+  assert.strictEqual(
+    paidMember.serviceExpiresOn,
+    oneYearAfterKey(bjTodayKey()),
+    "直接选已付费：服务期限为 1 年"
+  );
   assert.strictEqual(paidMember.referrerName, "李老师", "成员管理显示推荐人姓名");
   assert.strictEqual(paidMember.referrerPhone, "13700137000", "成员管理显示推荐人手机号");
   assert.strictEqual(
@@ -729,7 +744,7 @@ async function main() {
   assert.strictEqual(afterReset.resets[0].amount, 50000);
   assert.ok(afterReset.resets[0].at > 0);
 
-  // 报名列表「操作 → 加入成员」：自动成为成员，服务期限 = 加入当天（北京时间）+ 7 天。
+  // 报名列表「操作 → 加入成员」：自动成为成员并标为已付费，服务期限 = 加入当天（北京时间）+ 1 年。
   const joinPhone = "13800009999";
   const joinSignup = await db.collection("courseSignups").add({
     name: "新成员甲", phone: joinPhone, referrerName: "李老师", referrerPhone: "13700137000",
@@ -748,11 +763,9 @@ async function main() {
   assert.ok(joined.member.uid);
   const joinNow = new Date(Date.now() + 8 * 3600 * 1000);
   const expectedJoinStart = joinNow.toISOString().slice(0, 10);
-  const expectedJoinEnd = new Date(
-    Date.UTC(joinNow.getUTCFullYear(), joinNow.getUTCMonth(), joinNow.getUTCDate() + 7)
-  ).toISOString().slice(0, 10);
+  const expectedJoinEnd = oneYearAfterKey(expectedJoinStart);
   assert.strictEqual(joined.serviceStartedOn, expectedJoinStart, "服务期限从加入当天开始");
-  assert.strictEqual(joined.serviceExpiresOn, expectedJoinEnd, "服务期限截止 = 加入当天 + 7 天");
+  assert.strictEqual(joined.serviceExpiresOn, expectedJoinEnd, "服务期限截止 = 加入当天 + 1 年");
   assert.strictEqual(joined.member.serviceStartedOn, expectedJoinStart);
   assert.strictEqual(joined.member.serviceExpiresOn, expectedJoinEnd);
   assert.strictEqual(joined.status, "paid", "选择加入成员后这条报名变成已付费");

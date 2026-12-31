@@ -1412,14 +1412,6 @@ module.exports = function createTrade(deps) {
     return d.toISOString().slice(0, 10);
   }
 
-  /** YYYY-MM-DD 日期加 N 天（按 UTC 折算，避开夏令时）。 */
-  function addDaysToDateKey(value, days) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
-    if (!m) return "";
-    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (Number(days) || 0)));
-    return d.toISOString().slice(0, 10);
-  }
-
   function dateKeyFromMs(ms) {
     const n = Number(ms) || Date.now();
     return new Date(n + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -2097,7 +2089,7 @@ module.exports = function createTrade(deps) {
 
   /**
    * 报名列表「加入成员」：按报名里的姓名 / 手机号开一个成员账号（同手机号已有账号就沿用），
-   * 服务期限设为「加入当天起 7 天」。新账号仍用手机号后六位作为初始密码。
+   * 服务期限设为「加入当天起 1 年」。新账号仍用手机号后六位作为初始密码。
    */
   async function adminJoinCourseMember(event, me) {
     const id = String(event.id || "").trim();
@@ -2116,7 +2108,7 @@ module.exports = function createTrade(deps) {
 
     const ts = Date.now();
     const serviceStartedOn = todayKey();
-    const serviceExpiresOn = addDaysToDateKey(serviceStartedOn, 7);
+    const serviceExpiresOn = oneYearAfterDateKey(serviceStartedOn);
     const wasPaid = signup.status === "paid" || signup.status === "confirmed";
 
     // 「加入成员」也把这条报名当作已处理：状态从待处理 / 已取消改成已付费（同步更新左侧统计）。
@@ -2144,7 +2136,7 @@ module.exports = function createTrade(deps) {
           serviceExpiresOn: String(existingByPhone.serviceExpiresOn || ""),
         });
       }
-      // 同手机号已有非成员账号：直接设为成员并写 7 天服务期限。
+      // 同手机号已有非成员账号：直接设为成员并写 1 年服务期限。
       await db.collection("userAccounts").doc(existingByPhone._id).update({
         member: true,
         serviceStartedOn,
@@ -2634,7 +2626,7 @@ module.exports = function createTrade(deps) {
         return ok({ id, status });
       }
 
-      // 报名列表「加入成员」：自动成为成员，服务期限从加入当天起 7 天。
+      // 报名列表「加入成员」：自动成为成员，服务期限从加入当天起 1 年（同时把报名标为已付费）。
       if (action === "tradeCourseAdminJoinMember") {
         if (!(await isCourseAdmin(me))) return fail("forbidden");
         return await adminJoinCourseMember(event, me);

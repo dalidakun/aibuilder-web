@@ -424,7 +424,7 @@
     })[code] || (code || '未知错误');
   }
 
-  /** 报名列表「操作 → 加入成员」：服务端开成员账号并写入 7 天服务期限。 */
+  /** 报名列表「操作 → 加入成员」：服务端开成员账号，并把报名标为已付费（服务期限 1 年）。 */
   function joinMember(id, old, sel) {
     sel.disabled = true;
     setMsg('正在加入成员…', '');
@@ -444,7 +444,7 @@
       }
       return loadList().then(function () {
         setMsg('已把「' + (member.username || '') + '」加入成员，服务期限至 ' +
-          (res.serviceExpiresOn || member.serviceExpiresOn || '—') + '（7 天）', 'ok');
+          (res.serviceExpiresOn || member.serviceExpiresOn || '—') + '（1 年）', 'ok');
       });
     }, function () {
       sel.disabled = false;
