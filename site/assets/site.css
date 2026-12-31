@@ -1773,32 +1773,32 @@ a:hover {
   display: none !important;
 }
 
-/* 网课报名独立入口（报名开关打开后才显示）：默认就用悬停 / 当前页时的加深绿底，
-   看起来像已经被触发，不用等 hover 或点进报名页才突出；无边框 / 阴影 / 动画。 */
+/* 网课报名独立入口（报名开关打开后才显示）：默认就是实心绿胶囊 + 金色图标，
+   看起来像已经被选中 / 触发，不用等 hover 或点进报名页才突出；无动画。 */
 .topnav__item--course {
   height: 30px;
   padding: 0 11px;
   border: 0;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.16);
-  color: var(--accent-deep);
+  background: var(--accent);
+  color: #FFF8E8;
   font-weight: 700;
-  box-shadow: none;
+  box-shadow: 0 2px 8px rgba(36, 69, 43, 0.22);
   text-decoration: none;
 }
 
 .topnav__item--course .topnav__ico {
-  color: var(--accent);
+  color: #F2CE7C;
 }
 
 .topnav__item--course:hover,
 .topnav__item--course.is-on,
 .topnav__item--course[aria-current="page"] {
-  background: rgba(48, 92, 56, 0.16);
-  color: var(--accent-deep);
+  background: var(--accent-deep);
+  color: #FFFDF4;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: none;
+  box-shadow: 0 4px 12px rgba(36, 69, 43, 0.28);
 }
 
 .topnav__ico {
@@ -2159,25 +2159,26 @@ a:hover {
     font-weight: 600;
   }
 
-  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，默认就是触发后的加深绿底。 */
+  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，默认就是实心绿胶囊 + 金色图标。 */
   .bottomnav__item--course {
     flex: 1 1 0;
     margin: 6px 4px;
     border: 0;
     border-radius: 14px;
-    background: rgba(48, 92, 56, 0.16);
-    color: var(--accent-deep);
+    background: var(--accent);
+    color: #FFF8E8;
     font-weight: 700;
-    box-shadow: none;
+    box-shadow: 0 4px 10px rgba(36, 69, 43, 0.24);
   }
 
   .bottomnav__item--course .bottomnav__ico {
-    color: var(--accent);
+    color: #F2CE7C;
   }
 
   .bottomnav__item--course.is-on,
   .bottomnav__item--course[aria-current="page"] {
-    color: var(--accent-deep);
+    background: var(--accent-deep);
+    color: #FFFDF4;
     font-weight: 700;
   }
 
