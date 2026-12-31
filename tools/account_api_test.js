@@ -593,7 +593,10 @@ async function main() {
   assert.strictEqual(zhangsan.phone, "13800138000");
   assert.strictEqual(zhangsan.mustChangePassword, false);
   assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "张" })).total, 1);
-  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "8001" })).total, 1);
+  // 纯数字只按成员本人手机号的后缀匹配；中段数字、推荐人 / 被推荐人的手机号都不再算命中。
+  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "8000" })).total, 1, "手机号后四位找到对应成员");
+  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "8001" })).total, 0, "手机号中段不再当成命中");
+  assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "3001" })).total, 0, "不再命中被推荐学员的手机号");
   assert.strictEqual(expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "zzz" })).total, 0);
 
   // 管理员重置为手机号后六位，并踢掉所有会话
@@ -860,12 +863,17 @@ async function main() {
   assert.strictEqual(ranking.members[secondIndex].referralCount, 1);
   assert.ok(topIndex < secondIndex);
   const rankingFiltered = expectOk(
-    await call("tradeAdminMembers", { token: ownerToken, q: "136000000" })
+    await call("tradeAdminMembers", { token: ownerToken, q: "推荐" })
   );
   assert.deepStrictEqual(
     rankingFiltered.members.map((m) => m.username),
-    ["推荐王", "推荐李"],
+    ["推荐王", longName, "推荐李"],
     "搜索后的成员列表也按推荐人次排行"
+  );
+  assert.deepStrictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken, q: "0001" })).members.map((m) => m.username),
+    ["推荐王"],
+    "手机号后四位只返回手机号后缀匹配的那位学员"
   );
 
   console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存");

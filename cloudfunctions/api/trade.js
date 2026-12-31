@@ -1970,23 +1970,32 @@ module.exports = function createTrade(deps) {
       }
     } catch (e) {}
     const q = String(event.q || "").trim().toLowerCase();
+    const qDigits = q.replace(/\s+/g, "");
     if (q) {
-      rows = rows.filter(
-        (a) => {
-          const signup = signupByPhone[String(a.phone || "")];
-          const referrals = referralsByUid[String(a.uid || "")] || [];
-          return (
-            String(a.username || "").toLowerCase().includes(q) ||
-            String(a.phone || "").includes(q) ||
-            String((signup && signup.referrerName) || "").toLowerCase().includes(q) ||
-            String((signup && signup.referrerPhone) || "").includes(q) ||
-            referrals.some((s) =>
-              String(s.name || "").toLowerCase().includes(q) ||
-              String(s.phone || "").includes(q)
-            )
-          );
-        }
-      );
+      if (/^\d+$/.test(qDigits)) {
+        // 纯数字按本人手机号的后缀精确找：输手机号后四位时只返回这个学员，
+        // 不再顺带命中推荐人 / 被推荐学员的手机号。
+        rows = rows.filter((a) =>
+          String(a.phone || "").replace(/\D+/g, "").endsWith(qDigits)
+        );
+      } else {
+        rows = rows.filter(
+          (a) => {
+            const signup = signupByPhone[String(a.phone || "")];
+            const referrals = referralsByUid[String(a.uid || "")] || [];
+            return (
+              String(a.username || "").toLowerCase().includes(q) ||
+              String(a.phone || "").includes(q) ||
+              String((signup && signup.referrerName) || "").toLowerCase().includes(q) ||
+              String((signup && signup.referrerPhone) || "").includes(q) ||
+              referrals.some((s) =>
+                String(s.name || "").toLowerCase().includes(q) ||
+                String(s.phone || "").includes(q)
+              )
+            );
+          }
+        );
+      }
     }
     const uidMap = await adminUidMap();
     const ranked = rows.map((a) => {
