@@ -1,12 +1,12 @@
 // 网课报名价格与上课场次配置：不再分期，报名随时开放。
-// 累计已付费人数达到门槛后，每多 1 人，新报名价格在上一档基础上上涨 1%；
-// 已提交报名的价格保持不变。
+// 累计已付费人数满 20 人起，每多 1 人，新报名价格在上一档基础上上涨 1%
+// （四舍五入到元）；已提交报名的价格保持不变。
 //
 // 上课场次：每天三场（早上 / 下午 / 晚上），每天 1-2 小时、连续 5 天。
 // 学员报名时选择一个场次；某个场次的已付费人数达到 20 人后，
 // 在达到 20 人那一天的「之后一个星期一」开课（按北京时间算；周一当天报满则顺延到下周一）。
 const COURSE_BASE_PRICE = 500;
-const COURSE_FIRST_THRESHOLD = 40;
+const COURSE_FIRST_THRESHOLD = 20;
 const COURSE_STEP_PEOPLE = 1;
 const COURSE_STEP_RATE = 1.01;
 const COURSE_OPEN_THRESHOLD = 20;
@@ -26,7 +26,7 @@ function coursePriceForCount(count) {
   const n = Math.max(0, Number(count) || 0);
   if (n < COURSE_FIRST_THRESHOLD) return COURSE_BASE_PRICE;
   const steps = 1 + Math.floor((n - COURSE_FIRST_THRESHOLD) / COURSE_STEP_PEOPLE);
-  return Math.round(COURSE_BASE_PRICE * Math.pow(COURSE_STEP_RATE, steps) * 100) / 100;
+  return Math.round(COURSE_BASE_PRICE * Math.pow(COURSE_STEP_RATE, steps));
 }
 
 function courseNextThreshold(count) {
