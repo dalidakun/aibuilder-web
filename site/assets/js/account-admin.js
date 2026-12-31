@@ -266,7 +266,7 @@
     }));
     form.appendChild(field('服务期限起始', 'serviceStartedOn', m.serviceStartedOn || '', { type: 'date' }));
     form.appendChild(field('服务期限截止', 'serviceExpiresOn', m.serviceExpiresOn || '', { type: 'date' }));
-    var serviceHint = h('p', 'account-card__lead', '服务期限默认从标记为已付费起一年，起止日期都可在这里手动调整；留空表示未设置。');
+    var serviceHint = h('p', 'account-card__lead', '服务期限默认从标记为已付费起一年；报名列表「加入成员」添加的成员从加入当天起 7 天。起止日期都可在这里手动调整，留空表示未设置。');
     serviceHint.style.gridColumn = '1 / -1';
     serviceHint.style.marginTop = '0';
     form.appendChild(serviceHint);

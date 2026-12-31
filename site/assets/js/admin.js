@@ -286,7 +286,7 @@
       var options = Object.keys(STATUS).map(function (key) {
         return '<option value="' + key + '"' + (currentStatus === key ? ' selected' : '') +
           '>' + STATUS[key].label + '</option>';
-      }).join('');
+      }).join('') + '<option value="__join_member__">加入成员</option>';
       var badgeCls = st.cls ? ' admin-badge--' + st.cls : '';
       return '<tr data-id="' + esc(s.id) + '">' +
         '<td>' + esc(fmtTime(s.createdAt)) + '</td>' +
@@ -413,6 +413,46 @@
     loginMsg('', '');
   }
 
+  function joinMemberFailText(code) {
+    return ({
+      bad_request: '缺少报名记录',
+      not_found: '报名记录不存在',
+      invalid_phone: '报名的手机号格式不正确',
+      invalid_username: '报名姓名不能用作登录用户名（需至少 2 位中文、字母、数字或下划线）',
+      username_taken: '同名账号太多，请到成员管理手动添加',
+      forbidden: '没有权限执行这个操作',
+    })[code] || (code || '未知错误');
+  }
+
+  /** 报名列表「操作 → 加入成员」：服务端开成员账号并写入 7 天服务期限。 */
+  function joinMember(id, old, sel) {
+    sel.disabled = true;
+    setMsg('正在加入成员…', '');
+    api('tradeCourseAdminJoinMember', { id: id }).then(function (res) {
+      sel.disabled = false;
+      if (!res || !res.ok) {
+        sel.value = old;
+        setMsg('加入成员失败：' + joinMemberFailText(res && res.error), 'err');
+        return;
+      }
+      var member = res.member || {};
+      if (res.alreadyMember) {
+        sel.value = old;
+        setMsg('该手机号已经是成员：' + (member.username || '') +
+          (res.serviceExpiresOn ? '（服务期限至 ' + res.serviceExpiresOn + '）' : ''), 'ok');
+        return;
+      }
+      return loadList().then(function () {
+        setMsg('已把「' + (member.username || '') + '」加入成员，服务期限至 ' +
+          (res.serviceExpiresOn || member.serviceExpiresOn || '—') + '（7 天）', 'ok');
+      });
+    }, function () {
+      sel.disabled = false;
+      sel.value = old;
+      setMsg('网络不稳定，请稍后重试。', 'err');
+    });
+  }
+
   function statusChanged(e) {
     var sel = e.target && e.target.closest ? e.target.closest('[data-status-id]') : null;
     if (!sel) return;
@@ -422,6 +462,12 @@
       if (state.signups[i].id === id) { old = state.signups[i].status || 'pending'; break; }
     }
     var next = sel.value;
+    if (next === '__join_member__') {
+      var oldShown = normalizeStatus(old);
+      sel.value = oldShown;
+      joinMember(id, oldShown, sel);
+      return;
+    }
     setMsg('正在保存状态…', '');
     api('tradeCourseAdminStatus', { id: id, status: next }).then(function (res) {
       if (!res || !res.ok) {

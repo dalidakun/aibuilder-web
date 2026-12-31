@@ -1412,6 +1412,14 @@ module.exports = function createTrade(deps) {
     return d.toISOString().slice(0, 10);
   }
 
+  /** YYYY-MM-DD 日期加 N 天（按 UTC 折算，避开夏令时）。 */
+  function addDaysToDateKey(value, days) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+    if (!m) return "";
+    const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (Number(days) || 0)));
+    return d.toISOString().slice(0, 10);
+  }
+
   function dateKeyFromMs(ms) {
     const n = Number(ms) || Date.now();
     return new Date(n + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -2087,6 +2095,101 @@ module.exports = function createTrade(deps) {
     });
   }
 
+  /**
+   * 报名列表「加入成员」：按报名里的姓名 / 手机号开一个成员账号（同手机号已有账号就沿用），
+   * 服务期限设为「加入当天起 7 天」。新账号仍用手机号后六位作为初始密码。
+   */
+  async function adminJoinCourseMember(event, me) {
+    const id = String(event.id || "").trim();
+    if (!id) return fail("bad_request");
+    let signup = null;
+    try {
+      const d = await db.collection("courseSignups").doc(id).get();
+      signup = d.data && d.data[0];
+    } catch (e) {}
+    if (!signup) return fail("not_found");
+
+    const phone = normalizePhone(signup.phone);
+    if (!phone) return fail("invalid_phone");
+    const baseUsername = deps.normalizeUsername(signup.name || "");
+    if (!baseUsername) return fail("invalid_username");
+
+    const ts = Date.now();
+    const serviceStartedOn = todayKey();
+    const serviceExpiresOn = addDaysToDateKey(serviceStartedOn, 7);
+
+    const existingByPhone = await findAccountByPhone(phone);
+    if (existingByPhone) {
+      if (existingByPhone.member === true) {
+        // 已经是成员：不重复开户，也不覆盖它原来的服务期限。
+        return ok({
+          member: memberView(existingByPhone, await adminUidMap()),
+          alreadyMember: true,
+          serviceStartedOn: String(existingByPhone.serviceStartedOn || ""),
+          serviceExpiresOn: String(existingByPhone.serviceExpiresOn || ""),
+        });
+      }
+      // 同手机号已有非成员账号：直接设为成员并写 7 天服务期限。
+      await db.collection("userAccounts").doc(existingByPhone._id).update({
+        member: true,
+        serviceStartedOn,
+        serviceExpiresOn,
+        updatedAt: ts,
+      });
+      return ok({
+        member: memberView(
+          { ...existingByPhone, member: true, serviceStartedOn, serviceExpiresOn },
+          await adminUidMap()
+        ),
+        alreadyMember: false,
+        serviceStartedOn,
+        serviceExpiresOn,
+      });
+    }
+
+    // 同名账号已存在时自动在姓名后加数字（张伟2、张伟3…），避免「加入成员」失败。
+    let username = baseUsername;
+    let suffix = 2;
+    while (await findAccount(username.toLowerCase())) {
+      if (suffix > 100) return fail("username_taken");
+      username = baseUsername + suffix;
+      suffix += 1;
+    }
+
+    const newUid = "web_" + crypto.randomBytes(14).toString("hex");
+    const salt = crypto.randomBytes(16).toString("hex");
+    const doc = {
+      username,
+      usernameKey: username.toLowerCase(),
+      uid: newUid,
+      phone,
+      phoneKey: phone,
+      phoneBoundAt: ts,
+      salt,
+      passwordHash: deps.hashPassword(phone.slice(-6), salt),
+      hasPassword: true,
+      member: true,
+      mustChangePassword: true,
+      createdByAdmin: true,
+      createdBy: me,
+      serviceStartedOn,
+      serviceExpiresOn,
+      createdAt: ts,
+      updatedAt: ts,
+    };
+    await db.collection("userAccounts").add(doc);
+    try {
+      await getOrCreateAccount(newUid);
+    } catch (e) {}
+    return ok({
+      member: memberView({ ...doc, uid: newUid }, await adminUidMap()),
+      alreadyMember: false,
+      usernameAdjusted: username !== baseUsername,
+      serviceStartedOn,
+      serviceExpiresOn,
+    });
+  }
+
   async function adminUpdateMember(event, me) {
     const uid = String(event.uid || "").trim();
     if (!uid) return fail("bad_request");
@@ -2509,6 +2612,12 @@ module.exports = function createTrade(deps) {
           } catch (e) {}
         }
         return ok({ id, status });
+      }
+
+      // 报名列表「加入成员」：自动成为成员，服务期限从加入当天起 7 天。
+      if (action === "tradeCourseAdminJoinMember") {
+        if (!(await isCourseAdmin(me))) return fail("forbidden");
+        return await adminJoinCourseMember(event, me);
       }
 
       if (action === "tradeCourseAdminDelete") {

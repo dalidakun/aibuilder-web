@@ -729,6 +729,80 @@ async function main() {
   assert.strictEqual(afterReset.resets[0].amount, 50000);
   assert.ok(afterReset.resets[0].at > 0);
 
+  // 报名列表「操作 → 加入成员」：自动成为成员，服务期限 = 加入当天（北京时间）+ 7 天。
+  const joinPhone = "13800009999";
+  const joinSignup = await db.collection("courseSignups").add({
+    name: "新成员甲", phone: joinPhone, referrerName: "李老师", referrerPhone: "13700137000",
+    price: 600, status: "paid", session: "morning", createdAt: Date.now(),
+  });
+  expectFail(await call("tradeCourseAdminJoinMember", { id: joinSignup.id }), "unauthorized");
+  const joined = expectOk(
+    await call("tradeCourseAdminJoinMember", { token: ownerToken, id: joinSignup.id })
+  );
+  assert.strictEqual(joined.alreadyMember, false);
+  assert.strictEqual(joined.member.username, "新成员甲");
+  assert.strictEqual(joined.member.phone, joinPhone);
+  assert.ok(joined.member.uid);
+  const joinNow = new Date(Date.now() + 8 * 3600 * 1000);
+  const expectedJoinStart = joinNow.toISOString().slice(0, 10);
+  const expectedJoinEnd = new Date(
+    Date.UTC(joinNow.getUTCFullYear(), joinNow.getUTCMonth(), joinNow.getUTCDate() + 7)
+  ).toISOString().slice(0, 10);
+  assert.strictEqual(joined.serviceStartedOn, expectedJoinStart, "服务期限从加入当天开始");
+  assert.strictEqual(joined.serviceExpiresOn, expectedJoinEnd, "服务期限截止 = 加入当天 + 7 天");
+  assert.strictEqual(joined.member.serviceStartedOn, expectedJoinStart);
+  assert.strictEqual(joined.member.serviceExpiresOn, expectedJoinEnd);
+
+  // 成员管理列表里自动出现，且带服务期限。
+  const afterJoin = expectOk(await call("tradeAdminMembers", { token: ownerToken })).members;
+  const joinedMember = afterJoin.find((m) => m.username === "新成员甲");
+  assert.ok(joinedMember, "加入成员后成员管理列表自动出现该学员");
+  assert.strictEqual(joinedMember.phone, joinPhone);
+  assert.strictEqual(joinedMember.serviceExpiresOn, expectedJoinEnd);
+  assert.strictEqual(joinedMember.mustChangePassword, true);
+
+  // 新成员可用手机号后六位默认密码登录。
+  const joinLogin = expectOk(
+    await call("tradeLogin", { username: "新成员甲", password: joinPhone.slice(-6) })
+  );
+  assert.strictEqual(joinLogin.uid, joined.member.uid);
+  assert.ok(joinLogin.token);
+  // 普通成员不能调用「加入成员」管理接口。
+  expectFail(
+    await call("tradeCourseAdminJoinMember", { token: joinLogin.token, id: joinSignup.id }),
+    "forbidden"
+  );
+
+  // 再点一次「加入成员」：不重复开户、不覆盖已有服务期限。
+  const joinedAgain = expectOk(
+    await call("tradeCourseAdminJoinMember", { token: ownerToken, id: joinSignup.id })
+  );
+  assert.strictEqual(joinedAgain.alreadyMember, true);
+  assert.strictEqual(joinedAgain.member.uid, joined.member.uid);
+  assert.strictEqual(joinedAgain.serviceExpiresOn, expectedJoinEnd);
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken }))
+      .members.filter((m) => m.phone === joinPhone).length,
+    1,
+    "同一手机号只创建一个成员账号"
+  );
+
+  // 同名账号已存在时自动在姓名后加数字，也能加入成员。
+  const joinSignup2 = await db.collection("courseSignups").add({
+    name: "新成员甲", phone: "13800009998", referrerName: "李老师", referrerPhone: "13700137000",
+    price: 600, status: "paid", createdAt: Date.now() + 1,
+  });
+  const joined2 = expectOk(
+    await call("tradeCourseAdminJoinMember", { token: ownerToken, id: joinSignup2.id })
+  );
+  assert.strictEqual(joined2.member.username, "新成员甲2", "同名账号自动加数字后缀");
+  assert.strictEqual(joined2.usernameAdjusted, true);
+  assert.strictEqual(joined2.serviceExpiresOn, expectedJoinEnd);
+  expectFail(
+    await call("tradeCourseAdminJoinMember", { token: ownerToken, id: "missing" }),
+    "not_found"
+  );
+
   console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存");
 }
 
