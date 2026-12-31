@@ -1,13 +1,14 @@
 // 网课报名价格与上课场次配置：不再分期，报名随时开放。
-// 累计已付费人数达到门槛后，新报名价格按档位上涨；已提交报名的价格保持不变。
+// 累计已付费人数达到门槛后，每多 1 人，新报名价格在上一档基础上上涨 1%；
+// 已提交报名的价格保持不变。
 //
 // 上课场次：每天三场（早上 / 下午 / 晚上），每天 1-2 小时、连续 5 天。
 // 学员报名时选择一个场次；某个场次的已付费人数达到 20 人后，
 // 在达到 20 人那一天的「之后一个星期一」开课（按北京时间算；周一当天报满则顺延到下周一）。
 const COURSE_BASE_PRICE = 500;
 const COURSE_FIRST_THRESHOLD = 40;
-const COURSE_STEP_PEOPLE = 20;
-const COURSE_STEP_RATE = 1.2;
+const COURSE_STEP_PEOPLE = 1;
+const COURSE_STEP_RATE = 1.01;
 const COURSE_OPEN_THRESHOLD = 20;
 // 历史已付费学员继续计入累计人数（原第 1 期的 37 位）。
 const COURSE_STARTING_PAID = 37;

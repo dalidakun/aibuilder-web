@@ -20,6 +20,12 @@ const {
   courseIsPendingStatus,
   courseSessionByKey,
   courseSessionStats,
+  coursePriceForCount,
+  courseNextThreshold,
+  COURSE_BASE_PRICE,
+  COURSE_FIRST_THRESHOLD,
+  COURSE_STEP_PEOPLE,
+  COURSE_STEP_RATE,
 } = require("../cloudfunctions/api/course-config.js");
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -336,6 +342,33 @@ function testConfig() {
   assert.strictEqual(courseIsPendingStatus("paid"), false);
   assert.strictEqual(courseIsPendingStatus("confirmed"), false);
   assert.strictEqual(courseIsPendingStatus("cancelled"), false);
+
+  // 价格：满 40 人起，每增加 1 个已付费报名，新报名价格在上一档基础上上涨 1%。
+  assert.strictEqual(COURSE_BASE_PRICE, 500);
+  assert.strictEqual(COURSE_FIRST_THRESHOLD, 40);
+  assert.strictEqual(COURSE_STEP_PEOPLE, 1, "每增加 1 人涨一档");
+  assert.strictEqual(COURSE_STEP_RATE, 1.01, "每档上涨 1%");
+  assert.strictEqual(coursePriceForCount(0), 500);
+  assert.strictEqual(coursePriceForCount(39), 500, "未满 40 人仍是起始价");
+  assert.strictEqual(coursePriceForCount(40), 505, "第 40 人起 500 × 1.01 = 505");
+  assert.strictEqual(coursePriceForCount(41), 510.05, "41 人：505 × 1.01 = 510.05");
+  assert.strictEqual(coursePriceForCount(48), 546.84);
+  assert.strictEqual(coursePriceForCount(49), 552.31);
+  for (let n = 40; n <= 120; n += 1) {
+    assert.strictEqual(
+      coursePriceForCount(n),
+      Math.round(500 * Math.pow(1.01, n - 39) * 100) / 100,
+      "从 40 人起每多 1 人，价格在上一档基础上多乘 1 次 1.01"
+    );
+  }
+  assert.strictEqual(courseNextThreshold(39), 40);
+  assert.strictEqual(courseNextThreshold(40), 41, "下一档门槛就是当前人数 + 1");
+  assert.strictEqual(courseNextThreshold(48), 49);
+  assert.strictEqual(
+    coursePriceForCount(courseNextThreshold(48)),
+    Math.round(coursePriceForCount(48) * 1.01 * 100) / 100,
+    "下一档价格 = 当前价 × 1.01"
+  );
 }
 
 // ───────────────────────── courseInfo / courseSignup 测试 ─────────────────────────
@@ -361,6 +394,11 @@ async function testCourseApi() {
   assert.strictEqual(res.ok, true);
   assert.strictEqual(res.registrationOpen, true, "报名开关没设置时默认开启");
   assert.strictEqual(res.sessionThreshold, 20);
+  assert.strictEqual(res.price, 500, "空库：累计 37 人，未满 40 人，起始价 500");
+  assert.strictEqual(res.nextThreshold, 40, "下一档门槛：到 40 人");
+  assert.strictEqual(res.nextPrice, 505, "下一档价格：到 40 人时 500 × 1.01 = 505");
+  assert.strictEqual(res.stepPeople, 1, "价格每 1 人一档");
+  assert.strictEqual(res.increasePct, 1, "每档上涨 1%");
   assert.strictEqual(res.sessions.length, 3);
   assert.deepStrictEqual(
     res.sessions.map((s) => [s.key, s.label, s.startTime, s.endTime, s.paidCount, s.filled, s.startDate]),
@@ -390,6 +428,7 @@ async function testCourseApi() {
   assert.ok(first, "报名已保存");
   assert.strictEqual(first.session, "morning", "报名记录保存所选场次");
   assert.strictEqual(first.status, "pending");
+  assert.strictEqual(first.price, 500, "提交报名时按当时报价锁定价格（500）");
 
   // 同一个手机号（即使换个场次）不能重复报名。
   res = await callMain(signupBody(1, "afternoon"));
@@ -457,6 +496,14 @@ async function testCourseApi() {
     COURSE_STARTING_PAID + 22,
     "累计报名人数不分场次：早场 19 + 下午场 3 都要计入"
   );
+  assert.strictEqual(
+    res.price,
+    coursePriceForCount(59),
+    "累计 59 人：满 40 人后每人 +1% → 610.1"
+  );
+  assert.strictEqual(res.price, 610.1);
+  assert.strictEqual(res.nextThreshold, 60, "再增加 1 人到 60 人");
+  assert.strictEqual(res.nextPrice, 616.2, "下一档价格 610.1 × 1.01 = 616.2");
 
   // 早场第 20 人付费（报满）：之后的下一个周一开课。
   const t20 = base + 20 * 60000;
@@ -482,6 +529,13 @@ async function testCourseApi() {
   res = await callMain(signupBody(25, "morning"));
   assert.strictEqual(res.ok, true);
   assert.strictEqual(res.sessions[0].paidCount, 20, "新的待处理报名还不计入已付费");
+  assert.strictEqual(res.cumulative, 60);
+  assert.strictEqual(res.price, 616.2, "累计 60 人：当前报价 616.2");
+  assert.strictEqual(
+    byPhone("13800000025").price,
+    616.2,
+    "新报名按提交当时（60 人）的价格锁价，待处理期间不随涨价变化"
+  );
   const t21 = t20 + 86400000;
   await markPaid("13800000025", t21);
   res = await callMain({ action: "courseInfo" });
@@ -490,6 +544,9 @@ async function testCourseApi() {
   assert.strictEqual(res.paidCount, 24);
   assertCurrentCount(res);
   assert.strictEqual(res.cumulative, COURSE_STARTING_PAID + 24, "第 21 个早场已付费同样计入累计");
+  assert.strictEqual(res.price, 622.36, "累计 61 人：616.2 × 1.01 = 622.36");
+  assert.strictEqual(res.nextThreshold, 62);
+  assert.strictEqual(res.nextPrice, 628.58, "下一档价格 622.36 × 1.01 = 628.58");
 
   // 累计人数不分场次：管理员清空 / 改场次不影响累计人数；
   // 但当前报名人数只看三个场次的已付费合计，没有场次的已付费报名不计入。
@@ -522,6 +579,11 @@ async function testCourseApi() {
   await db.collection("courseRegistration").doc("global").set({ open: true, updatedAt: Date.now() });
   res = await callMain(signupBody(26, "evening"));
   assert.strictEqual(res.ok, true, "重新开启后可以继续报名");
+  assert.strictEqual(
+    byPhone("13800000026").price,
+    622.36,
+    "报名提交时落库的价格跟随当前累计人数的报价（累计 61 人 → 622.36）"
+  );
 }
 
 async function main() {

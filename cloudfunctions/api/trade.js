@@ -2117,12 +2117,27 @@ module.exports = function createTrade(deps) {
     const ts = Date.now();
     const serviceStartedOn = todayKey();
     const serviceExpiresOn = addDaysToDateKey(serviceStartedOn, 7);
+    const wasPaid = signup.status === "paid" || signup.status === "confirmed";
+
+    // 「加入成员」也把这条报名当作已处理：状态从待处理 / 已取消改成已付费（同步更新左侧统计）。
+    async function finishJoin(result) {
+      if (!wasPaid) {
+        await db.collection("courseSignups").doc(id).update({
+          status: "paid",
+          paidAt: ts,
+          updatedAt: ts,
+        });
+        await applyCoursePaidMemberService(signup, ts);
+      }
+      result.status = "paid";
+      return ok(result);
+    }
 
     const existingByPhone = await findAccountByPhone(phone);
     if (existingByPhone) {
       if (existingByPhone.member === true) {
         // 已经是成员：不重复开户，也不覆盖它原来的服务期限。
-        return ok({
+        return await finishJoin({
           member: memberView(existingByPhone, await adminUidMap()),
           alreadyMember: true,
           serviceStartedOn: String(existingByPhone.serviceStartedOn || ""),
@@ -2136,7 +2151,7 @@ module.exports = function createTrade(deps) {
         serviceExpiresOn,
         updatedAt: ts,
       });
-      return ok({
+      return await finishJoin({
         member: memberView(
           { ...existingByPhone, member: true, serviceStartedOn, serviceExpiresOn },
           await adminUidMap()
@@ -2181,13 +2196,30 @@ module.exports = function createTrade(deps) {
     try {
       await getOrCreateAccount(newUid);
     } catch (e) {}
-    return ok({
+    return await finishJoin({
       member: memberView({ ...doc, uid: newUid }, await adminUidMap()),
       alreadyMember: false,
       usernameAdjusted: username !== baseUsername,
       serviceStartedOn,
       serviceExpiresOn,
     });
+  }
+
+  /** 报名被标记为已付费后的统一动作：手机号对应的成员还没有未到期服务时，补一年服务期。 */
+  async function applyCoursePaidMemberService(row, ts) {
+    try {
+      const acc = await findAccountByPhone(row && row.phone);
+      const today = todayKey();
+      const hasActiveService = acc && acc.member === true &&
+        isDateKey(acc.serviceExpiresOn) && acc.serviceExpiresOn >= today;
+      if (acc && acc.member === true && !hasActiveService) {
+        await db.collection("userAccounts").doc(acc._id).update({
+          serviceExpiresOn: oneYearAfterDateKey(today),
+          serviceStartedOn: today,
+          updatedAt: ts,
+        });
+      }
+    } catch (e) {}
   }
 
   async function adminUpdateMember(event, me) {
@@ -2597,19 +2629,7 @@ module.exports = function createTrade(deps) {
         if (status === "paid" && !wasPaid) {
           // 学员被标记为已付费后，按手机号把一年服务期写到对应的成员账号；
           // 已经有未到期的手工期限时不覆盖。
-          try {
-            const acc = await findAccountByPhone(row.phone);
-            const today = todayKey();
-            const hasActiveService = acc && acc.member === true &&
-              isDateKey(acc.serviceExpiresOn) && acc.serviceExpiresOn >= today;
-            if (acc && acc.member === true && !hasActiveService) {
-              await db.collection("userAccounts").doc(acc._id).update({
-                serviceExpiresOn: oneYearAfterDateKey(today),
-                serviceStartedOn: today,
-                updatedAt: ts,
-              });
-            }
-          } catch (e) {}
+          await applyCoursePaidMemberService(row, ts);
         }
         return ok({ id, status });
       }

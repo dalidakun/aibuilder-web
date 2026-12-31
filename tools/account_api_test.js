@@ -733,8 +733,11 @@ async function main() {
   const joinPhone = "13800009999";
   const joinSignup = await db.collection("courseSignups").add({
     name: "新成员甲", phone: joinPhone, referrerName: "李老师", referrerPhone: "13700137000",
-    price: 600, status: "paid", session: "morning", createdAt: Date.now(),
+    price: 600, status: "pending", session: "morning", createdAt: Date.now(),
   });
+  const pendingBeforeJoin = expectOk(
+    await call("tradeCourseAdminList", { token: ownerToken })
+  ).pendingCount;
   expectFail(await call("tradeCourseAdminJoinMember", { id: joinSignup.id }), "unauthorized");
   const joined = expectOk(
     await call("tradeCourseAdminJoinMember", { token: ownerToken, id: joinSignup.id })
@@ -752,6 +755,18 @@ async function main() {
   assert.strictEqual(joined.serviceExpiresOn, expectedJoinEnd, "服务期限截止 = 加入当天 + 7 天");
   assert.strictEqual(joined.member.serviceStartedOn, expectedJoinStart);
   assert.strictEqual(joined.member.serviceExpiresOn, expectedJoinEnd);
+  assert.strictEqual(joined.status, "paid", "选择加入成员后这条报名变成已付费");
+  const listAfterJoin = expectOk(await call("tradeCourseAdminList", { token: ownerToken }));
+  assert.strictEqual(
+    listAfterJoin.signups.find((s) => s.id === joinSignup.id).status,
+    "paid",
+    "报名列表里待处理变成已付费"
+  );
+  assert.strictEqual(
+    listAfterJoin.pendingCount,
+    pendingBeforeJoin - 1,
+    "左侧待处理统计同步少一条"
+  );
 
   // 成员管理列表里自动出现，且带服务期限。
   const afterJoin = expectOk(await call("tradeAdminMembers", { token: ownerToken })).members;
