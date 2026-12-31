@@ -1773,32 +1773,33 @@ a:hover {
   display: none !important;
 }
 
-/* 网课报名独立入口（报名开关打开后才显示）：默认就是实心绿胶囊 + 金色图标，
-   看起来像已经被选中 / 触发，不用等 hover 或点进报名页才突出；无动画。 */
+/* 网课报名独立入口（报名开关打开后才显示）：不加胶囊底、不加阴影，只用绿色文字 / 图标。 */
 .topnav__item--course {
-  height: 30px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #FFF8E8;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(36, 69, 43, 0.22);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
   text-decoration: none;
 }
 
 .topnav__item--course .topnav__ico {
-  color: #F2CE7C;
+  color: var(--accent);
 }
 
 .topnav__item--course:hover,
 .topnav__item--course.is-on,
 .topnav__item--course[aria-current="page"] {
-  background: var(--accent-deep);
-  color: #FFFDF4;
-  font-weight: 700;
+  background: transparent;
+  color: var(--accent-deep);
+  font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 4px 12px rgba(36, 69, 43, 0.28);
+  box-shadow: none;
+}
+
+.topnav__item--course:hover .topnav__ico,
+.topnav__item--course.is-on .topnav__ico,
+.topnav__item--course[aria-current="page"] .topnav__ico {
+  color: var(--accent-deep);
 }
 
 .topnav__ico {
@@ -2159,27 +2160,28 @@ a:hover {
     font-weight: 600;
   }
 
-  /* 手机端「网课报名」也独立放在社区和缠中说禅之间，默认就是实心绿胶囊 + 金色图标。 */
+  /* 手机端「网课报名」也独立放在社区和缠中说禅之间：同样只用绿色文字 / 图标，无底无阴影。 */
   .bottomnav__item--course {
-    flex: 1 1 0;
-    margin: 6px 4px;
-    border: 0;
-    border-radius: 14px;
-    background: var(--accent);
-    color: #FFF8E8;
-    font-weight: 700;
-    box-shadow: 0 4px 10px rgba(36, 69, 43, 0.24);
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: none;
   }
 
   .bottomnav__item--course .bottomnav__ico {
-    color: #F2CE7C;
+    color: var(--accent);
   }
 
   .bottomnav__item--course.is-on,
   .bottomnav__item--course[aria-current="page"] {
-    background: var(--accent-deep);
-    color: #FFFDF4;
-    font-weight: 700;
+    background: transparent;
+    color: var(--accent-deep);
+    font-weight: 600;
+  }
+
+  .bottomnav__item--course.is-on .bottomnav__ico,
+  .bottomnav__item--course[aria-current="page"] .bottomnav__ico {
+    color: var(--accent-deep);
   }
 
   .bottomnav__ico {
