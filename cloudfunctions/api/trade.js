@@ -1988,32 +1988,34 @@ module.exports = function createTrade(deps) {
         }
       );
     }
-    rows.sort(
-      (a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
-    );
     const uidMap = await adminUidMap();
+    const ranked = rows.map((a) => {
+      const member = memberView(a, uidMap);
+      const signup = signupByPhone[String(a.phone || "")];
+      const referrals = (referralsByUid[String(a.uid || "")] || [])
+        .slice()
+        .sort((x, y) => (Number(y.createdAt) || 0) - (Number(x.createdAt) || 0))
+        .map((s) => ({
+          id: s._id || "",
+          name: s.name || "",
+          phone: s.phone || "",
+          status: s.status || "pending",
+          createdAt: Number(s.createdAt) || 0,
+        }));
+      member.referrerName = signup ? String(signup.referrerName || "") : "";
+      member.referrerPhone = signup ? String(signup.referrerPhone || "") : "";
+      member.referrals = referrals;
+      member.referralCount = referrals.length;
+      return member;
+    });
+    // 成员列表按推荐人次从多到少排行；相同人次时新建的排前面。
+    ranked.sort(
+      (a, b) =>
+        (Number(b.referralCount) || 0) - (Number(a.referralCount) || 0) ||
+        (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
+    );
     return ok({
-      members: rows
-        .slice(0, 500)
-        .map((a) => {
-          const member = memberView(a, uidMap);
-          const signup = signupByPhone[String(a.phone || "")];
-          const referrals = (referralsByUid[String(a.uid || "")] || [])
-            .slice()
-            .sort((x, y) => (Number(y.createdAt) || 0) - (Number(x.createdAt) || 0))
-            .map((s) => ({
-              id: s._id || "",
-              name: s.name || "",
-              phone: s.phone || "",
-              status: s.status || "pending",
-              createdAt: Number(s.createdAt) || 0,
-            }));
-          member.referrerName = signup ? String(signup.referrerName || "") : "";
-          member.referrerPhone = signup ? String(signup.referrerPhone || "") : "";
-          member.referrals = referrals;
-          member.referralCount = referrals.length;
-          return member;
-        }),
+      members: ranked.slice(0, 500),
       total: rows.length,
     });
   }

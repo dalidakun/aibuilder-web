@@ -831,6 +831,43 @@ async function main() {
     "not_found"
   );
 
+  // 成员列表按推荐人次从多到少排行（推荐人次 = 已付费的报名推荐）。
+  const referrerTop = expectOk(
+    await call("tradeAdminMemberAdd", { token: ownerToken, username: "推荐王", phone: "13600000001" })
+  ).member;
+  const referrerSecond = expectOk(
+    await call("tradeAdminMemberAdd", { token: ownerToken, username: "推荐李", phone: "13600000002" })
+  ).member;
+  for (let i = 0; i < 3; i += 1) {
+    await db.collection("courseSignups").add({
+      name: "推荐学员A" + i, phone: "1350000000" + i, referrerName: "推荐王", referrerPhone: "13600000001",
+      price: 500, status: "paid", createdAt: Date.now() + i,
+    });
+  }
+  await db.collection("courseSignups").add({
+    name: "推荐学员B", phone: "13500000010", referrerName: "推荐李", referrerPhone: "13600000002",
+    price: 500, status: "paid", createdAt: Date.now(),
+  });
+  const ranking = expectOk(await call("tradeAdminMembers", { token: ownerToken }));
+  const counts = ranking.members.map((m) => m.referralCount);
+  for (let i = 1; i < counts.length; i += 1) {
+    assert.ok(counts[i - 1] >= counts[i], "成员列表按推荐人次从多到少排行：" + counts.join(","));
+  }
+  const topIndex = ranking.members.findIndex((m) => m.uid === referrerTop.uid);
+  const secondIndex = ranking.members.findIndex((m) => m.uid === referrerSecond.uid);
+  assert.strictEqual(topIndex, 0, "推荐 3 人的成员排第一");
+  assert.strictEqual(ranking.members[topIndex].referralCount, 3);
+  assert.strictEqual(ranking.members[secondIndex].referralCount, 1);
+  assert.ok(topIndex < secondIndex);
+  const rankingFiltered = expectOk(
+    await call("tradeAdminMembers", { token: ownerToken, q: "136000000" })
+  );
+  assert.deepStrictEqual(
+    rankingFiltered.members.map((m) => m.username),
+    ["推荐王", "推荐李"],
+    "搜索后的成员列表也按推荐人次排行"
+  );
+
   console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存");
 }
 
