@@ -45,6 +45,41 @@ body.chan-page {
   font-variant-numeric: tabular-nums;
 }
 
+/* 左上角「下载 108 课 PDF」按钮：整本 108 课带插图的 A4 PDF（构建前由 build_chan_pdf.py 生成） */
+.chan-side__pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #F7F2E6;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.chan-side__pdf svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.chan-side__pdf:hover {
+  background: var(--accent-deep);
+  color: #F7F2E6;
+  text-decoration: none;
+}
+
+.chan-side__pdf:focus-visible {
+  outline: 2px solid var(--accent-deep);
+  outline-offset: 2px;
+}
+
 .chan-side__toggle {
   flex: 0 0 28px;
   width: 28px;

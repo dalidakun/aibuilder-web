@@ -1247,6 +1247,7 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
 
 CHAN_TPL = SITE / "chan.template.html"
 CHAN_DATA = SITE / "data" / "chan-lessons.json"
+CHAN_PDF = SITE / "assets" / "chan" / "chan-108.pdf"
 
 
 def _chan_paragraph(block: dict, fig_no: list[int], rel: str) -> str:
@@ -1347,6 +1348,12 @@ def build_chan(common: dict) -> int:
 
     lessons = json.loads(CHAN_DATA.read_text(encoding="utf-8"))
     tpl = CHAN_TPL.read_text(encoding="utf-8")
+    if not CHAN_PDF.is_file():
+        raise SystemExit(
+            f"缺 {CHAN_PDF.relative_to(ROOT)}，先跑：python tools/build_chan_pdf.py"
+        )
+    pdf_ver = hashlib.md5(CHAN_PDF.read_bytes()).hexdigest()[:8]
+    pdf_size = f"{CHAN_PDF.stat().st_size / 1024 / 1024:.1f} MB"
 
     articles = []
     rel = "../"
@@ -1362,6 +1369,8 @@ def build_chan(common: dict) -> int:
         "CHAN_CHARS": f"{chars / 10000:.1f} 万",
         "CHAN_ARTICLES": "\n".join(articles),
         "CHAN_TOC": toc,
+        "CHAN_PDF_VER": pdf_ver,
+        "CHAN_PDF_SIZE": pdf_size,
         "SITE_NAV": render_side(common, rel, "chan", sub="lessons"),
     }
     out = tpl
