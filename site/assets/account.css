@@ -2101,10 +2101,10 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-video-card {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   flex: 0 1 380px;
   width: 380px;
   max-width: 100%;
@@ -2179,10 +2179,9 @@ html.page-account-admin-doc::-webkit-scrollbar {
   margin-top: 0;
   color: var(--text);
   font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.45;
-  letter-spacing: 0.02em;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -2192,9 +2191,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   }
 
   .account-video-card {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    padding: 12px;
+    gap: 10px;
+    padding: 10px;
   }
 }
 
