@@ -2091,14 +2091,25 @@ html.page-account-admin-doc::-webkit-scrollbar {
   text-align: center;
 }
 
-/* 我的课程：觅寻录制的视频回放卡片，点击进入觅寻桥接页唤起客户端。 */
+/* 我的课程：卡片列表（可放多个，自动换行）；点击进入觅寻桥接页唤起客户端。 */
+.account-course-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 16px;
+  margin-top: 16px;
+}
+
 .account-video-card {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 140px minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
-  margin-top: 16px;
-  padding: 14px;
+  gap: 14px;
+  flex: 0 1 380px;
+  width: 380px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
   background: var(--tint-bg);
@@ -2149,18 +2160,6 @@ html.page-account-admin-doc::-webkit-scrollbar {
   box-shadow: 0 0 0 18px rgba(255, 255, 255, 0.04), 0 0 0 36px rgba(255, 255, 255, 0.03);
 }
 
-.account-video-card__tag {
-  position: absolute;
-  top: 9px;
-  left: 9px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(247, 242, 230, 0.18);
-  font-size: 10.5px;
-  line-height: 1.55;
-  letter-spacing: 0.04em;
-}
-
 .account-video-card__play {
   position: relative;
   z-index: 1;
@@ -2176,44 +2175,22 @@ html.page-account-admin-doc::-webkit-scrollbar {
   min-width: 0;
 }
 
-.account-video-card__eyebrow {
-  color: var(--accent-deep);
-  font-size: 11.5px;
-  line-height: 1.5;
-  letter-spacing: 0.04em;
-}
-
 .account-video-card__title {
   margin-top: 0;
   color: var(--text);
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.45;
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
 
-.account-video-card__meta {
-  margin-top: 4px;
-  color: var(--text-hint);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-.account-video-card__cta {
-  margin-top: 10px;
-  color: var(--accent-deep);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-.account-video-card:hover .account-video-card__cta {
-  text-decoration: underline;
-}
-
 @media (max-width: 560px) {
+  .account-course-list {
+    gap: 12px;
+  }
+
   .account-video-card {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
