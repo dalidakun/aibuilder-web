@@ -59,10 +59,15 @@
   var PANELS = ['courses', 'posts', 'notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
   var NAV_COLLAPSED_KEY = 'huideng.account.navCollapsed.v1';
 
+  function isDesktopAccountNav() {
+    try { return window.matchMedia('(min-width: 861px)').matches; }
+    catch (e) { return window.innerWidth > 860; }
+  }
+
   function applyNavCollapsed(collapsed) {
     var shell = document.querySelector('.account-shell');
     var btn = $('navToggle');
-    if (shell) shell.classList.toggle('is-nav-collapsed', !!collapsed);
+    if (shell) shell.classList.toggle('is-nav-collapsed', !!collapsed && isDesktopAccountNav());
     if (btn) {
       var label = collapsed ? '展开左侧菜单' : '折叠左侧菜单';
       btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
@@ -79,6 +84,54 @@
       var collapsed = !(shell && shell.classList.contains('is-nav-collapsed'));
       applyNavCollapsed(collapsed);
       C.writeLS(NAV_COLLAPSED_KEY, collapsed ? '1' : '');
+    });
+  }
+
+  function syncMobileNavLabel() {
+    var btn = $('navMobileToggle');
+    var label = $('navMobileLabel');
+    var icon = $('navMobileIcon');
+    if (!btn) return;
+    var active = document.querySelector('[data-panel-link].is-on');
+    var text = active && active.querySelector('.account-nav__label')
+      ? String(active.querySelector('.account-nav__label').textContent || '')
+      : '';
+    if (label) label.textContent = text || '账户菜单';
+    if (icon && active) {
+      var activeIcon = active.querySelector('.account-nav__icon');
+      if (activeIcon) icon.innerHTML = activeIcon.innerHTML;
+    }
+    var open = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-label', (open ? '关闭账户菜单' : '打开账户菜单') + (text ? '，当前：' + text : ''));
+  }
+
+  function setMobileNavOpen(open) {
+    var nav = document.querySelector('.account-nav');
+    var btn = $('navMobileToggle');
+    if (!nav) return;
+    nav.classList.toggle('is-mobile-open', !!open);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    syncMobileNavLabel();
+  }
+
+  function initMobileNav() {
+    var btn = $('navMobileToggle');
+    if (!btn) return;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var nav = document.querySelector('.account-nav');
+      setMobileNavOpen(!(nav && nav.classList.contains('is-mobile-open')));
+    });
+    document.addEventListener('click', function (e) {
+      if (!document.querySelector('.account-nav.is-mobile-open')) return;
+      if (e.target && e.target.closest && e.target.closest('.account-nav')) return;
+      setMobileNavOpen(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.querySelector('.account-nav.is-mobile-open')) {
+        setMobileNavOpen(false);
+      }
     });
   }
 
@@ -106,8 +159,8 @@
     var shell = document.querySelector('.account-shell');
     var nav = document.querySelector('.account-nav');
     if (!shell) return;
-    var desktop = true;
-    try { desktop = window.matchMedia('(min-width: 861px)').matches; } catch (e) { desktop = window.innerWidth > 860; }
+    var desktop = isDesktopAccountNav();
+    if (!desktop) shell.classList.remove('is-nav-collapsed');
     var usable = !!(S.account && desktop && nav);
     var fit = !!(usable && S.panel === 'notes');
     shell.classList.toggle('is-notes-fit', fit);
@@ -156,6 +209,8 @@
         else a.removeAttribute('aria-current');
       }
     );
+    setMobileNavOpen(false);
+    syncMobileNavLabel();
 
     if (name === 'posts') loadMyPosts();
     if (name === 'email') resetEmailForm();
@@ -1274,7 +1329,10 @@
     window.addEventListener('hashchange', function () {
       if (S.account) showPanel(panelFromHash() || 'courses');
     });
-    window.addEventListener('resize', syncNotesHeight);
+    window.addEventListener('resize', function () {
+      syncNotesHeight();
+      if (isDesktopAccountNav()) setMobileNavOpen(false);
+    });
     window.addEventListener('load', syncNotesHeight);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {
@@ -1305,6 +1363,7 @@
     S.next = query('next');
     bind();
     initNavCollapse();
+    initMobileNav();
     C.bindEyes(document);
     if (C.readLS(C.TOKEN_KEY)) loadAccount();
     else showAuth(query('reset') === '1' ? 'reset' : 'login');

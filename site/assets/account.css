@@ -2695,3 +2695,130 @@ html.page-account-admin-doc::-webkit-scrollbar {
     overscroll-behavior: contain;
   }
 }
+
+/* 手机端账户菜单：收起成一栏当前菜单按钮，点开后再展开全部菜单，避免菜单占满首屏。 */
+.account-nav__mobile-toggle {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .account-shell {
+    display: block;
+  }
+
+  .account-nav {
+    position: relative;
+    top: auto;
+    display: block;
+    width: auto;
+    min-height: 0;
+    margin: 0 0 10px;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .account-nav__user {
+    display: none;
+  }
+
+  .account-nav__mobile-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 44px;
+    padding: 7px 12px 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .account-nav__mobile-toggle:hover {
+    border-color: rgba(48, 92, 56, 0.28);
+    background: #F8F2E5;
+  }
+
+  .account-nav__mobile-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .account-nav__mobile-icon {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #FBF5E8;
+  }
+
+  .account-nav__mobile-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .account-nav__mobile-icon:empty {
+    display: none;
+  }
+
+  .account-nav__mobile-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account-nav__mobile-chevron {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    color: var(--text-sec);
+    transition: transform 0.15s ease;
+  }
+
+  .account-nav.is-mobile-open .account-nav__mobile-chevron {
+    transform: rotate(180deg);
+  }
+
+  .account-nav__list {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-height: min(68vh, 560px);
+    padding: 9px 10px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: 0 18px 44px rgba(36, 31, 22, 0.18);
+  }
+
+  .account-nav.is-mobile-open .account-nav__list {
+    display: flex;
+  }
+
+  .account-nav__foot {
+    display: none;
+  }
+}
