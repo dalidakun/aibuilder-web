@@ -310,6 +310,17 @@ html.course-page body::-webkit-scrollbar {
   text-wrap: balance;
 }
 
+/* 宽屏在「；」后自然分成两段；窄屏隐藏这个强制断点，交给 text-wrap: balance 正常折行 */
+.course-signup__lead-break {
+  display: none;
+}
+
+@media (min-width: 830px) {
+  .course-signup__head .course-signup__lead-break {
+    display: inline;
+  }
+}
+
 /* 上课场次：三个可选的单选项（早上 / 下午 / 晚上），卡片上带实时报名进度。 */
 .course-sessions {
   min-width: 0;

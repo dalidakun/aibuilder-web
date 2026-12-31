@@ -233,10 +233,14 @@
     var currentCount = $('courseCurrentCount');
     if (currentCount) currentCount.hidden = !open;
     var threshold = Number(info.sessionThreshold) || 20;
-    setText('courseSignupLead', open
-      ? '三个场次，每天 1-2 小时、连续 5 天，选一个适合你时间安排的场次；任意场次报满 ' + threshold +
-        ' 人后，该场次将在之后的星期一开课，其他场次等满20人再开课。一天只有一场，当天不重复讲课。'
-      : '报名还未开启，请稍后再来。');
+    var lead = $('courseSignupLead');
+    if (lead) {
+      lead.innerHTML = open
+        ? '三个场次，每天 1-2 小时、连续 5 天，选一个适合你时间安排的场次；<br class="course-signup__lead-break">任意场次报满 ' +
+          threshold +
+          ' 人后，该场次将在之后的星期一开课，其他场次等满20人再开课。一天只有一场，当天不重复讲课。'
+        : '报名还未开启，请稍后再来。';
+    }
     setText('coursePaidCount', String(sessionPaidTotal()));
     setText('courseCumulative', String(Number(info.cumulative) || 0));
     setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
