@@ -2184,7 +2184,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-video-card__title {
-  margin-top: 4px;
+  margin-top: 0;
   color: var(--text);
   font-family: var(--serif);
   font-size: 20px;
