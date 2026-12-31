@@ -301,11 +301,13 @@ html.course-page body::-webkit-scrollbar {
 }
 
 .course-signup__head p {
-  max-width: 560px;
+  max-width: none;
   margin-top: 6px;
   color: var(--text-sec);
   font-size: 13.5px;
   line-height: 1.65;
+  /* 不再用 560px 硬折行：宽屏整段一行，窄屏自动折行时把两行长度匀开，避免末行留一大截空白 */
+  text-wrap: balance;
 }
 
 /* 上课场次：三个可选的单选项（早上 / 下午 / 晚上），卡片上带实时报名进度。 */
