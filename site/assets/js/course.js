@@ -226,6 +226,26 @@
     renderSignupInfo(saved);
   }
 
+  function openPaidHelp() {
+    var help = $('coursePaidHelpDialog');
+    if (!help) return;
+    if (typeof help.showModal === 'function') {
+      if (!help.open) help.showModal();
+    } else if (!help.open) {
+      help.setAttribute('open', '');
+    }
+  }
+
+  function closePaidHelp() {
+    var help = $('coursePaidHelpDialog');
+    if (!help) return;
+    if (typeof help.close === 'function') {
+      if (help.open) help.close();
+    } else {
+      help.removeAttribute('open');
+    }
+  }
+
   function syncViewButton() {
     var btn = $('courseViewSignup');
     if (!btn) return;
@@ -424,7 +444,18 @@
         var savedNow = loadSavedSignup();
         if (!savedNow) return;
         var paidNow = savedNow.paid === true && Number(savedNow.lockedPrice) > 0;
-        setSignupPaid(!paidNow);
+        if (!paidNow) setSignupPaid(true);
+        openPaidHelp();
+      });
+    }
+    var paidHelp = $('coursePaidHelpDialog');
+    var paidHelpClose = $('coursePaidHelpClose');
+    var paidHelpOk = $('coursePaidHelpOk');
+    if (paidHelpClose) paidHelpClose.addEventListener('click', closePaidHelp);
+    if (paidHelpOk) paidHelpOk.addEventListener('click', closePaidHelp);
+    if (paidHelp) {
+      paidHelp.addEventListener('click', function (e) {
+        if (e.target === paidHelp) closePaidHelp();
       });
     }
     if (close) {

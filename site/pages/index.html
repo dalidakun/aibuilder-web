@@ -246,6 +246,20 @@
   </div>
 </dialog>
 
+<dialog id="coursePaidHelpDialog" class="course-paid-help" aria-labelledby="coursePaidHelpTitle">
+  <div class="course-paid-help__body">
+    <button id="coursePaidHelpClose" class="course-paid-help__close" type="button" aria-label="关闭管理员微信提示" title="关闭">×</button>
+    <h2 id="coursePaidHelpTitle" class="course-paid-help__title">已付费，请联系管理员</h2>
+    <img class="course-paid-help__qr" src="{{REL}}assets/wx-admin.jpg" alt="管理员微信二维码">
+    <ol class="course-paid-help__steps">
+      <li>扫码或添加管理员微信<strong>liyankun007</strong></li>
+      <li>发送付款成功截图</li>
+      <li>进入缠学社学习</li>
+    </ol>
+    <button id="coursePaidHelpOk" class="course-dialog__btn" type="button">知道了</button>
+  </div>
+</dialog>
+
 <script>
 window.__COURSE_API__ = { url: "{{API_URL}}", key: "{{API_KEY}}" };
 </script>
