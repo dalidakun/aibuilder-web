@@ -224,6 +224,11 @@
       Object.keys(next).forEach(function (k) {
         if (next[k] !== undefined && next[k] !== null) info[k] = next[k];
       });
+      var priceCard = $('coursePriceCard');
+      if (priceCard) {
+        priceCard.classList.remove('is-loading');
+        priceCard.removeAttribute('aria-busy');
+      }
     }
     setText('coursePrice', fmtPrice(info.price));
     var open = info.registrationOpen === true;
@@ -400,8 +405,9 @@
     digitsOnly($('courseReferrerPhone'));
     api('courseInfo').then(function (res) {
       if (res && res.ok) render(res);
+      else setText('coursePriceLoading', '价格暂时无法获取，请刷新页面重试。');
     }).catch(function () {
-      // 接口暂不可用时保留本地默认价格信息，报名时再提示网络错误。
+      setText('coursePriceLoading', '价格暂时无法获取，请刷新页面重试。');
     });
   }
 

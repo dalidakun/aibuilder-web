@@ -49,6 +49,22 @@ html.course-page body::-webkit-scrollbar {
   flex-wrap: wrap;
 }
 
+/* 接口回来前先藏住整块价格内容，避免先闪一下静态占位的 500 再跳成真实价格 */
+.course-price__loading {
+  display: none;
+  margin: 0;
+  color: var(--text-hint);
+  font-size: 13px;
+}
+
+.course-price.is-loading .course-price__loading {
+  display: block;
+}
+
+.course-price.is-loading > :not(.course-price__loading) {
+  visibility: hidden;
+}
+
 .course-kicker {
   display: inline-flex;
   align-items: center;
