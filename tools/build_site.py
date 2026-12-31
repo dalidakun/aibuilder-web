@@ -863,6 +863,21 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       var cached = localStorage.getItem('huideng.trade.avatar');
       if (img && cached) img.src = cached;
       refreshCourseMenu();
+      // 页头脚本执行时，手机底部导航 <nav class="bottomnav"> 还没被解析出来；
+      // 缓存命中时上面那次同步只会改到顶栏链接，底部「网课报名」会一直带着 hidden。
+      // DOM 解析完后再同步一次，底栏链接才会恢复正常显示 / 隐藏。
+      function syncCourseMenuAfterDomReady() {
+        try {
+          var state = localStorage.getItem(COURSE_MENU_KEY);
+          if (state === '1') setCourseMenuVisible(true);
+          else if (state === '0') setCourseMenuVisible(false);
+        } catch (e) {}
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncCourseMenuAfterDomReady);
+      } else {
+        syncCourseMenuAfterDomReady();
+      }
       var token = localStorage.getItem('huideng.trade.token') || '';
       if (token) {
         try {
