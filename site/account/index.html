@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/qa.css?v={{ASSET_VER}}">
+<link rel="stylesheet" href="{{REL}}assets/course.css?v={{ASSET_VER}}">
 </head>
 <body class="page-account page-account-self">
 <a class="skip-link" href="#accountMain">跳到主要内容</a>
@@ -133,6 +134,11 @@
                 <a class="account-nav__item" href="#profile" data-panel-link="profile" title="个人资料" aria-label="个人资料">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
                   <span class="account-nav__label">个人资料</span>
+                </a>
+                <a class="account-nav__item" href="#service" data-panel-link="service" title="年费服务" aria-label="年费服务">
+                  <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg></span>
+                  <span class="account-nav__label">年费服务</span>
+                  <span class="account-nav__badge" id="navServiceBadge" hidden>!</span>
                 </a>
                 <a class="account-nav__item" href="#security" data-panel-link="security" title="更改密码" aria-label="更改密码">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></span>
@@ -257,6 +263,30 @@
             </div>
           </section>
 
+          <!-- 年费服务 -->
+          <section class="account-card acct-panel" data-panel="service" hidden aria-labelledby="serviceTitle">
+            <h2 class="account-card__title" id="serviceTitle">年费服务</h2>
+            <p class="account-card__lead">查看当前年费服务期限；到期前一周会在这里提醒续费。</p>
+            <dl class="account-facts account-service__facts">
+              <div>
+                <dt>开始日期</dt>
+                <dd><b id="serviceStart">—</b></dd>
+              </div>
+              <div>
+                <dt>结束日期</dt>
+                <dd><b id="serviceEnd">—</b></dd>
+              </div>
+              <div>
+                <dt>剩余天数</dt>
+                <dd><b id="serviceDays">—</b></dd>
+              </div>
+            </dl>
+            <p class="account-service__notice" id="serviceRenewNotice" role="status" hidden></p>
+            <div class="account-service__actions">
+              <button type="button" class="acc-btn acc-btn--primary" id="serviceRenewBtn">续费</button>
+            </div>
+          </section>
+
           <!-- 登录密码 -->
           <section class="account-card acct-panel" data-panel="security" hidden aria-labelledby="securityTitle">
           <h2 class="account-card__title" id="securityTitle">更改密码</h2>
@@ -349,6 +379,40 @@
       <button type="submit" class="acc-btn acc-btn--primary acc-btn--small" id="postEditSave">保存修改</button>
     </div>
   </form>
+</dialog>
+
+<!-- 年费续费：和网课报名「查看报名信息」同一个支付弹窗样式，价格取当前最新价 -->
+<dialog id="serviceRenewDialog" class="course-dialog course-dialog--pay" aria-labelledby="serviceRenewTitle">
+  <div class="course-dialog__body">
+    <img class="course-dialog__qr" src="{{REL}}assets/wx-pay.png" alt="微信支付二维码">
+    <div class="course-dialog__content">
+      <h2 id="serviceRenewTitle" class="course-dialog__title">年费续费</h2>
+      <div class="course-dialog__price">
+        <span class="course-dialog__price-label">当前价格</span>
+        <strong class="course-dialog__price-value"><span class="course-dialog__price-yen">¥</span><span id="serviceRenewPrice">—</span><span class="course-dialog__price-unit">元</span></strong>
+      </div>
+      <div class="course-dialog__info" id="serviceRenewInfo">
+        <div><span>姓名</span><strong id="serviceRenewName">—</strong></div>
+        <div><span>手机号</span><strong id="serviceRenewPhone">—</strong></div>
+        <div class="course-dialog__info-wide"><span>当前服务期限</span><strong id="serviceRenewCurrent">—</strong></div>
+      </div>
+      <p class="course-dialog__pay-text">扫码付款后点击「已付费」，<br>年费服务将在原到期日基础上顺延一年。</p>
+      <p class="acc-error" id="serviceRenewMsg" role="alert"></p>
+      <div class="course-dialog__actions">
+        <button id="serviceRenewClose" class="course-dialog__btn" type="button">关闭</button>
+        <button id="serviceRenewPaid" class="course-dialog__btn" type="button">已付费</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="serviceRenewSuccessDialog" class="account-service-success" aria-labelledby="serviceRenewSuccessTitle">
+  <div class="account-service-success__body">
+    <h2 id="serviceRenewSuccessTitle">续费成功</h2>
+    <p>你的服务期限延长至 <strong id="serviceRenewNewExpiry">—</strong>。</p>
+    <p class="account-service-success__price" id="serviceRenewSuccessPrice"></p>
+    <button id="serviceRenewSuccessClose" class="acc-btn acc-btn--primary" type="button">知道了</button>
+  </div>
 </dialog>
 
 <script>

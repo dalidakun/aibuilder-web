@@ -11,6 +11,11 @@
 const assert = require("assert");
 const crypto = require("crypto");
 const createTrade = require("../cloudfunctions/api/trade.js");
+const {
+  COURSE_STARTING_PAID,
+  coursePriceForCount,
+  courseNextThreshold,
+} = require("../cloudfunctions/api/course-config.js");
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -876,7 +881,84 @@ async function main() {
     "手机号后四位只返回手机号后缀匹配的那位学员"
   );
 
-  console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存");
+  // 年费续费：学员点「已付费」→ 原到期日 + 1 年（价格按当前最新报名价）。
+  const currentCoursePrice = () => {
+    let paid = 0;
+    for (const row of db.collection("courseSignups").rows.values()) {
+      if (row.status === "paid" || row.status === "confirmed") paid += 1;
+    }
+    return coursePriceForCount(COURSE_STARTING_PAID + paid);
+  };
+  const renewBefore = expectOk(await call("tradeAccountGet", { token: joinLogin.token })).account;
+  assert.strictEqual(renewBefore.serviceExpiresOn, expectedJoinEnd);
+  const renewed = expectOk(
+    await call("tradeServiceRenew", { token: joinLogin.token, expectedExpiresOn: expectedJoinEnd })
+  );
+  assert.strictEqual(renewed.renewed, true);
+  assert.strictEqual(renewed.oldExpiresOn, expectedJoinEnd);
+  assert.strictEqual(renewed.serviceStartedOn, expectedJoinStart, "续费后开始日期不变");
+  assert.strictEqual(renewed.serviceExpiresOn, oneYearAfterKey(expectedJoinEnd), "续费后在原到期日上加一年");
+  assert.strictEqual(renewed.price, currentCoursePrice(), "续费按当前网课最新价");
+  const renewAfter = expectOk(await call("tradeAccountGet", { token: joinLogin.token })).account;
+  assert.strictEqual(renewAfter.serviceExpiresOn, oneYearAfterKey(expectedJoinEnd));
+  assert.strictEqual(
+    expectOk(await call("tradeAdminMembers", { token: ownerToken })).members
+      .find((m) => m.uid === joined.member.uid).serviceExpiresOn,
+    oneYearAfterKey(expectedJoinEnd),
+    "成员管理里的服务期限同步延长"
+  );
+  const renewalRows = [...db.collection("serviceRenewals").rows.values()];
+  assert.strictEqual(renewalRows.length, 1, "续费留一条记录");
+  assert.strictEqual(renewalRows[0].uid, joined.member.uid);
+  assert.strictEqual(renewalRows[0].price, renewed.price);
+  assert.strictEqual(renewalRows[0].oldExpiresOn, expectedJoinEnd);
+  assert.strictEqual(renewalRows[0].serviceExpiresOn, renewed.serviceExpiresOn);
+
+  // 旧的 expectedExpiresOn 不能再次顺延（防重复点击 / 并发重复续费）。
+  expectFail(
+    await call("tradeServiceRenew", { token: joinLogin.token, expectedExpiresOn: expectedJoinEnd }),
+    "service_changed"
+  );
+  assert.strictEqual(
+    expectOk(await call("tradeAccountGet", { token: joinLogin.token })).account.serviceExpiresOn,
+    renewed.serviceExpiresOn
+  );
+  expectFail(await call("tradeServiceRenew", {}), "unauthorized");
+
+  // 已过期学员续费：从今天起重新给一年（不是从过期日接）。
+  expectOk(
+    await call("tradeAdminMemberUpdate", {
+      token: ownerToken, uid: joined.member.uid,
+      serviceStartedOn: "2020-01-01", serviceExpiresOn: "2020-12-31",
+    })
+  );
+  const renewedExpired = expectOk(
+    await call("tradeServiceRenew", { token: joinLogin.token, expectedExpiresOn: "2020-12-31" })
+  );
+  assert.strictEqual(renewedExpired.serviceStartedOn, expectedJoinStart);
+  assert.strictEqual(renewedExpired.serviceExpiresOn, expectedJoinEnd);
+  assert.strictEqual(renewedExpired.oldExpiresOn, "2020-12-31");
+
+  // 报名人数跨档后，续费展示 / 记录的是新一档的最新价。
+  const paidNow = [...db.collection("courseSignups").rows.values()]
+    .filter((r) => r.status === "paid" || r.status === "confirmed").length;
+  const countNow = COURSE_STARTING_PAID + paidNow;
+  const nextThreshold = courseNextThreshold(countNow);
+  for (let i = countNow; i < nextThreshold; i += 1) {
+    await db.collection("courseSignups").add({
+      name: "续费涨价档" + i, phone: "1340000" + String(1000 + i),
+      price: 500, status: "paid", createdAt: Date.now(),
+    });
+  }
+  const latestPrice = currentCoursePrice();
+  assert.notStrictEqual(latestPrice, renewedExpired.price, "新档位价格已经变化");
+  const renewedLatest = expectOk(
+    await call("tradeServiceRenew", { token: joinLogin.token, expectedExpiresOn: expectedJoinEnd })
+  );
+  assert.strictEqual(renewedLatest.price, latestPrice, "续费按当前最新价格记录");
+  assert.strictEqual(renewedLatest.serviceExpiresOn, oneYearAfterKey(expectedJoinEnd));
+
+  console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存 / 年费续费");
 }
 
 main().catch((err) => {

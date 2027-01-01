@@ -2867,3 +2867,94 @@ html.page-account-admin-doc::-webkit-scrollbar {
     display: none;
   }
 }
+
+/* ---------------------------------- 年费服务 ---------------------------------- */
+
+.account-service__facts {
+  margin-top: 14px;
+}
+
+.account-service__facts dd b {
+  font-variant-numeric: tabular-nums;
+}
+
+.account-service__notice {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(196, 128, 36, 0.32);
+  border-radius: 12px;
+  background: rgba(243, 156, 18, 0.12);
+  color: #8b4a0d;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.account-service__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.account-service__actions .acc-btn[hidden] {
+  display: none;
+}
+
+.account-service-success {
+  width: min(92vw, 380px);
+  max-height: 92vh;
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 20px;
+  background: #fbf6e9;
+  color: var(--text);
+  box-shadow: 0 24px 64px rgba(36, 31, 22, 0.28);
+}
+
+.account-service-success::backdrop {
+  background: rgba(28, 22, 8, 0.45);
+}
+
+.account-service-success__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 26px 22px;
+  text-align: center;
+}
+
+.account-service-success__body h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.account-service-success__body p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.account-service-success__body p strong {
+  color: #c62828;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-service-success__price {
+  color: var(--text-hint);
+  font-size: 12.5px !important;
+}
+
+.account-service-success__price:empty {
+  display: none;
+}
+
+.account-service-success__body .acc-btn {
+  align-self: center;
+  margin-top: 6px;
+}

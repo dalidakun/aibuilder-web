@@ -58,7 +58,7 @@
 
   // ---------------------------------------------------------------- 左侧子菜单 / 右侧面板
 
-  var PANELS = ['courses', 'posts', 'notes', 'messages', 'coach', 'profile', 'security', 'email', 'install'];
+  var PANELS = ['courses', 'posts', 'notes', 'messages', 'coach', 'profile', 'service', 'security', 'email', 'install'];
   var NAV_COLLAPSED_KEY = 'huideng.account.navCollapsed.v1';
 
   function isDesktopAccountNav() {
@@ -321,6 +321,7 @@
 
     if (name === 'posts') loadMyPosts();
     if (name === 'courses') loadCourseCards();
+    if (name === 'service') renderServicePanel();
     if (name === 'email') resetEmailForm();
     if (name === 'messages') syncMessages();
     if (name === 'notes') ensureNotesFrame();
@@ -409,6 +410,7 @@
       el.className = a.email ? '' : 'account-muted';
     });
     $('emailSubmit').textContent = a.email ? '更换' : '绑定';
+    renderServicePanel();
     $('adminLink').hidden = !a.isAdmin;
     if ($('courseCardAdminLink')) $('courseCardAdminLink').hidden = !a.isAdmin;
     if ($('courseAdminLink')) $('courseAdminLink').hidden = !a.isAdmin;
@@ -416,6 +418,195 @@
     if (a.isAdmin) loadCourseSwitch();
     if (a.isAdmin) loadSignupBadge();
     else updateSignupBadge(0);
+  }
+
+  // ---------------------------------------------------------------- 年费服务
+
+  function bjTodayKey() {
+    return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  function dateKeyMs(key) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return NaN;
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function serviceDaysLeft() {
+    if (!S.account) return null;
+    var end = dateKeyMs(S.account.serviceExpiresOn);
+    if (!isFinite(end)) return null;
+    return Math.round((end - dateKeyMs(bjTodayKey())) / 86400000);
+  }
+
+  function fmtServicePrice(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return '—';
+    n = Math.round(n * 100) / 100;
+    return n % 1 === 0 ? String(n) : n.toFixed(2);
+  }
+
+  function serviceRangeText() {
+    var a = S.account || {};
+    if (!a.serviceExpiresOn) return '未开通';
+    return a.serviceStartedOn
+      ? a.serviceStartedOn + ' 至 ' + a.serviceExpiresOn
+      : '至 ' + a.serviceExpiresOn;
+  }
+
+  function renderServicePanel() {
+    var a = S.account;
+    if (!a) return;
+    var startEl = $('serviceStart');
+    var endEl = $('serviceEnd');
+    var daysEl = $('serviceDays');
+    if (startEl) startEl.textContent = a.serviceStartedOn || '—';
+    if (endEl) endEl.textContent = a.serviceExpiresOn || '—';
+    var days = a.member === true ? serviceDaysLeft() : null;
+    var daysText = '未开通';
+    if (days !== null) {
+      if (days < 0) daysText = '已过期 ' + Math.abs(days) + ' 天';
+      else if (days === 0) daysText = '今天到期';
+      else daysText = '剩余 ' + days + ' 天';
+    }
+    if (daysEl) daysEl.textContent = daysText;
+    var urgent = days !== null && days <= 7;
+    var notice = $('serviceRenewNotice');
+    if (notice) {
+      if (a.member !== true) {
+        notice.hidden = false;
+        notice.textContent = '当前账号不是学员账号，未开通年费服务。';
+      } else if (urgent) {
+        notice.hidden = false;
+        notice.textContent = days < 0
+          ? '你的年费服务已过期，请续费。'
+          : days === 0
+            ? '你的年费服务今天到期，请立即续费。'
+            : '你的年费服务仅剩 ' + days + ' 天，请及时续费。';
+      } else {
+        notice.hidden = true;
+        notice.textContent = '';
+      }
+    }
+    var badge = $('navServiceBadge');
+    if (badge) badge.hidden = !urgent;
+    var link = document.querySelector('[data-panel-link="service"]');
+    if (link) {
+      var label = urgent ? '年费服务，' + daysText + '，请续费' : '年费服务';
+      link.title = label;
+      link.setAttribute('aria-label', label);
+    }
+    var btn = $('serviceRenewBtn');
+    if (btn) btn.hidden = a.member !== true;
+  }
+
+  var serviceRenewBusy = false;
+  var serviceRenewPriceNow = 0;
+
+  function setServiceRenewMsg(text) {
+    var el = $('serviceRenewMsg');
+    if (el) el.textContent = text || '';
+  }
+
+  function closeServiceRenewDialog() {
+    var dlg = $('serviceRenewDialog');
+    if (!dlg) return;
+    if (typeof dlg.close === 'function') {
+      if (dlg.open) dlg.close();
+    } else {
+      dlg.removeAttribute('open');
+    }
+  }
+
+  function openServiceRenewDialog() {
+    if (!S.account) return;
+    if (S.account.member !== true) {
+      C.toast('当前账号不是学员账号，不能续费年费服务');
+      return;
+    }
+    var btn = $('serviceRenewBtn');
+    if (btn) btn.disabled = true;
+    C.api('courseInfo').then(function (info) {
+      if (btn) btn.disabled = false;
+      if (!info || !info.ok) throw new Error('course_info');
+      serviceRenewPriceNow = Number(info.price) || 0;
+      $('serviceRenewPrice').textContent = fmtServicePrice(serviceRenewPriceNow);
+      $('serviceRenewName').textContent = S.account.username || '—';
+      $('serviceRenewPhone').textContent = S.account.phoneMasked || '—';
+      $('serviceRenewCurrent').textContent = serviceRangeText();
+      setServiceRenewMsg('');
+      var dlg = $('serviceRenewDialog');
+      if (!dlg) return;
+      if (typeof dlg.showModal === 'function') {
+        if (!dlg.open) dlg.showModal();
+      } else {
+        dlg.setAttribute('open', '');
+      }
+    }).catch(function () {
+      if (btn) btn.disabled = false;
+      C.toast('当前价格获取失败，请稍后重试');
+    });
+  }
+
+  function submitServiceRenew() {
+    if (!S.account || serviceRenewBusy) return;
+    serviceRenewBusy = true;
+    var paidBtn = $('serviceRenewPaid');
+    if (paidBtn) {
+      paidBtn.disabled = true;
+      paidBtn.textContent = '处理中…';
+    }
+    setServiceRenewMsg('');
+    var expected = S.account.serviceExpiresOn || '';
+    C.api('tradeServiceRenew', { expectedExpiresOn: expected }).then(function (j) {
+      serviceRenewBusy = false;
+      if (paidBtn) {
+        paidBtn.disabled = false;
+        paidBtn.textContent = '已付费';
+      }
+      S.account.serviceStartedOn = j.serviceStartedOn || S.account.serviceStartedOn || '';
+      S.account.serviceExpiresOn = j.serviceExpiresOn || S.account.serviceExpiresOn || '';
+      renderServicePanel();
+      closeServiceRenewDialog();
+      var expiryEl = $('serviceRenewNewExpiry');
+      if (expiryEl) expiryEl.textContent = j.serviceExpiresOn || '';
+      var priceEl = $('serviceRenewSuccessPrice');
+      if (priceEl) {
+        priceEl.textContent = j.price
+          ? '本次续费金额 ¥' + fmtServicePrice(j.price) + '（一年）'
+          : '';
+      }
+      var success = $('serviceRenewSuccessDialog');
+      if (success) {
+        if (typeof success.showModal === 'function') {
+          if (!success.open) success.showModal();
+        } else {
+          success.setAttribute('open', '');
+        }
+      }
+    }).catch(function (e) {
+      serviceRenewBusy = false;
+      if (paidBtn) {
+        paidBtn.disabled = false;
+        paidBtn.textContent = '已付费';
+      }
+      var code = e && e.code ? e.code : '';
+      if (code === 'not_member') {
+        setServiceRenewMsg('当前账号不是学员账号，无法续费年费服务。');
+      } else {
+        setServiceRenewMsg(C.msgOf(code));
+      }
+    });
+  }
+
+  function closeServiceRenewSuccess() {
+    var dlg = $('serviceRenewSuccessDialog');
+    if (!dlg) return;
+    if (typeof dlg.close === 'function') {
+      if (dlg.open) dlg.close();
+    } else {
+      dlg.removeAttribute('open');
+    }
   }
 
   function applyCourseSwitch(open, busy) {
@@ -1408,6 +1599,16 @@
 
     on('emailSend', 'click', sendEmailCode);
     on('courseSwitchToggle', 'change', onCourseSwitchChange);
+    on('serviceRenewBtn', 'click', openServiceRenewDialog);
+    on('serviceRenewClose', 'click', closeServiceRenewDialog);
+    on('serviceRenewPaid', 'click', submitServiceRenew);
+    on('serviceRenewSuccessClose', 'click', closeServiceRenewSuccess);
+    on('serviceRenewDialog', 'click', function (e) {
+      if (e.target === $('serviceRenewDialog')) closeServiceRenewDialog();
+    });
+    on('serviceRenewSuccessDialog', 'click', function (e) {
+      if (e.target === $('serviceRenewSuccessDialog')) closeServiceRenewSuccess();
+    });
 
     on('pwdResetLink', 'click', function () {
       doLogout('reset');

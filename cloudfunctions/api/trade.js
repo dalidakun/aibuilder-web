@@ -30,6 +30,8 @@ const {
 } = require("./questions");
 const {
   COURSE_SESSION_THRESHOLD,
+  COURSE_STARTING_PAID,
+  coursePriceForCount,
   courseSessionByKey,
   courseIsPendingStatus,
   courseSessionStats,
@@ -66,6 +68,7 @@ const COLLECTIONS = [
   "qaQuestions",
   "tradeProfiles",
   "courseCards",
+  "serviceRenewals",
   "userAccounts",
   "admins",
 ];
@@ -1841,6 +1844,18 @@ module.exports = function createTrade(deps) {
     };
   }
 
+  /** 当前网课报名价（按累计已付费人数算，和 courseInfo.price 同一个公式）。 */
+  async function currentCoursePrice() {
+    let paid = 0;
+    for (const status of ["paid", "confirmed"]) {
+      try {
+        const r = await db.collection("courseSignups").where({ status }).count();
+        paid += Number(r.total) || 0;
+      } catch (e) {}
+    }
+    return coursePriceForCount(COURSE_STARTING_PAID + paid);
+  }
+
   /** 登录状态下修改密码：必须知道原密码，改完保留当前会话、踢掉其它设备。 */
   async function changePassword(me, token, event) {
     const oldPassword = String(event.oldPassword || "");
@@ -2820,6 +2835,54 @@ module.exports = function createTrade(deps) {
         const account = await accountView(me);
         if (!account) return fail("account_not_found");
         return ok({ account });
+      }
+
+      // 年费续费：学员自己点「已付费」后，服务期限顺延一年
+      // （还在有效期内就接在原到期日后面；已过期 / 未开通就从今天起算一年）。
+      // 价格按当前网课报名的同一套公式（累计已付费人数对应的最新价）记录。
+      if (action === "tradeServiceRenew") {
+        const acc = await findAccountByUid(me);
+        if (!acc) return fail("account_not_found");
+        if (acc.member !== true) return fail("not_member");
+        const curExpires = String(acc.serviceExpiresOn || "");
+        if (event.expectedExpiresOn !== undefined &&
+            String(event.expectedExpiresOn || "") !== curExpires) {
+          return fail("service_changed");
+        }
+        const ts = Date.now();
+        const today = todayKey();
+        const oldStart = isDateKey(acc.serviceStartedOn) ? acc.serviceStartedOn : "";
+        const oldExpires = isDateKey(curExpires) ? curExpires : "";
+        const active = !!oldExpires && oldExpires >= today;
+        const nextStart = active ? (oldStart || today) : today;
+        const nextExpires = oneYearAfterDateKey(active ? oldExpires : today);
+        const price = await currentCoursePrice();
+        await db.collection("userAccounts").doc(acc._id).update({
+          serviceStartedOn: nextStart,
+          serviceExpiresOn: nextExpires,
+          serviceRenewedAt: ts,
+          serviceRenewPrice: price,
+          updatedAt: ts,
+        });
+        try {
+          await db.collection("serviceRenewals").add({
+            uid: me,
+            username: acc.username || "",
+            phone: acc.phone || "",
+            price,
+            oldExpiresOn: oldExpires,
+            serviceStartedOn: nextStart,
+            serviceExpiresOn: nextExpires,
+            createdAt: ts,
+          });
+        } catch (e) {}
+        return ok({
+          renewed: true,
+          price,
+          oldExpiresOn: oldExpires,
+          serviceStartedOn: nextStart,
+          serviceExpiresOn: nextExpires,
+        });
       }
 
       // ==================== 我的课程卡片 ====================
