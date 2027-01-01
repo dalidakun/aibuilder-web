@@ -153,10 +153,24 @@
     if (frame) frame.src = 'about:blank';
   }
 
-  // ---------------------------------------------------------------- 我的课程卡片（后台维护）
+  // ---------------------------------------------------------------- 线上陪跑课程卡片（后台维护，四区块）
 
   var COURSE_CARD_PLAY_SVG = '<svg class="account-video-card__play" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="currentColor" opacity=".2"/><path d="M27 20l20 12-20 12z" fill="currentColor"/></svg>';
   var COURSE_CARD_THEME_COUNT = 6;
+  var COURSE_SECTIONS = [
+    { key: 'online', label: '线上陪跑课程' },
+    { key: 'beginner', label: '初阶基础课程（必看）' },
+    { key: 'intermediate', label: '中阶课程' },
+    { key: 'advanced', label: '高阶课程' }
+  ];
+
+  function courseSectionKey(c) {
+    var key = String((c && c.section) || '');
+    for (var i = 0; i < COURSE_SECTIONS.length; i += 1) {
+      if (COURSE_SECTIONS[i].key === key) return key;
+    }
+    return 'online';
+  }
 
   /** 没有自定义封面时：按标题稳定分配一套默认缩略图样式（1-6）。 */
   function courseCardThemeIndex(c) {
@@ -231,24 +245,38 @@
   }
 
   function renderCourseCards(courses) {
-    var box = $('courseCardList');
-    if (!box) return;
-    box.innerHTML = '';
-    if (!courses || !courses.length) {
-      box.appendChild(h('p', 'account-course-empty', '暂无课程'));
-      return;
-    }
-    courses.forEach(function (c) {
+    var host = $('courseSections');
+    if (!host) return;
+    host.innerHTML = '';
+    var groups = {};
+    COURSE_SECTIONS.forEach(function (sec) { groups[sec.key] = []; });
+    (courses || []).forEach(function (c) {
       if (!c || !c.url || !c.title) return;
-      box.appendChild(courseCardNode(c));
+      groups[courseSectionKey(c)].push(c);
     });
-    if (!box.children.length) box.appendChild(h('p', 'account-course-empty', '暂无课程'));
+    var shown = 0;
+    COURSE_SECTIONS.forEach(function (sec) {
+      var list = groups[sec.key];
+      if (!list.length) return;
+      shown += 1;
+      var section = h('section', 'account-course-section');
+      section.setAttribute('data-course-section', sec.key);
+      var heading = h('h2', 'account-card__title account-course-section__title', sec.label);
+      heading.id = 'courseSectionTitle-' + sec.key;
+      section.setAttribute('aria-labelledby', heading.id);
+      section.appendChild(heading);
+      var listEl = h('div', 'account-course-list');
+      list.forEach(function (c) { listEl.appendChild(courseCardNode(c)); });
+      section.appendChild(listEl);
+      host.appendChild(section);
+    });
+    if (!shown) host.appendChild(h('p', 'account-course-empty', '暂无课程'));
   }
 
   function loadCourseCards() {
     S.courseCardsSeq += 1;
     var seq = S.courseCardsSeq;
-    var box = $('courseCardList');
+    var box = $('courseSections');
     if (box) box.setAttribute('aria-busy', 'true');
     return C.api('tradeCourseCardList').then(function (j) {
       if (seq !== S.courseCardsSeq) return;
@@ -256,14 +284,14 @@
       renderCourseCards(S.courseCards);
     }).catch(function () {
       if (seq !== S.courseCardsSeq) return;
-      var boxNow = $('courseCardList');
+      var boxNow = $('courseSections');
       if (boxNow && !boxNow.querySelector('.account-video-card')) {
         boxNow.innerHTML = '';
         boxNow.appendChild(h('p', 'account-course-empty', '课程加载失败，请稍后重试。'));
       }
     }).then(function () {
       if (seq === S.courseCardsSeq) {
-        var boxDone = $('courseCardList');
+        var boxDone = $('courseSections');
         if (boxDone) boxDone.removeAttribute('aria-busy');
       }
     });

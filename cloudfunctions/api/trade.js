@@ -2499,6 +2499,7 @@ module.exports = function createTrade(deps) {
   const COURSE_CARD_IMAGE_MAX = 260000;
   const COURSE_CARD_TAG_MAX = 12;
   const COURSE_CARD_TAG_LEN = 24;
+  const COURSE_CARD_SECTION_ORDER = ["online", "beginner", "intermediate", "advanced"];
 
   function normalizeCourseCardUrl(raw) {
     let s = String(raw == null ? "" : raw).trim();
@@ -2554,6 +2555,11 @@ module.exports = function createTrade(deps) {
     return out;
   }
 
+  function normalizeCourseCardSection(raw) {
+    const section = String(raw == null ? "" : raw).trim();
+    return COURSE_CARD_SECTION_ORDER.indexOf(section) >= 0 ? section : "";
+  }
+
   function normalizeCourseCardTimestamp(raw) {
     if (raw === null || raw === undefined || raw === "") return 0;
     const text = typeof raw === "string" ? raw.trim() : raw;
@@ -2574,6 +2580,8 @@ module.exports = function createTrade(deps) {
       url: String((row && row.url) || ""),
       image: String((row && row.image) || ""),
       tags: normalizeCourseCardTags(row && row.tags),
+      // 老数据没有 section，归入第一块「线上陪跑课程」。
+      section: normalizeCourseCardSection(row && row.section) || "online",
       timestamp: Number(row && row.timestamp) || 0,
       createdAt: Number(row && row.createdAt) || 0,
       updatedAt: Number(row && row.updatedAt) || 0,
@@ -2591,6 +2599,9 @@ module.exports = function createTrade(deps) {
       .map(courseCardView)
       .filter((card) => card.title && card.url)
       .sort((a, b) => {
+        const sectionA = COURSE_CARD_SECTION_ORDER.indexOf(a.section);
+        const sectionB = COURSE_CARD_SECTION_ORDER.indexOf(b.section);
+        if (sectionA !== sectionB) return sectionA - sectionB;
         const da = a.timestamp || a.createdAt;
         const dbTime = b.timestamp || b.createdAt;
         if (dbTime !== da) return dbTime - da;
@@ -2612,6 +2623,8 @@ module.exports = function createTrade(deps) {
     const tags = normalizeCourseCardTags(event.tags);
     const timestamp = normalizeCourseCardTimestamp(event.timestamp);
     if (timestamp === null) return fail("invalid_timestamp");
+    const section = normalizeCourseCardSection(event.section);
+    if (!section) return fail("invalid_section");
     const nowMs = Date.now();
     if (id) {
       if (id.length > 128) return fail("bad_request");
@@ -2621,7 +2634,7 @@ module.exports = function createTrade(deps) {
         old = res.data && res.data[0];
       } catch (e) {}
       if (!old) return fail("not_found");
-      const patch = { title, url, image, tags, timestamp, updatedAt: nowMs };
+      const patch = { title, url, image, tags, timestamp, section, updatedAt: nowMs };
       await courseCardColl().doc(id).update(patch);
       return ok({ id, course: courseCardView(Object.assign({}, old, patch)) });
     }
@@ -2631,6 +2644,7 @@ module.exports = function createTrade(deps) {
       image,
       tags,
       timestamp,
+      section,
       createdAt: nowMs,
       updatedAt: nowMs,
     };

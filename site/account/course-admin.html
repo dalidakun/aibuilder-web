@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>课程管理 · {{SITE_NAME}}</title>
-<meta name="description" content="管理员添加、编辑、删除「我的课程」卡片。">
+<meta name="description" content="管理员添加、编辑、删除「线上陪跑课程」卡片并选择课程区块。">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#E9DFC7">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
@@ -30,7 +30,7 @@
     <div id="adminApp" hidden>
       <section class="account-card" aria-labelledby="courseFormTitle">
         <h2 class="account-card__title" id="courseFormTitle">添加课程</h2>
-        <p class="account-card__lead">这里添加的是「我的课程」里的卡片：填写名称和跳转链接就能显示；图片、标签、时间戳都可以选填。</p>
+        <p class="account-card__lead">这里添加的是「线上陪跑课程」页面里的卡片：先选择要放到哪个课程区块，再填写名称和跳转链接；图片、标签、时间戳都可以选填。</p>
         <form class="course-admin-form" id="courseForm" novalidate>
           <div class="course-admin-editor">
             <div class="course-admin-fields">
@@ -39,6 +39,16 @@
                 <input type="text" id="courseTitle" maxlength="100" placeholder="例如：网课陪跑课程12月31日" autocomplete="off">
               </label>
               <label class="acc-field">
+                <span>所属课程区块 *</span>
+                <select id="courseSection">
+                  <option value="" disabled selected>请选择课程区块</option>
+                  <option value="online">线上陪跑课程</option>
+                  <option value="beginner">初阶基础课程（必看）</option>
+                  <option value="intermediate">中阶课程</option>
+                  <option value="advanced">高阶课程</option>
+                </select>
+              </label>
+              <label class="acc-field course-admin-field--wide">
                 <span>跳转链接 *</span>
                 <input type="url" id="courseUrl" maxlength="1000" placeholder="https://..." autocomplete="off">
               </label>

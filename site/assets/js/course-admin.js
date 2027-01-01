@@ -1,4 +1,4 @@
-/* 课程管理页（/account/course-admin.html）：管理员添加 / 编辑 / 删除「我的课程」卡片。 */
+/* 课程管理页（/account/course-admin.html）：管理员添加 / 编辑 / 删除「线上陪跑课程」卡片。 */
 (function () {
   'use strict';
 
@@ -7,12 +7,19 @@
   var MAX_COVER_CHARS = 240000;
   var PLAY_SVG = '<svg class="account-video-card__play" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="currentColor" opacity=".2"/><path d="M27 20l20 12-20 12z" fill="currentColor"/></svg>';
   var COURSE_CARD_THEME_COUNT = 6;
+  var COURSE_SECTIONS = [
+    { key: 'online', label: '线上陪跑课程' },
+    { key: 'beginner', label: '初阶基础课程（必看）' },
+    { key: 'intermediate', label: '中阶课程' },
+    { key: 'advanced', label: '高阶课程' }
+  ];
   var ERR_MSG = {
     empty_title: '请填写课程名称',
     title_too_long: '课程名称最多 100 个字',
     invalid_url: '请填写正确的 http(s) 课程链接',
     invalid_image: '卡片图片格式不对，请换一张图片或检查图片链接',
     invalid_timestamp: '时间戳格式不对',
+    invalid_section: '请选择课程区块',
     bad_request: '请求参数不完整',
     not_found: '课程不存在，可能已被删除',
     forbidden: '当前账号没有课程管理权限'
@@ -31,6 +38,14 @@
     if (cls) el.className = cls;
     if (text != null) el.textContent = text;
     return el;
+  }
+
+  function courseSectionLabel(key) {
+    var value = String(key || '');
+    for (var i = 0; i < COURSE_SECTIONS.length; i += 1) {
+      if (COURSE_SECTIONS[i].key === value) return COURSE_SECTIONS[i].label;
+    }
+    return '';
   }
 
   /** 没有自定义封面时：按标题稳定分配一套默认缩略图样式（1-6），与账户页一致。 */
@@ -227,6 +242,9 @@
     S.courses.forEach(function (c) {
       var item = h('div', 'course-admin-item');
       item.setAttribute('data-id', c.id || '');
+      var section = courseSectionLabel(c.section) ? c.section : 'online';
+      item.setAttribute('data-section', section);
+      item.appendChild(h('div', 'course-admin-item__section', courseSectionLabel(section)));
       item.appendChild(buildCard(c));
       var actions = h('div', 'course-admin-item__actions');
       var edit = h('button', 'acc-btn acc-btn--small acc-btn--ghost', '编辑');
@@ -288,6 +306,7 @@
     S.cover = '';
     var form = $('courseForm');
     if (form) form.reset();
+    if ($('courseSection')) $('courseSection').value = '';
     if ($('courseImageFile')) $('courseImageFile').value = '';
     if ($('courseFormTitle')) $('courseFormTitle').textContent = '添加课程';
     if ($('courseSubmit')) {
@@ -374,6 +393,12 @@
       $('courseTitle').focus();
       return;
     }
+    var section = String($('courseSection').value || '');
+    if (!courseSectionLabel(section)) {
+      err.textContent = '请选择课程区块';
+      $('courseSection').focus();
+      return;
+    }
     var url = normalizeCourseUrl($('courseUrl').value);
     if (!url) {
       err.textContent = '请填写正确的 http(s) 课程链接';
@@ -392,7 +417,7 @@
       return;
     }
     var editing = S.editingId;
-    var payload = { title: title, url: url, image: image, tags: tags, timestamp: timestamp };
+    var payload = { title: title, url: url, image: image, tags: tags, timestamp: timestamp, section: section };
     if (editing) payload.id = editing;
     S.busy = true;
     var btn = $('courseSubmit');
@@ -430,6 +455,7 @@
     $('courseCancel').hidden = false;
     $('courseErr').textContent = '';
     $('courseTitle').value = c.title || '';
+    $('courseSection').value = courseSectionLabel(c.section) ? c.section : 'online';
     $('courseUrl').value = c.url || '';
     $('courseImageUrl').value = isData ? '' : (c.image || '');
     $('courseTags').value = Array.isArray(c.tags) ? c.tags.join('，') : '';
@@ -444,7 +470,7 @@
   function deleteCourse(id, btn) {
     var c = findCourse(id);
     if (!c) return;
-    if (!window.confirm('确定删除课程「' + (c.title || '') + '」吗？删除后所有成员的「我的课程」里都不再显示这张卡片。')) return;
+    if (!window.confirm('确定删除课程「' + (c.title || '') + '」吗？删除后线上陪跑课程页面里将不再显示这张卡片。')) return;
     btn.disabled = true;
     C.api('tradeCourseCardDelete', { id: id }).then(function () {
       C.toast('已删除课程');

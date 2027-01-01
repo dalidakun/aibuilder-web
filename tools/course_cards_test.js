@@ -127,11 +127,14 @@ async function main() {
   expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, title: "课程", url: "javascript:alert(1)" }), "invalid_url");
   expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, title: "课程", url: "https://a.com", image: "javascript:alert(1)" }), "invalid_image");
   expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, title: "课程", url: "https://a.com", timestamp: "not-a-date" }), "invalid_timestamp");
+  expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, title: "课程", url: "https://a.com" }), "invalid_section");
+  expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, title: "课程", url: "https://a.com", section: "master" }), "invalid_section");
   expectFail(await call("tradeCourseCardSave", { token: MEMBER_TOKEN, title: "课程", url: "https://a.com" }), "forbidden");
 
-  // 新增：只有名称和链接也能保存，其余字段默认空。
+  // 新增：名称 / 链接 / 所属区块必填，其余字段默认空。
   res = expectOk(await call("tradeCourseCardSave", {
     token: ADMIN_TOKEN, title: "  网课陪跑课程12月31日  ", url: "https://www.mixlink.com/mcu/h5/bridge?share_cfg_id=abc&cid=def",
+    section: "online",
   }));
   const firstId = res.id;
   assert.ok(firstId);
@@ -140,40 +143,47 @@ async function main() {
   assert.strictEqual(res.course.image, "");
   assert.deepStrictEqual(res.course.tags, []);
   assert.strictEqual(res.course.timestamp, 0);
+  assert.strictEqual(res.course.section, "online");
 
   // 新增：自定义图片 / 标签（去重、去 #）/ 时间戳；不带协议的链接自动补 https。
   const ts = Date.now() + 60000;
   res = expectOk(await call("tradeCourseCardSave", {
     token: ADMIN_TOKEN, title: "第二门课", url: "example.com/course",
-    image: IMAGE, tags: "回放, 基础课，#回放", timestamp: ts,
+    image: IMAGE, tags: "回放, 基础课，#回放", timestamp: ts, section: "beginner",
   }));
   const secondId = res.id;
   assert.strictEqual(res.course.url, "https://example.com/course");
   assert.strictEqual(res.course.image, IMAGE);
   assert.deepStrictEqual(res.course.tags, ["回放", "基础课"]);
   assert.strictEqual(res.course.timestamp, ts);
+  assert.strictEqual(res.course.section, "beginner");
 
-  // 成员列表：两张卡，带时间戳的在前；数据完整。
+  // 成员列表：按四个区块的固定顺序排，区块内才按时间倒序（beginner 不能跑到 online 前面）。
   res = expectOk(await call("tradeCourseCardList", { token: MEMBER_TOKEN }));
   assert.strictEqual(res.courses.length, 2);
-  assert.deepStrictEqual(res.courses.map((c) => c.id), [secondId, firstId]);
-  assert.strictEqual(res.courses[0].image, IMAGE);
-  assert.strictEqual(res.courses[0].timestamp, ts);
+  assert.deepStrictEqual(res.courses.map((c) => c.id), [firstId, secondId]);
+  assert.deepStrictEqual(res.courses.map((c) => c.section), ["online", "beginner"]);
+  assert.strictEqual(res.courses[1].image, IMAGE);
+  assert.strictEqual(res.courses[1].timestamp, ts);
 
-  // 编辑：改名称 / 链接 / 标签 / 时间戳，并去掉图片；仍是同一条记录。
+  // 编辑：改名称 / 区块 / 链接 / 标签 / 时间戳，并去掉图片；仍是同一条记录。
   res = expectOk(await call("tradeCourseCardSave", {
     token: ADMIN_TOKEN, id: firstId, title: "改名后的课程", url: "https://aibuilder.top/new",
-    image: "", tags: ["新标签"], timestamp: 1767196800000,
+    image: "", tags: ["新标签"], timestamp: 1767196800000, section: "advanced",
   }));
   assert.strictEqual(res.id, firstId);
   assert.strictEqual(res.course.title, "改名后的课程");
   assert.strictEqual(res.course.image, "");
   assert.deepStrictEqual(res.course.tags, ["新标签"]);
   assert.strictEqual(res.course.timestamp, 1767196800000);
+  assert.strictEqual(res.course.section, "advanced");
   res = expectOk(await call("tradeCourseCardList", { token: MEMBER_TOKEN }));
   assert.strictEqual(res.courses.length, 2);
+  assert.deepStrictEqual(res.courses.map((c) => c.id), [secondId, firstId]);
+  assert.deepStrictEqual(res.courses.map((c) => c.section), ["beginner", "advanced"]);
   assert.strictEqual(res.courses.find((c) => c.id === firstId).title, "改名后的课程");
-  expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, id: "no_such_id", title: "x", url: "https://a.com" }), "not_found");
+  expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, id: firstId, title: "x", url: "https://a.com" }), "invalid_section");
+  expectFail(await call("tradeCourseCardSave", { token: ADMIN_TOKEN, id: "no_such_id", title: "x", url: "https://a.com", section: "online" }), "not_found");
   expectFail(await call("tradeCourseCardSave", { token: MEMBER_TOKEN, id: firstId, title: "x", url: "https://a.com" }), "forbidden");
 
   // 删除：仅管理员；删除后列表少一条。
@@ -187,7 +197,17 @@ async function main() {
   assert.deepStrictEqual(res.courses.map((c) => c.id), [secondId]);
   expectFail(await call("tradeCourseCardDelete", { token: ADMIN_TOKEN, id: firstId }), "not_found");
 
-  console.log("✓ 我的课程卡片自检通过：列表 / 新增 / 编辑 / 删除 / 字段校验 / 权限");
+  // 兼容老数据：没有 section 的历史课程归到线上陪跑课程。
+  await db.collection("courseCards").add({
+    _id: "legacy_course", title: "老课程", url: "https://example.com/legacy",
+    image: "", tags: [], timestamp: 0, createdAt: Date.now() - 1000, updatedAt: Date.now() - 1000,
+  });
+  res = expectOk(await call("tradeCourseCardList", { token: MEMBER_TOKEN }));
+  assert.strictEqual(res.courses.length, 2);
+  assert.deepStrictEqual(res.courses.map((c) => c.section), ["online", "beginner"]);
+  assert.strictEqual(res.courses.find((c) => c.id === "legacy_course").section, "online");
+
+  console.log("✓ 线上陪跑课程卡片自检通过：四区块排序 / 列表 / 新增 / 编辑 / 删除 / 字段校验 / 权限");
 }
 
 main().catch((e) => {

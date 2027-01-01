@@ -2100,6 +2100,24 @@ html.page-account-admin-doc::-webkit-scrollbar {
   margin-top: 16px;
 }
 
+.account-course-sections {
+  min-width: 0;
+}
+
+.account-course-section + .account-course-section {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.account-course-section__title {
+  margin: 0;
+}
+
+.account-course-section .account-course-list {
+  margin-top: 16px;
+}
+
 .account-video-card {
   display: flex;
   flex-direction: column;
@@ -2304,6 +2322,11 @@ html.page-account-admin-doc::-webkit-scrollbar {
 @media (max-width: 560px) {
   .account-course-list {
     gap: 12px;
+  }
+
+  .account-course-section + .account-course-section {
+    margin-top: 20px;
+    padding-top: 18px;
   }
 
   .account-video-card {
