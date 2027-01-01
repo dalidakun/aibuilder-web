@@ -459,45 +459,108 @@
     if (!a) return;
     var startEl = $('serviceStart');
     var endEl = $('serviceEnd');
-    var daysEl = $('serviceDays');
     if (startEl) startEl.textContent = a.serviceStartedOn || '—';
     if (endEl) endEl.textContent = a.serviceExpiresOn || '—';
-    var days = a.member === true ? serviceDaysLeft() : null;
-    var daysText = '未开通';
+    var isMember = a.member === true;
+    var days = isMember ? serviceDaysLeft() : null;
+    var daysLabel = '剩余';
+    var daysNum = '—';
+    var daysUnit = isMember ? '天' : '';
+    var srText = '未开通年费服务';
     if (days !== null) {
-      if (days < 0) daysText = '已过期 ' + Math.abs(days) + ' 天';
-      else if (days === 0) daysText = '今天到期';
-      else daysText = '剩余 ' + days + ' 天';
-    }
-    if (daysEl) daysEl.textContent = daysText;
-    var urgent = days !== null && days <= 7;
-    var notice = $('serviceRenewNotice');
-    if (notice) {
-      if (a.member !== true) {
-        notice.hidden = false;
-        notice.textContent = '当前账号不是学员账号，未开通年费服务。';
-      } else if (urgent) {
-        notice.hidden = false;
-        notice.textContent = days < 0
-          ? '你的年费服务已过期，请续费。'
-          : days === 0
-            ? '你的年费服务今天到期，请立即续费。'
-            : '你的年费服务仅剩 ' + days + ' 天，请及时续费。';
+      if (days < 0) {
+        daysLabel = '已过期';
+        daysNum = String(Math.abs(days));
+        srText = '年费服务已过期 ' + Math.abs(days) + ' 天';
+      } else if (days === 0) {
+        daysNum = '0';
+        srText = '年费服务今天到期';
       } else {
-        notice.hidden = true;
-        notice.textContent = '';
+        daysNum = String(days);
+        srText = '年费服务剩余 ' + days + ' 天';
       }
+    } else if (isMember) {
+      daysUnit = '未开通';
     }
-    var badge = $('navServiceBadge');
-    if (badge) badge.hidden = !urgent;
-    var link = document.querySelector('[data-panel-link="service"]');
-    if (link) {
-      var label = urgent ? '年费服务，' + daysText + '，请续费' : '年费服务';
-      link.title = label;
-      link.setAttribute('aria-label', label);
+    if ($('serviceDaysLabel')) $('serviceDaysLabel').textContent = daysLabel;
+    if ($('serviceDays')) $('serviceDays').textContent = daysNum;
+    if ($('serviceDaysUnit')) $('serviceDaysUnit').textContent = daysUnit;
+    if ($('serviceDaysSr')) $('serviceDaysSr').textContent = srText;
+
+    var statusText = '有效中';
+    var statusClass = '';
+    var hint = '服务有效期内，到期前 7 天内可在这里续费。';
+    if (!isMember) {
+      statusText = '非学员账号';
+      statusClass = 'is-none';
+      hint = '当前账号不是学员账号，未开通年费服务。';
+    } else if (days === null) {
+      statusText = '未开通';
+      statusClass = 'is-none';
+      hint = '尚未开通年费服务，请联系管理员。';
+    } else if (days < 0) {
+      statusText = '已过期';
+      statusClass = 'is-expired';
+      hint = '年费服务已过期，续费后服务期限将从今天重新计算一年。';
+    } else if (days < 7) {
+      statusText = days === 0 ? '今天到期' : '即将到期';
+      statusClass = 'is-soon';
+      hint = days === 0
+        ? '年费服务今天到期，续费后服务期限将顺延一年。'
+        : '年费服务即将到期，请及时续费。';
     }
+    var statusEl = $('serviceStatus');
+    if (statusEl) {
+      statusEl.textContent = statusText;
+      statusEl.className = 'account-service__status' + (statusClass ? ' ' + statusClass : '');
+    }
+    if ($('serviceStateHint')) $('serviceStateHint').textContent = hint;
+    var card = $('serviceCard');
+    if (card) {
+      card.classList.toggle('is-soon', statusClass === 'is-soon');
+      card.classList.toggle('is-expired', statusClass === 'is-expired');
+      card.classList.toggle('is-none', statusClass === 'is-none');
+    }
+    var progress = $('serviceProgress');
+    if (progress) {
+      var p = 0;
+      var pStart = dateKeyMs(a.serviceStartedOn);
+      var pEnd = dateKeyMs(a.serviceExpiresOn);
+      var pNow = dateKeyMs(bjTodayKey());
+      if (isFinite(pStart) && isFinite(pEnd) && pEnd > pStart) {
+        p = ((pNow - pStart) / (pEnd - pStart)) * 100;
+      } else if (isFinite(pEnd) && pNow >= pEnd) {
+        p = 100;
+      }
+      progress.style.width = Math.max(0, Math.min(100, p)).toFixed(1) + '%';
+    }
+
+    // 续费按钮只在剩余不足 7 天（含已过期）时出现；无到期日 / 非学员不显示。
     var btn = $('serviceRenewBtn');
-    if (btn) btn.hidden = a.member !== true;
+    if (btn) btn.hidden = !(isMember && days !== null && days < 7);
+  }
+
+  /** 年费续费提醒：剩余不足 7 天时以「消息」形式出现（已读后同一到期日不再重复）。 */
+  function serviceReminderItem() {
+    var a = S.account;
+    if (!a || a.member !== true) return null;
+    var days = serviceDaysLeft();
+    if (days === null || days >= 7) return null;
+    var expiresOn = String(a.serviceExpiresOn || '');
+    if (!expiresOn) return null;
+    if (String(a.serviceReminderReadOn || '') === expiresOn) return null;
+    var title = days < 0 ? '年费服务已到期' : days === 0 ? '年费服务今天到期' : '年费服务即将到期';
+    var tail = days < 0
+      ? '已过期 ' + Math.abs(days) + ' 天，请及时续费。'
+      : days === 0 ? '今天到期，请及时续费。' : '还剩 ' + days + ' 天，请及时续费。';
+    return {
+      id: 'service:' + expiresOn,
+      source: 'service',
+      expiresOn: expiresOn,
+      createdAt: Date.now(),
+      title: title,
+      content: '你的年费服务将于 ' + expiresOn + ' 到期，' + tail
+    };
   }
 
   var serviceRenewBusy = false;
@@ -566,7 +629,10 @@
       }
       S.account.serviceStartedOn = j.serviceStartedOn || S.account.serviceStartedOn || '';
       S.account.serviceExpiresOn = j.serviceExpiresOn || S.account.serviceExpiresOn || '';
+      S.account.serviceReminderReadOn = '';
       renderServicePanel();
+      S.msgs = S.msgs.filter(function (x) { return x.source !== 'service'; });
+      renderMessages();
       closeServiceRenewDialog();
       var expiryEl = $('serviceRenewNewExpiry');
       if (expiryEl) expiryEl.textContent = j.serviceExpiresOn || '';
@@ -1030,15 +1096,20 @@
     }
     S.msgs.forEach(function (item) {
       var isCommunity = item.source === 'community';
+      var isService = item.source === 'service';
       var isMention = isCommunity && item.type === 'mention';
       var isQuestion = isCommunity && item.type === 'question';
       var card = h('article', 'acc-msg-item');
       if (isMention) card.classList.add('acc-msg-item--mention');
       if (isQuestion) card.classList.add('acc-msg-item--question');
+      if (isService) card.classList.add('acc-msg-item--service');
       var head = h('div', 'acc-msg-head');
       var whoName = '';
       var user = null;
-      if (isCommunity) {
+      if (isService) {
+        whoName = '年费服务';
+        head.appendChild(h('span', 'acc-msg-avatar acc-msg-avatar--service', '续'));
+      } else if (isCommunity) {
         user = C.userMeta(item.actorUid, item.actorName, item.actorRole);
         whoName = user.name;
         var av = document.createElement('img');
@@ -1056,11 +1127,14 @@
       if (isCommunity && user) {
         nameRow.appendChild(h('span', 'acc-msg-role acc-msg-role--' + user.role, user.label));
       }
+      if (isService) nameRow.appendChild(h('span', 'acc-msg-role acc-msg-role--service', '提醒'));
       meta.appendChild(nameRow);
-      meta.appendChild(h('span', '', (isCommunity ? '缠学社区' : '第 ' + item.lessonNo + ' 课') + ' · ' + C.fmtDate(item.createdAt)));
+      meta.appendChild(h('span', '', (isService ? '个人账户' : isCommunity ? '缠学社区' : '第 ' + item.lessonNo + ' 课') + ' · ' + C.fmtDate(item.createdAt)));
       head.appendChild(meta);
       card.appendChild(head);
-      if (isCommunity) {
+      if (isService) {
+        card.appendChild(h('p', 'acc-msg-service-title', item.title || '年费服务提醒'));
+      } else if (isCommunity) {
         var what = '';
         if (isMention) {
           what = item.replyId ? '在回复中 @ 了你' : '在帖子中 @ 了你';
@@ -1092,9 +1166,12 @@
       var mark = h('button', '', '标记已读');
       mark.type = 'button';
       mark.addEventListener('click', function () { markMsgRead(item, mark); });
-      var open = h('button', 'is-primary', '查看原文');
+      var open = h('button', 'is-primary', isService ? '立即续费' : '查看原文');
       open.type = 'button';
-      open.addEventListener('click', function () { openOriginal(item); });
+      open.addEventListener('click', function () {
+        if (isService) openServiceRenewDialog();
+        else openOriginal(item);
+      });
       acts.appendChild(mark);
       acts.appendChild(open);
       card.appendChild(acts);
@@ -1173,6 +1250,8 @@
       S.msgs = (res[0] || []).concat(res[1] || []).sort(function (a, b) {
         return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
       });
+      var reminder = serviceReminderItem();
+      if (reminder) S.msgs.unshift(reminder);
       renderMessages();
     });
   }
@@ -1277,6 +1356,13 @@
       btn.disabled = false;
       btn.textContent = '标记已读';
       C.toast('标记失败，请稍后再试');
+    }
+    if (item.source === 'service') {
+      C.api('tradeServiceReminderRead', { expiresOn: item.expiresOn }).then(function () {
+        if (S.account) S.account.serviceReminderReadOn = item.expiresOn;
+        done();
+      }).catch(failed);
+      return;
     }
     if (item.source === 'community') {
       C.api('qaInboxRead', { id: item.id }).then(done).catch(failed);

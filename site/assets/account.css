@@ -2870,37 +2870,6 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 /* ---------------------------------- 年费服务 ---------------------------------- */
 
-.account-service__facts {
-  margin-top: 14px;
-}
-
-.account-service__facts dd b {
-  font-variant-numeric: tabular-nums;
-}
-
-.account-service__notice {
-  margin: 14px 0 0;
-  padding: 10px 14px;
-  border: 1px solid rgba(196, 128, 36, 0.32);
-  border-radius: 12px;
-  background: rgba(243, 156, 18, 0.12);
-  color: #8b4a0d;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 1.6;
-}
-
-.account-service__actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.account-service__actions .acc-btn[hidden] {
-  display: none;
-}
-
 .account-service-success {
   width: min(92vw, 380px);
   max-height: 92vh;
@@ -2957,4 +2926,516 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .account-service-success__body .acc-btn {
   align-self: center;
   margin-top: 6px;
+}
+
+/* 年费服务 · 会员卡式主视觉 */
+.account-service.account-card {
+  padding: 24px 26px 26px;
+  border-color: #e4d8bb;
+  background:
+    radial-gradient(circle at 100% 0, rgba(226, 202, 152, 0.16), transparent 34%),
+    linear-gradient(180deg, #faf5e7 0%, #f6eedb 100%);
+}
+
+.account-service__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.account-service__eyebrow {
+  margin: 0 0 5px;
+  color: var(--text-hint);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  line-height: 1.5;
+}
+
+.account-service .account-card__title {
+  font-size: 24px;
+  letter-spacing: 0.03em;
+}
+
+.account-service .account-card__lead {
+  margin-bottom: 16px;
+}
+
+.account-service__status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  padding: 6px 12px;
+  border: 1px solid rgba(48, 92, 56, 0.18);
+  border-radius: 999px;
+  background: rgba(48, 92, 56, 0.09);
+  color: var(--accent-deep);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.account-service__status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+.account-service__status.is-soon {
+  border-color: #e6cc98;
+  background: #f7e8c6;
+  color: #8a5a10;
+}
+
+.account-service__status.is-expired {
+  border-color: #e6c4b8;
+  background: #f5ded7;
+  color: #9b3b2b;
+}
+
+.account-service__status.is-none {
+  border-color: var(--border);
+  background: var(--tint-bg);
+  color: var(--text-sec);
+}
+
+.account-service__card {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px 18px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 88% 8%, rgba(243, 216, 160, 0.2), transparent 30%),
+    linear-gradient(135deg, #203e2b 0%, #2f5b3c 56%, #3d6e49 100%);
+  box-shadow: 0 18px 40px rgba(31, 59, 42, 0.28);
+  color: #f8f0dd;
+  isolation: isolate;
+}
+
+.account-service__card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -110px;
+  right: -80px;
+  width: 300px;
+  height: 300px;
+  border: 1px solid rgba(243, 216, 160, 0.22);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 34px rgba(243, 216, 160, 0.045),
+    0 0 0 68px rgba(243, 216, 160, 0.03);
+  pointer-events: none;
+}
+
+.account-service__card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -70px;
+  bottom: -150px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(243, 216, 160, 0.13), transparent 68%);
+  pointer-events: none;
+}
+
+.account-service__card.is-soon {
+  background:
+    radial-gradient(circle at 88% 8%, rgba(255, 226, 156, 0.3), transparent 32%),
+    linear-gradient(135deg, #3d301c 0%, #5f4725 55%, #7a5a2d 100%);
+  box-shadow: 0 18px 40px rgba(83, 61, 28, 0.3);
+}
+
+.account-service__card.is-expired,
+.account-service__card.is-none {
+  background:
+    radial-gradient(circle at 88% 8%, rgba(255, 255, 255, 0.1), transparent 32%),
+    linear-gradient(135deg, #3b3f39 0%, #4d544c 60%, #5d665c 100%);
+  box-shadow: 0 18px 40px rgba(44, 48, 42, 0.24);
+}
+
+.account-service__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-service__seal {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(240, 216, 163, 0.58);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f0d8a3;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.account-service__brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.account-service__brand-text strong {
+  color: #f6ecd3;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.account-service__brand-text small {
+  color: rgba(246, 236, 211, 0.58);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+}
+
+.account-service__main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-top: 24px;
+}
+
+.account-service__label {
+  display: block;
+  margin-bottom: 8px;
+  color: rgba(246, 236, 211, 0.6);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.account-service__range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #fcf4df;
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.7vw, 31px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-service__dash {
+  color: rgba(240, 216, 163, 0.7);
+  font-family: var(--font);
+  font-size: 0.5em;
+  font-weight: 400;
+}
+
+.account-service__remaining {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-left: auto;
+  padding: 2px 2px 4px 20px;
+  border-left: 1px solid rgba(240, 216, 163, 0.22);
+}
+
+.account-service__remaining-label {
+  margin-right: 3px;
+  color: rgba(246, 236, 211, 0.66);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.account-service__remaining strong {
+  color: #f3d79a;
+  font-family: Georgia, "Times New Roman", var(--serif);
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-service__remaining-unit {
+  color: rgba(246, 236, 211, 0.72);
+  font-size: 13px;
+}
+
+.account-service__track {
+  height: 5px;
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.account-service__progress {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b99555, #f0d89f);
+  transition: width 0.4s ease;
+}
+
+.account-service__card.is-soon .account-service__progress {
+  background: linear-gradient(90deg, #d6a34e, #ffe2a2);
+}
+
+.account-service__state {
+  margin: 10px 0 0;
+  color: rgba(246, 236, 211, 0.68);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.account-service__cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 16px;
+}
+
+.account-service__renew-btn {
+  min-width: 116px;
+  height: 40px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 8px 18px rgba(48, 92, 56, 0.2);
+}
+
+.account-service__renew-btn[hidden] {
+  display: none !important;
+}
+
+.account-service__cta-hint {
+  margin: 0;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.account-service__benefits {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.account-service__benefits-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.account-service__benefits-head .account-service__eyebrow {
+  margin-bottom: 3px;
+}
+
+.account-service__benefits-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+.account-service__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(48, 92, 56, 0.25);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.account-service__more:hover {
+  border-color: var(--accent-deep);
+}
+
+.account-service__benefit-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-service__benefit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 16px 17px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  background: linear-gradient(160deg, #fbf6e8 0%, #f5edda 100%);
+}
+
+.account-service__benefit::after {
+  content: "";
+  position: absolute;
+  right: -26px;
+  bottom: -32px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(48, 92, 56, 0.08), transparent 68%);
+  pointer-events: none;
+}
+
+.account-service__benefit-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 2px;
+  border-radius: 11px;
+  background: #e8efde;
+  color: var(--accent-deep);
+}
+
+.account-service__benefit-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.account-service__benefit-no {
+  color: var(--text-hint);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.account-service__benefit h4 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.account-service__benefit p {
+  margin: 0;
+  color: var(--text-sec);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.account-service__promise {
+  margin: 14px 0 0;
+  color: var(--text-sec);
+  font-family: var(--serif);
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.7;
+  text-align: center;
+}
+
+/* 年费续费提醒 · 账户消息卡片 */
+.acc-msg-item--service {
+  position: relative;
+  border-color: #e5d6b2;
+  background: linear-gradient(140deg, #faf4e2 0%, #f3e8cd 100%);
+  box-shadow: inset 3px 0 0 #c3a25e;
+}
+
+.acc-msg-avatar--service {
+  background: radial-gradient(circle at 30% 25%, #427151, #26482f);
+  color: #f2d79f;
+  box-shadow: inset 0 0 0 1px rgba(240, 216, 163, 0.35);
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.acc-msg-meta .acc-msg-role--service {
+  background: #f0e2c1;
+  color: #8a5a10;
+}
+
+.acc-msg-service-title {
+  margin: 7px 0 0;
+  color: var(--text);
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+@media (max-width: 980px) {
+  .account-service__benefit-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .account-service.account-card {
+    padding: 18px 16px 20px;
+  }
+
+  .account-service .account-card__title {
+    font-size: 22px;
+  }
+
+  .account-service__card {
+    padding: 18px 16px 16px;
+    border-radius: 18px;
+  }
+
+  .account-service__main {
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .account-service__range {
+    gap: 7px;
+    font-size: 21px;
+  }
+
+  .account-service__remaining {
+    padding-left: 12px;
+  }
+
+  .account-service__remaining strong {
+    font-size: 38px;
+  }
+
+  .account-service__status {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  .account-service__benefit {
+    padding: 14px 15px;
+  }
 }

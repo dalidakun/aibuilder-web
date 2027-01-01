@@ -1821,6 +1821,7 @@ module.exports = function createTrade(deps) {
       lastLoginAt: Number(acc.lastLoginAt) || 0,
       serviceStartedOn: String(acc.serviceStartedOn || ""),
       serviceExpiresOn: String(acc.serviceExpiresOn || ""),
+      serviceReminderReadOn: String(acc.serviceReminderReadOn || ""),
     };
   }
 
@@ -1841,6 +1842,7 @@ module.exports = function createTrade(deps) {
       lastLoginAt: Number(acc.lastLoginAt) || 0,
       serviceStartedOn: String(acc.serviceStartedOn || ""),
       serviceExpiresOn: String(acc.serviceExpiresOn || ""),
+      serviceReminderReadOn: String(acc.serviceReminderReadOn || ""),
     };
   }
 
@@ -2860,6 +2862,7 @@ module.exports = function createTrade(deps) {
         await db.collection("userAccounts").doc(acc._id).update({
           serviceStartedOn: nextStart,
           serviceExpiresOn: nextExpires,
+          serviceReminderReadOn: "",
           serviceRenewedAt: ts,
           serviceRenewPrice: price,
           updatedAt: ts,
@@ -2883,6 +2886,22 @@ module.exports = function createTrade(deps) {
           serviceStartedOn: nextStart,
           serviceExpiresOn: nextExpires,
         });
+      }
+
+      // 学员在「消息」里把年费续费提醒标为已读：记下这次提醒对应的到期日，
+      // 同一个到期日不再重复提醒；续费或管理员改期后到期日变了会重新提醒。
+      if (action === "tradeServiceReminderRead") {
+        const acc = await findAccountByUid(me);
+        if (!acc) return fail("account_not_found");
+        const expiresOn = String(event.expiresOn || "").trim();
+        if (!expiresOn || expiresOn !== String(acc.serviceExpiresOn || "")) {
+          return fail("service_changed");
+        }
+        await db.collection("userAccounts").doc(acc._id).update({
+          serviceReminderReadOn: expiresOn,
+          updatedAt: Date.now(),
+        });
+        return ok({ expiresOn });
       }
 
       // ==================== 我的课程卡片 ====================

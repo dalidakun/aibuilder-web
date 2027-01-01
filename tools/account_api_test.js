@@ -958,6 +958,32 @@ async function main() {
   assert.strictEqual(renewedLatest.price, latestPrice, "续费按当前最新价格记录");
   assert.strictEqual(renewedLatest.serviceExpiresOn, oneYearAfterKey(expectedJoinEnd));
 
+  // 年费续费提醒的「标记已读」：按到期日记，续费换到期日后自动清空。
+  const latestExpiry = renewedLatest.serviceExpiresOn;
+  assert.strictEqual(
+    expectOk(await call("tradeAccountGet", { token: joinLogin.token })).account.serviceReminderReadOn,
+    "",
+    "未标记已读时为空"
+  );
+  expectFail(
+    await call("tradeServiceReminderRead", { token: joinLogin.token, expiresOn: "1999-01-01" }),
+    "service_changed"
+  );
+  expectOk(await call("tradeServiceReminderRead", { token: joinLogin.token, expiresOn: latestExpiry }));
+  assert.strictEqual(
+    expectOk(await call("tradeAccountGet", { token: joinLogin.token })).account.serviceReminderReadOn,
+    latestExpiry
+  );
+  const renewedAfterRead = expectOk(
+    await call("tradeServiceRenew", { token: joinLogin.token, expectedExpiresOn: latestExpiry })
+  );
+  assert.strictEqual(
+    expectOk(await call("tradeAccountGet", { token: joinLogin.token })).account.serviceReminderReadOn,
+    "",
+    "续费换到期日后，提醒已读记录清空"
+  );
+  assert.strictEqual(renewedAfterRead.serviceExpiresOn, oneYearAfterKey(latestExpiry));
+
   console.log("✓ 个人账户接口自检通过：添加 / 登录 / 改密 / 手机号重设 / 管理 / 停用 / 交易复盘云端保存 / 年费续费");
 }
 

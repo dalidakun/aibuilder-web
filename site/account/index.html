@@ -138,7 +138,6 @@
                 <a class="account-nav__item" href="#service" data-panel-link="service" title="年费服务" aria-label="年费服务">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg></span>
                   <span class="account-nav__label">年费服务</span>
-                  <span class="account-nav__badge" id="navServiceBadge" hidden>!</span>
                 </a>
                 <a class="account-nav__item" href="#security" data-panel-link="security" title="更改密码" aria-label="更改密码">
                   <span class="account-nav__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></span>
@@ -264,27 +263,72 @@
           </section>
 
           <!-- 年费服务 -->
-          <section class="account-card acct-panel" data-panel="service" hidden aria-labelledby="serviceTitle">
-            <h2 class="account-card__title" id="serviceTitle">年费服务</h2>
-            <p class="account-card__lead">查看当前年费服务期限；到期前一周会在这里提醒续费。</p>
-            <dl class="account-facts account-service__facts">
+          <section class="account-card acct-panel account-service" data-panel="service" hidden aria-labelledby="serviceTitle">
+            <header class="account-service__head">
               <div>
-                <dt>开始日期</dt>
-                <dd><b id="serviceStart">—</b></dd>
+                <p class="account-service__eyebrow">ANNUAL MEMBERSHIP</p>
+                <h2 class="account-card__title" id="serviceTitle">年费服务</h2>
+                <p class="account-card__lead">你的专属年度学习权益与服务期限。</p>
               </div>
-              <div>
-                <dt>结束日期</dt>
-                <dd><b id="serviceEnd">—</b></dd>
+              <span class="account-service__status" id="serviceStatus">—</span>
+            </header>
+
+            <div class="account-service__card" id="serviceCard">
+              <div class="account-service__brand">
+                <span class="account-service__seal" aria-hidden="true">燃</span>
+                <span class="account-service__brand-text"><strong>燃灯 · 年费学员</strong><small>缠学社年度服务</small></span>
               </div>
-              <div>
-                <dt>剩余天数</dt>
-                <dd><b id="serviceDays">—</b></dd>
+              <div class="account-service__main">
+                <div class="account-service__period">
+                  <span class="account-service__label">服务期限</span>
+                  <div class="account-service__range"><span id="serviceStart">—</span><span class="account-service__dash" aria-hidden="true">至</span><span id="serviceEnd">—</span></div>
+                </div>
+                <div class="account-service__remaining">
+                  <span class="account-service__remaining-label" id="serviceDaysLabel">剩余</span>
+                  <strong id="serviceDays">—</strong>
+                  <span class="account-service__remaining-unit" id="serviceDaysUnit">天</span>
+                </div>
               </div>
-            </dl>
-            <p class="account-service__notice" id="serviceRenewNotice" role="status" hidden></p>
-            <div class="account-service__actions">
-              <button type="button" class="acc-btn acc-btn--primary" id="serviceRenewBtn">续费</button>
+              <div class="account-service__track" aria-hidden="true"><span class="account-service__progress" id="serviceProgress"></span></div>
+              <p class="account-service__state" id="serviceStateHint"></p>
+              <span class="sr-only" id="serviceDaysSr"></span>
             </div>
+
+            <div class="account-service__cta">
+              <button type="button" class="acc-btn acc-btn--primary account-service__renew-btn" id="serviceRenewBtn" hidden>续费</button>
+              <p class="account-service__cta-hint">到期前 7 天内可续费，续费成功后服务期限自动顺延一年。</p>
+            </div>
+
+            <section class="account-service__benefits" aria-labelledby="serviceBenefitsTitle">
+              <div class="account-service__benefits-head">
+                <div>
+                  <p class="account-service__eyebrow">MEMBER BENEFITS</p>
+                  <h3 id="serviceBenefitsTitle">年费权益</h3>
+                </div>
+                <a class="account-service__more" href="{{REL}}pages/index.html">网课报名详情 <span aria-hidden="true">→</span></a>
+              </div>
+              <ul class="account-service__benefit-list">
+                <li class="account-service__benefit">
+                  <span class="account-service__benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"/><path d="M6.5 10v5.2c0 1.5 2.5 3 5.5 3s5.5-1.5 5.5-3V10"/><path d="M21 7.5v5"/></svg></span>
+                  <span class="account-service__benefit-no">权益 1</span>
+                  <h4>课程学习资格</h4>
+                  <p>基础入门课程 + 小学初阶、初中中阶课程资格 + 高中高阶课程资格</p>
+                </li>
+                <li class="account-service__benefit">
+                  <span class="account-service__benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H7l-4 2v-4a8.5 8.5 0 1 1 18-6.5z"/><path d="M8 10h8M8 14h5"/></svg></span>
+                  <span class="account-service__benefit-no">权益 2</span>
+                  <h4>线上陪跑</h4>
+                  <p>线上陪跑 1 年的服务期限，咨询老师答疑。</p>
+                </li>
+                <li class="account-service__benefit">
+                  <span class="account-service__benefit-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V4.5"/><path d="M4 19.5h16"/><path d="m7.5 15 4-4.5 3 3 4.5-6"/></svg></span>
+                  <span class="account-service__benefit-no">权益 3</span>
+                  <h4>实战案例</h4>
+                  <p>实操股票案例分享，以及其他市场案例学习。</p>
+                </li>
+              </ul>
+              <p class="account-service__promise">愿吾服务，助你习得技能，财务自由！</p>
+            </section>
           </section>
 
           <!-- 登录密码 -->
