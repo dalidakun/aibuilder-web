@@ -55,6 +55,13 @@ html.cwb-open .topnav__wb {
   visibility: hidden;
 }
 
+/* 白板是整屏浮层：在任何页面打开时都锁住底下的页面滚动，关闭后恢复。 */
+html.cwb-open,
+html.cwb-open body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
 /* 桌面窄段：菜单仍完整显示时，工具按钮收成图标，给右侧菜单留出空间。 */
 @media (min-width: 761px) and (max-width: 880px) {
   .topnav__wb {
@@ -70,8 +77,8 @@ html.cwb-open .topnav__wb {
   }
 }
 
-/* 被嵌进没有顶栏的阅读窗口时，继续使用右上角悬浮入口。 */
-html:not(.is-embedded) .cwb-launch {
+/* 只有被嵌进没有顶栏的「缠论读书会」阅读窗口时，才使用右上角悬浮入口。 */
+html:not(.page-chan.is-embedded) .cwb-launch {
   display: none;
 }
 

@@ -84,9 +84,35 @@ def site_html_sources() -> list[pathlib.Path]:
         rel = p.relative_to(SITE)
         if rel.parts[0] in {"dist", ".freebuff"}:
             continue
-        if p.name in TEMPLATES:
+        if p.name in TEMPLATES or p.name.endswith(".partial.html"):
             continue
         out.append(p)
+    return out
+
+
+def whiteboard_ui_html() -> str:
+    """所有带站内顶栏的页面共用的白板界面片段（不含脚本 / 样式标签）。"""
+    return (SITE / "whiteboard.partial.html").read_text(encoding="utf-8").rstrip()
+
+
+def inject_whiteboard_page(out: str, rel: str, asset_ver: str) -> str:
+    """给带顶栏的页面统一注入白板样式、界面和脚本；缠论页已自带时不重复。"""
+    if 'class="topnav"' not in out or 'id="cwbOpenTop"' not in out:
+        return out
+    if "chan-whiteboard.css" not in out:
+        out = out.replace(
+            "</head>",
+            f'<link rel="stylesheet" href="{rel}assets/chan-whiteboard.css?v={asset_ver}">\n</head>',
+            1,
+        )
+    if 'id="cwb"' not in out:
+        out = out.replace("</body>", whiteboard_ui_html() + "\n</body>", 1)
+    if "js/chan-whiteboard.js" not in out:
+        out = out.replace(
+            "</body>",
+            f'<script src="{rel}assets/js/chan-whiteboard.js?v={asset_ver}" defer></script>\n</body>',
+            1,
+        )
     return out
 
 
@@ -1163,7 +1189,7 @@ CHAN_WHITEBOARD_TOPBAR_BUTTON = (
 )
 
 
-def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "", left_tools: str = "") -> str:
+def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "") -> str:
     """渲染全站统一的顶部横向菜单。
 
     一级菜单：缠学社区 / 网课报名（报名开关开启后才显示）/ 缠中说禅 / 模拟练习。
@@ -1304,7 +1330,7 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     if not extra:
         extra = ACCOUNT_LINK.format(rel=rel)
 
-    left_tools_html = f"\n    {left_tools}" if left_tools else ""
+    left_tools_html = f"\n    {CHAN_WHITEBOARD_TOPBAR_BUTTON}"
     header = f"""<header class="topnav">
   <div class="topnav__inner">
     {brand}{left_tools_html}
@@ -1456,7 +1482,8 @@ def build_chan(common: dict) -> int:
         "CHAN_TOC": toc,
         "CHAN_PDF_VER": pdf_ver,
         "CHAN_PDF_SIZE": pdf_size,
-        "SITE_NAV": render_side(common, rel, "chan", sub="lessons", left_tools=CHAN_WHITEBOARD_TOPBAR_BUTTON),
+        "WHITEBOARD_UI": whiteboard_ui_html(),
+        "SITE_NAV": render_side(common, rel, "chan", sub="lessons"),
     }
     out = tpl
     for key, value in values.items():
@@ -1942,6 +1969,7 @@ def build(args: argparse.Namespace) -> pathlib.Path:
         left = sorted(set(re.findall(r"\{\{([A-Z_]+)\}\}", out)))
         if left:
             raise SystemExit(f"{rel_path} 还有未替换的占位符：{left}")
+        out = inject_whiteboard_page(out, rel, common["ASSET_VER"])
 
         target = DIST / rel_path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -1966,6 +1994,7 @@ def build(args: argparse.Namespace) -> pathlib.Path:
             "SITE_NAV": render_side(common, "", ""),
         }.items():
             out = out.replace("{{" + key + "}}", value)
+        out = inject_whiteboard_page(out, "", common["ASSET_VER"])
         (DIST / f"{slug}.html").write_text(out, encoding="utf-8")
         pages += 1
 
