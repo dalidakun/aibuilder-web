@@ -3191,3 +3191,23 @@ html.chan-wb-open .page-pane--chan iframe {
     gap: 22px;
   }
 }
+
+/* ==========================================================================
+   全站隐藏可见滚动条：个人账户帖子 / 消息等内滚动区、弹窗和表格横向滚动区都不再显示滑动条。
+   只是隐藏滚动条外观，页面和内部容器仍然可以用滚轮 / 触摸 / 键盘正常滚动。
+   ========================================================================== */
+html,
+body,
+body * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  scrollbar-color: transparent transparent !important;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+body *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
