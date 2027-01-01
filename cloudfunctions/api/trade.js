@@ -65,6 +65,7 @@ const COLLECTIONS = [
   "tradeResetEvents",
   "qaQuestions",
   "tradeProfiles",
+  "courseCards",
   "userAccounts",
   "admins",
 ];
@@ -188,6 +189,7 @@ module.exports = function createTrade(deps) {
   const tradeNoteColl = () => db.collection("tradeNotes");
   const tradeNoteUploadColl = () => db.collection("tradeNoteUploads");
   const tradeQaColl = () => db.collection("qaQuestions");
+  const courseCardColl = () => db.collection("courseCards");
 
   function noteImagePrefix(uid) {
     return "/tradeNotes/" + uid + "/";
@@ -2473,6 +2475,166 @@ module.exports = function createTrade(deps) {
     }
   }
 
+  // ==================== 我的课程卡片（管理员维护，登录成员可见） ====================
+
+  const COURSE_CARD_TITLE_MAX = 100;
+  const COURSE_CARD_URL_MAX = 1000;
+  const COURSE_CARD_IMAGE_MAX = 260000;
+  const COURSE_CARD_TAG_MAX = 12;
+  const COURSE_CARD_TAG_LEN = 24;
+
+  function normalizeCourseCardUrl(raw) {
+    let s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    if (!/^https?:\/\//i.test(s)) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return null;
+      if (/^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(s)) s = "https://" + s;
+      else return null;
+    }
+    if (s.length > COURSE_CARD_URL_MAX) return null;
+    try {
+      const u = new URL(s);
+      if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+      if (!u.hostname) return null;
+    } catch (e) {
+      return null;
+    }
+    return s;
+  }
+
+  function normalizeCourseCardImage(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) return "";
+    if (s.length > COURSE_CARD_IMAGE_MAX) return null;
+    if (/^data:image\/(?:jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(s)) return s;
+    if (/^https?:\/\//i.test(s)) {
+      try {
+        const u = new URL(s);
+        if (u.hostname && s.length <= COURSE_CARD_URL_MAX) return s;
+      } catch (e) {}
+      return null;
+    }
+    if (/^(?:\/|\.{1,2}\/)[^\s]*$/.test(s) && s.length <= COURSE_CARD_URL_MAX) return s;
+    return null;
+  }
+
+  function normalizeCourseCardTags(raw) {
+    let source = [];
+    if (Array.isArray(raw)) source = raw;
+    else if (typeof raw === "string") source = raw.split(/[,，;；\n]+/);
+    const out = [];
+    const seen = {};
+    for (const item of source) {
+      let tag = String(item == null ? "" : item).trim().replace(/^#+/, "").trim();
+      if (!tag) continue;
+      tag = tag.slice(0, COURSE_CARD_TAG_LEN);
+      const key = tag.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(tag);
+      if (out.length >= COURSE_CARD_TAG_MAX) break;
+    }
+    return out;
+  }
+
+  function normalizeCourseCardTimestamp(raw) {
+    if (raw === null || raw === undefined || raw === "") return 0;
+    const text = typeof raw === "string" ? raw.trim() : raw;
+    let value = raw;
+    if (typeof text === "string") {
+      if (!text) return 0;
+      value = /^\d+$/.test(text) ? Number(text) : Date.parse(text);
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return Math.round(n);
+  }
+
+  function courseCardView(row) {
+    return {
+      id: String((row && (row._id || row.id)) || ""),
+      title: String((row && row.title) || ""),
+      url: String((row && row.url) || ""),
+      image: String((row && row.image) || ""),
+      tags: normalizeCourseCardTags(row && row.tags),
+      timestamp: Number(row && row.timestamp) || 0,
+      createdAt: Number(row && row.createdAt) || 0,
+      updatedAt: Number(row && row.updatedAt) || 0,
+    };
+  }
+
+  async function listCourseCards() {
+    let rows = [];
+    try {
+      const res = await courseCardColl().limit(1000).get();
+      rows = res.data || [];
+    } catch (e) {}
+    return rows
+      .filter((row) => row && row._id)
+      .map(courseCardView)
+      .filter((card) => card.title && card.url)
+      .sort((a, b) => {
+        const da = a.timestamp || a.createdAt;
+        const dbTime = b.timestamp || b.createdAt;
+        if (dbTime !== da) return dbTime - da;
+        if (b.createdAt !== a.createdAt) return b.createdAt - a.createdAt;
+        return b.id.localeCompare(a.id);
+      });
+  }
+
+  async function saveCourseCard(event, uid) {
+    if (!(await isMemberAdmin(uid))) return fail("forbidden");
+    const id = String(event.id || "").trim();
+    const title = String(event.title == null ? "" : event.title).trim();
+    if (!title) return fail("empty_title");
+    if (title.length > COURSE_CARD_TITLE_MAX) return fail("title_too_long");
+    const url = normalizeCourseCardUrl(event.url);
+    if (!url) return fail("invalid_url");
+    const image = normalizeCourseCardImage(event.image);
+    if (image === null) return fail("invalid_image");
+    const tags = normalizeCourseCardTags(event.tags);
+    const timestamp = normalizeCourseCardTimestamp(event.timestamp);
+    if (timestamp === null) return fail("invalid_timestamp");
+    const nowMs = Date.now();
+    if (id) {
+      if (id.length > 128) return fail("bad_request");
+      let old = null;
+      try {
+        const res = await courseCardColl().doc(id).get();
+        old = res.data && res.data[0];
+      } catch (e) {}
+      if (!old) return fail("not_found");
+      const patch = { title, url, image, tags, timestamp, updatedAt: nowMs };
+      await courseCardColl().doc(id).update(patch);
+      return ok({ id, course: courseCardView(Object.assign({}, old, patch)) });
+    }
+    const doc = {
+      title,
+      url,
+      image,
+      tags,
+      timestamp,
+      createdAt: nowMs,
+      updatedAt: nowMs,
+    };
+    const added = await courseCardColl().add(doc);
+    return ok({ id: added.id, course: courseCardView(Object.assign({ _id: added.id }, doc)) });
+  }
+
+  async function deleteCourseCard(event, uid) {
+    if (!(await isMemberAdmin(uid))) return fail("forbidden");
+    const id = String(event.id || "").trim();
+    if (!id || id.length > 128) return fail("bad_request");
+    let row = null;
+    try {
+      const res = await courseCardColl().doc(id).get();
+      row = res.data && res.data[0];
+    } catch (e) {}
+    if (!row) return fail("not_found");
+    await courseCardColl().doc(id).remove();
+    return ok({ id, deleted: true });
+  }
+
   /** 公开分享页：只凭 shareId 读一条未删除的笔记，不需要登录。 */
   async function publicNoteGet(event) {
     const shareId = String(event.shareId || "").trim();
@@ -2658,6 +2820,22 @@ module.exports = function createTrade(deps) {
         const account = await accountView(me);
         if (!account) return fail("account_not_found");
         return ok({ account });
+      }
+
+      // ==================== 我的课程卡片 ====================
+      // 列表：所有登录成员可见；新增 / 编辑 / 删除：仅管理员。
+      if (action === "tradeCourseCardList") {
+        return ok({ courses: await listCourseCards() });
+      }
+      if (action === "tradeCourseCardAdminList") {
+        if (!(await isMemberAdmin(me))) return fail("forbidden");
+        return ok({ courses: await listCourseCards() });
+      }
+      if (action === "tradeCourseCardSave") {
+        return await saveCourseCard(event, me);
+      }
+      if (action === "tradeCourseCardDelete") {
+        return await deleteCourseCard(event, me);
       }
 
       if (action === "tradePasswordChange") {

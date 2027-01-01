@@ -30,7 +30,9 @@
     postsStats: null,
     postsLoading: false,
     postsError: '',
-    postsSeq: 0
+    postsSeq: 0,
+    courseCards: [],
+    courseCardsSeq: 0
   };
   var postEditingId = "";
 
@@ -151,6 +153,111 @@
     if (frame) frame.src = 'about:blank';
   }
 
+  // ---------------------------------------------------------------- 我的课程卡片（后台维护）
+
+  var COURSE_CARD_PLAY_SVG = '<svg class="account-video-card__play" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="currentColor" opacity=".2"/><path d="M27 20l20 12-20 12z" fill="currentColor"/></svg>';
+
+  function fmtCourseCardTime(ms) {
+    var n = Number(ms) || 0;
+    if (!n) return '';
+    var d = new Date(n);
+    if (isNaN(d.getTime())) return '';
+    function p2(v) { return v < 10 ? '0' + v : '' + v; }
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) +
+      ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+
+  function courseCardNode(c) {
+    var a = h('a', 'account-video-card');
+    a.href = String(c.url || '');
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    var titleText = String(c.title || '课程');
+    a.setAttribute('aria-label', '打开课程：' + titleText);
+
+    var thumb = h('span', 'account-video-card__thumb');
+    thumb.setAttribute('aria-hidden', 'true');
+    var imgSrc = String(c.image || '');
+    if (imgSrc) {
+      var img = document.createElement('img');
+      img.className = 'account-video-card__cover';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = imgSrc;
+      img.addEventListener('error', function () {
+        if (img.parentNode) img.parentNode.removeChild(img);
+      });
+      thumb.appendChild(img);
+    }
+    var playWrap = document.createElement('span');
+    playWrap.innerHTML = COURSE_CARD_PLAY_SVG;
+    if (playWrap.firstChild) thumb.appendChild(playWrap.firstChild);
+
+    var body = h('span', 'account-video-card__body');
+    body.appendChild(h('strong', 'account-video-card__title', titleText));
+    var tags = Array.isArray(c.tags) ? c.tags : [];
+    if (tags.length) {
+      var tagRow = h('span', 'account-video-card__tags');
+      tags.forEach(function (tag) {
+        tagRow.appendChild(h('span', 'account-video-card__chip', String(tag || '')));
+      });
+      body.appendChild(tagRow);
+    }
+    var ts = Number(c.timestamp) || 0;
+    var timeText = fmtCourseCardTime(ts);
+    if (timeText) {
+      var time = document.createElement('time');
+      time.className = 'account-video-card__time';
+      time.dateTime = new Date(ts).toISOString();
+      time.textContent = timeText;
+      body.appendChild(time);
+    }
+
+    a.appendChild(thumb);
+    a.appendChild(body);
+    return a;
+  }
+
+  function renderCourseCards(courses) {
+    var box = $('courseCardList');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!courses || !courses.length) {
+      box.appendChild(h('p', 'account-course-empty', '暂无课程'));
+      return;
+    }
+    courses.forEach(function (c) {
+      if (!c || !c.url || !c.title) return;
+      box.appendChild(courseCardNode(c));
+    });
+    if (!box.children.length) box.appendChild(h('p', 'account-course-empty', '暂无课程'));
+  }
+
+  function loadCourseCards() {
+    S.courseCardsSeq += 1;
+    var seq = S.courseCardsSeq;
+    var box = $('courseCardList');
+    if (box) box.setAttribute('aria-busy', 'true');
+    return C.api('tradeCourseCardList').then(function (j) {
+      if (seq !== S.courseCardsSeq) return;
+      S.courseCards = (j && j.courses) || [];
+      renderCourseCards(S.courseCards);
+    }).catch(function () {
+      if (seq !== S.courseCardsSeq) return;
+      var boxNow = $('courseCardList');
+      if (boxNow && !boxNow.querySelector('.account-video-card')) {
+        boxNow.innerHTML = '';
+        boxNow.appendChild(h('p', 'account-course-empty', '课程加载失败，请稍后重试。'));
+      }
+    }).then(function () {
+      if (seq === S.courseCardsSeq) {
+        var boxDone = $('courseCardList');
+        if (boxDone) boxDone.removeAttribute('aria-busy');
+      }
+    });
+  }
+
   /**
    * 桌面端的「笔记」面板：展开时右侧整体高度与左侧菜单一致，折叠时保持展开高度不缩小。
    * 宽度断点与 CSS 的 861px 对齐；窄屏沿用原有的固定高度。
@@ -213,6 +320,7 @@
     syncMobileNavLabel();
 
     if (name === 'posts') loadMyPosts();
+    if (name === 'courses') loadCourseCards();
     if (name === 'email') resetEmailForm();
     if (name === 'messages') syncMessages();
     if (name === 'notes') ensureNotesFrame();
@@ -302,6 +410,7 @@
     });
     $('emailSubmit').textContent = a.email ? '更换' : '绑定';
     $('adminLink').hidden = !a.isAdmin;
+    if ($('courseCardAdminLink')) $('courseCardAdminLink').hidden = !a.isAdmin;
     if ($('courseAdminLink')) $('courseAdminLink').hidden = !a.isAdmin;
     if ($('courseSwitchBox')) $('courseSwitchBox').hidden = !a.isAdmin;
     if (a.isAdmin) loadCourseSwitch();
@@ -403,6 +512,10 @@
     }
     if (S.next === 'admin') {
       window.location.href = 'admin.html';
+      return;
+    }
+    if (S.next === 'courseAdmin') {
+      window.location.href = 'course-admin.html';
       return;
     }
     if (S.next === 'questions' || S.next === 'ask') {

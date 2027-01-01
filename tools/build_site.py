@@ -629,6 +629,7 @@ ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}ac
       </span>
     </a>
     <nav class="topnav__adminmenu" id="topnavAdminMenu" aria-label="管理员入口">
+      <a href="{rel}account/course-admin.html">课程管理</a>
       <a href="{rel}account/admin.html">成员管理</a>
       <a href="{rel}pages/admin.html">报名管理</a>
     </nav>"""

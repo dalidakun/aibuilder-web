@@ -1466,7 +1466,7 @@ a:hover {
 }
 
 /* 只有账号 randeng 的管理员才会挂 is-randeng-admin：鼠标悬停头像时在下方弹出
-   「成员管理 / 报名管理」两个入口；其他账号的这块菜单始终 display:none。 */
+   「课程管理 / 成员管理 / 报名管理」三个入口；其他账号的这块菜单始终 display:none。 */
 .topnav__adminmenu {
   position: absolute;
   top: calc(100% + 2px);
