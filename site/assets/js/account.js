@@ -1496,6 +1496,7 @@
   }
 
   function closePostEdit() {
+    if (Q && Q.closeTagSuggest) Q.closeTagSuggest(false);
     var dialog = $('postEditDialog');
     postEditingId = '';
     var save = $('postEditSave');
@@ -1717,6 +1718,10 @@
     on('postEditDialog', 'click', function (e) {
       if (e.target === $('postEditDialog')) closePostEdit();
     });
+    on('postEditDialog', 'close', function () {
+      if (Q && Q.closeTagSuggest) Q.closeTagSuggest(false);
+    });
+    if (Q && Q.attachTagSuggest) Q.attachTagSuggest($('postEditText'));
 
     on('logoutBtn', 'click', function () { doLogout('login'); });
 

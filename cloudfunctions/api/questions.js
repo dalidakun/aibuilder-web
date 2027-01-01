@@ -27,6 +27,7 @@
  *   qaPreview {}                                     公开；仅返回最多 8 条帖子的脱敏摘要，给未登录登录墙做模糊背景
  *   qaGet    {id}                                     成员 / 管理员
  *   qaUserProfile {uid? | name?, tab?, offset?, limit?} 成员 / 管理员；某用户的帖子和分享到社区的笔记
+ *   qaMentionUsers {}                                 成员 / 管理员；@ 自动提示用的成员姓名 / 用户名 / 身份
  *   qaHot    {}                                       成员 / 管理员；热门 $股票 / #话题
  *   qaView   {id}                                     成员 / 管理员；浏览数 +1
  *   qaAsk    {token, content, images?, kind?}         学员 / 管理员
@@ -254,6 +255,48 @@ module.exports = function createQuestions(deps) {
       out.push(best.acc);
     }
     return out;
+  }
+
+  /** @ 输入提示：仍可进入社区的成员 / 管理员（只返回显示名、用户名和身份，不返回手机号等）。 */
+  async function mentionUsers() {
+    let accounts = [];
+    let admins = [];
+    try {
+      const res = await db.collection("userAccounts").limit(1000).get();
+      accounts = res.data || [];
+    } catch (e) {
+      return fail("load_failed");
+    }
+    try {
+      const res = await db.collection("admins").limit(1000).get();
+      admins = res.data || [];
+    } catch (e) {}
+    const adminUids = new Set(admins.map((a) => String((a && a.uid) || "")));
+    const out = [];
+    const seen = new Set();
+    for (const acc of accounts) {
+      if (!acc || !acc.uid || acc.disabled === true) continue;
+      const uid = String(acc.uid);
+      if (seen.has(uid)) continue;
+      const username = String(acc.username || "").trim();
+      if (!username) continue;
+      const isAdmin =
+        adminUids.has(uid) || username.toLowerCase() === "randeng";
+      if (!canParticipate(acc, isAdmin)) continue;
+      seen.add(uid);
+      const role = authorRoleFor(uid, username);
+      out.push({
+        uid,
+        name: role === "teacher" ? "李艳坤" : username,
+        username,
+        role,
+      });
+    }
+    out.sort((a, b) => {
+      if (a.role !== b.role) return a.role === "teacher" ? -1 : 1;
+      return a.name.localeCompare(b.name, "zh-CN");
+    });
+    return ok({ users: out });
   }
 
   /** 会收到「提问」消息的管理员 uid：admins 集合登记的 uid + 用户名为 randeng 的账号。 */
@@ -1692,6 +1735,7 @@ module.exports = function createQuestions(deps) {
       if (action === "qaGet") return await getQuestion(event);
       if (action === "qaMyPosts") return await myPosts(event, uid);
       if (action === "qaUserProfile") return await userProfile(event, uid);
+      if (action === "qaMentionUsers") return await mentionUsers();
       if (action === "qaHot") return await hotDiscussions(event);
       if (action === "qaView") return await viewQuestion(event);
 

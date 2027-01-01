@@ -216,6 +216,26 @@ async function main() {
   assert.strictEqual(res.ok, false);
   assert.strictEqual(res.error, "not_member");
 
+  // @ 自动提示的成员列表：只含当前仍可进入社区的成员 / 管理员，不泄露手机号等字段。
+  const mentionUsers = await qa("qaMentionUsers", { token: LI_TOKEN });
+  assert.strictEqual(mentionUsers.ok, true);
+  assert.deepStrictEqual(
+    mentionUsers.users.map((u) => u.name).sort(),
+    ["张三", "李四", "李艳坤"].sort(),
+    "@ 候选只含仍可进入社区的成员 / 管理员（显示老师别名李艳坤）"
+  );
+  const teacherRow = mentionUsers.users.find((u) => u.name === "李艳坤");
+  assert.deepStrictEqual(
+    Object.keys(teacherRow).sort(),
+    ["name", "role", "uid", "username"],
+    "候选只返回显示名 / 用户名 / 身份 / uid，不返回手机号等隐私字段"
+  );
+  assert.strictEqual(teacherRow.role, "teacher");
+  assert.strictEqual(teacherRow.username, "randeng");
+  const noTokenMention = await qa("qaMentionUsers", {});
+  assert.strictEqual(noTokenMention.ok, false);
+  assert.strictEqual(noTokenMention.error, "unauthorized");
+
   console.log("✓ 用户主页自检通过：uid / @姓名 / 帖子与分享笔记 / 分页 / 权限");
 }
 

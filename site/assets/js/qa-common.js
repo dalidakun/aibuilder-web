@@ -359,6 +359,493 @@
   var ICON_FULL_EXIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>';
   var ICON_PICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.3"/><path d="m4 17 5-5 4 4 2-2 5 5"/></svg>';
 
+  // ---------------------------------------------------------------- $ / # / @ 自动提示
+
+  var TAG_SUGGEST_LIMIT = 24;
+  var tagSuggestUi = null;
+  var tagSuggestState = {
+    open: false,
+    ta: null,
+    start: 0,
+    end: 0,
+    kind: '',
+    query: '',
+    active: 0,
+    seq: 0,
+    all: null,
+    visible: [],
+    loading: false,
+    error: false
+  };
+  var tagSuggestHotPromise = null;
+  var tagSuggestStockPromise = null;
+  var tagSuggestTopicPromise = null;
+  var tagSuggestUserPromise = null;
+
+  function loadTagSuggestHot() {
+    if (!tagSuggestHotPromise) {
+      var p = C.api('qaHot').then(function (j) {
+        return {
+          stocks: Array.isArray(j && j.stocks) ? j.stocks : [],
+          topics: Array.isArray(j && j.topics) ? j.topics : []
+        };
+      });
+      tagSuggestHotPromise = p.catch(function (e) {
+        tagSuggestHotPromise = null;
+        throw e;
+      });
+    }
+    return tagSuggestHotPromise;
+  }
+
+  /** $ 股票候选：站点自带的全部 A 股名称 / 代码 / 拼音首字母；空输入时把社区热门股票排前面。 */
+  function loadTagSuggestStocks() {
+    if (!tagSuggestStockPromise) {
+      var url = (C.CFG.rel || '') + 'assets/data/stock-initials.json';
+      var p = Promise.all([
+        fetch(url, { cache: 'force-cache' }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }),
+        loadTagSuggestHot().catch(function () { return { stocks: [], topics: [] }; })
+      ]).then(function (result) {
+        var raw = (result[0] && result[0].stocks) || [];
+        var hot = (result[1] && result[1].stocks) || [];
+        var hotRank = {};
+        for (var i = 0; i < hot.length; i += 1) {
+          var hotName = String((hot[i] && hot[i].name) || '').replace(/\s+/g, '');
+          if (hotName && hotRank[hotName] === undefined) hotRank[hotName] = i;
+        }
+        var out = [];
+        for (var k = 0; k < raw.length; k += 1) {
+          var row = raw[k];
+          if (!row || row.length < 2) continue;
+          var name = String(row[1] || '').replace(/\s+/g, '');
+          if (!name) continue;
+          out.push({
+            label: name,
+            insert: '$' + name,
+            sub: String(row[0] || ''),
+            code: String(row[0] || ''),
+            initials: String(row[2] || '').toLowerCase(),
+            key: name.toLowerCase(),
+            hot: hotRank[name] === undefined ? 99999 : hotRank[name]
+          });
+        }
+        return out;
+      });
+      tagSuggestStockPromise = p.catch(function (e) {
+        tagSuggestStockPromise = null;
+        throw e;
+      });
+    }
+    return tagSuggestStockPromise;
+  }
+
+  /** # 话题候选：qaHot 返回的社区此前出现过的全部话题（按热度排好）。 */
+  function loadTagSuggestTopics() {
+    if (!tagSuggestTopicPromise) {
+      var p = loadTagSuggestHot().then(function (data) {
+        return (data.topics || []).map(function (t) {
+          var name = String((t && t.name) || '').trim();
+          return {
+            label: name,
+            insert: '#' + name,
+            sub: (Number(t && t.posts) || 0) + ' 篇',
+            key: name.toLowerCase()
+          };
+        }).filter(function (it) { return !!it.label; });
+      });
+      tagSuggestTopicPromise = p.catch(function (e) {
+        tagSuggestTopicPromise = null;
+        throw e;
+      });
+    }
+    return tagSuggestTopicPromise;
+  }
+
+  /** @ 成员候选：只取仍可进入社区且未停用的账号。 */
+  function loadTagSuggestUsers() {
+    if (!tagSuggestUserPromise) {
+      var p = C.api('qaMentionUsers').then(function (j) {
+        var users = Array.isArray(j && j.users) ? j.users : [];
+        return users.map(function (u) {
+          var name = String((u && u.name) || (u && u.username) || '').trim();
+          var username = String((u && u.username) || '').trim();
+          var role = String((u && u.role) || 'student');
+          return {
+            label: name,
+            insert: '@' + name,
+            sub: role === 'teacher' ? '老师' : (role === 'coach' ? '教练' : '学员'),
+            role: role,
+            key: (name + ' ' + username).toLowerCase(),
+            nameKey: name.toLowerCase(),
+            usernameKey: username.toLowerCase()
+          };
+        }).filter(function (it) { return !!it.label; });
+      });
+      tagSuggestUserPromise = p.catch(function (e) {
+        tagSuggestUserPromise = null;
+        throw e;
+      });
+    }
+    return tagSuggestUserPromise;
+  }
+
+  function loadTagSuggestData(kind) {
+    if (kind === '$') return loadTagSuggestStocks();
+    if (kind === '#') return loadTagSuggestTopics();
+    return loadTagSuggestUsers();
+  }
+
+  function filterTagSuggestions(kind, all, rawQuery) {
+    var q = String(rawQuery || '').trim().toLowerCase();
+    if (!Array.isArray(all)) return [];
+    if (kind === '$') {
+      if (!q) {
+        return all.slice().sort(function (a, b) {
+          return (a.hot - b.hot) || a.code.localeCompare(b.code);
+        }).slice(0, TAG_SUGGEST_LIMIT);
+      }
+      var qs = q.replace(/\s+/g, '');
+      var scored = [];
+      all.forEach(function (it) {
+        var score = 99;
+        if (it.key === qs) score = 0;
+        else if (it.key.indexOf(qs) === 0) score = 1;
+        else if (it.initials.indexOf(qs) === 0) score = 2;
+        else if (it.code.indexOf(qs) === 0) score = 3;
+        else if (it.key.indexOf(qs) > 0) score = 4;
+        else if (it.initials.indexOf(qs) > 0) score = 5;
+        else if (it.code.indexOf(qs) >= 0) score = 6;
+        if (score < 99) scored.push({ it: it, score: score });
+      });
+      scored.sort(function (a, b) {
+        return (a.score - b.score) || (a.it.hot - b.it.hot) || a.it.code.localeCompare(b.it.code);
+      });
+      return scored.slice(0, TAG_SUGGEST_LIMIT).map(function (x) { return x.it; });
+    }
+    if (kind === '#') {
+      if (!q) return all.slice(0, TAG_SUGGEST_LIMIT);
+      var starts = [];
+      var contains = [];
+      all.forEach(function (it) {
+        if (it.key === q || it.key.indexOf(q) === 0) starts.push(it);
+        else if (it.key.indexOf(q) > 0) contains.push(it);
+      });
+      return starts.concat(contains).slice(0, TAG_SUGGEST_LIMIT);
+    }
+    if (!q) return all.slice(0, TAG_SUGGEST_LIMIT);
+    var prefix = [];
+    var rest = [];
+    all.forEach(function (it) {
+      if (it.nameKey.indexOf(q) === 0 || it.usernameKey.indexOf(q) === 0) prefix.push(it);
+      else if (it.key.indexOf(q) >= 0) rest.push(it);
+    });
+    return prefix.concat(rest).slice(0, TAG_SUGGEST_LIMIT);
+  }
+
+  function tagSuggestPlaceholder(kind) {
+    if (kind === '$') return '输入股票名称 / 代码 / 拼音…';
+    if (kind === '#') return '输入关键词搜索之前的话题…';
+    return '输入姓名搜索成员…';
+  }
+
+  function ensureTagSuggestUi() {
+    if (tagSuggestUi) return tagSuggestUi;
+    var root = h('div', 'qa-suggest');
+    root.id = 'qaSuggest';
+    root.hidden = true;
+    root.setAttribute('aria-label', '输入提示');
+    var searchWrap = h('div', 'qa-suggest__search');
+    var kindEl = h('span', 'qa-suggest__kind', '$');
+    kindEl.setAttribute('aria-hidden', 'true');
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'qa-suggest__input';
+    input.id = 'qaSuggestInput';
+    input.autocomplete = 'off';
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', 'qaSuggestList');
+    input.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-label', '输入以搜索');
+    var list = h('div', 'qa-suggest__list');
+    list.id = 'qaSuggestList';
+    list.setAttribute('role', 'listbox');
+    var empty = h('div', 'qa-suggest__empty');
+    empty.hidden = true;
+    var hint = h('div', 'qa-suggest__hint', '↑↓ 选择 · Enter 确认 · Esc 关闭');
+    searchWrap.appendChild(kindEl);
+    searchWrap.appendChild(input);
+    root.appendChild(searchWrap);
+    root.appendChild(list);
+    root.appendChild(empty);
+    root.appendChild(hint);
+    document.body.appendChild(root);
+    tagSuggestUi = { root: root, kind: kindEl, input: input, list: list, empty: empty };
+
+    input.addEventListener('input', function () {
+      if (!tagSuggestState.open) return;
+      tagSuggestState.query = String(input.value || '');
+      tagSuggestState.active = 0;
+      renderTagSuggest();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!tagSuggestState.visible.length) return;
+        e.preventDefault();
+        var n = tagSuggestState.visible.length;
+        var next = tagSuggestState.active + (e.key === 'ArrowDown' ? 1 : -1);
+        if (next < 0) next = n - 1;
+        if (next >= n) next = 0;
+        setTagSuggestActive(next);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        if (!tagSuggestState.visible.length) return;
+        e.preventDefault();
+        chooseTagSuggest(tagSuggestState.active);
+        return;
+      }
+      if (e.key === 'Escape' || e.key === 'Esc') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeTagSuggest(true);
+      }
+    });
+    list.addEventListener('mousedown', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.qa-suggest__item') : null;
+      if (btn) e.preventDefault();
+    });
+    list.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.qa-suggest__item') : null;
+      if (!btn) return;
+      e.preventDefault();
+      chooseTagSuggest(Number(btn.getAttribute('data-index')));
+    });
+    list.addEventListener('mouseover', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.qa-suggest__item') : null;
+      if (!btn) return;
+      var idx = Number(btn.getAttribute('data-index'));
+      if (!isNaN(idx) && idx !== tagSuggestState.active) setTagSuggestActive(idx);
+    });
+    root.addEventListener('focusout', function () {
+      var openedFor = tagSuggestState.seq;
+      window.setTimeout(function () {
+        if (!tagSuggestState.open) return;
+        if (tagSuggestState.seq !== openedFor) return;
+        if (document.activeElement === input) return;
+        if (root.contains(document.activeElement)) return;
+        closeTagSuggest(false);
+      }, 0);
+    });
+    document.addEventListener('click', function (e) {
+      if (!tagSuggestState.open) return;
+      if (root.contains(e.target)) return;
+      closeTagSuggest(false);
+    });
+    window.addEventListener('resize', function () { if (tagSuggestState.open) positionTagSuggest(); });
+    window.addEventListener('scroll', function () { if (tagSuggestState.open) positionTagSuggest(); }, true);
+    return tagSuggestUi;
+  }
+
+  function setTagSuggestActive(index) {
+    var ui = tagSuggestUi;
+    if (!ui) return;
+    var buttons = ui.list.querySelectorAll('.qa-suggest__item');
+    if (!buttons.length) return;
+    if (index < 0) index = 0;
+    if (index >= buttons.length) index = buttons.length - 1;
+    tagSuggestState.active = index;
+    Array.prototype.forEach.call(buttons, function (btn, i) {
+      var on = i === index;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var active = buttons[index];
+    if (active && active.scrollIntoView) {
+      try { active.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+  }
+
+  function renderTagSuggest() {
+    var ui = tagSuggestUi;
+    if (!ui || !tagSuggestState.open) return;
+    var state = tagSuggestState;
+    var items = state.loading || state.error ? [] : filterTagSuggestions(state.kind, state.all, state.query);
+    state.visible = items;
+    if (state.active >= items.length) state.active = 0;
+    ui.list.innerHTML = '';
+    items.forEach(function (item, index) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'qa-suggest__item' + (index === state.active ? ' is-active' : '');
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', index === state.active ? 'true' : 'false');
+      btn.setAttribute('data-index', String(index));
+      btn.appendChild(h('span', 'qa-suggest__label', item.insert || item.label || ''));
+      if (item.sub) btn.appendChild(h('span', 'qa-suggest__sub', item.sub));
+      ui.list.appendChild(btn);
+    });
+    ui.empty.hidden = true;
+    ui.empty.textContent = '';
+    if (state.loading) {
+      ui.empty.hidden = false;
+      ui.empty.textContent = '正在加载…';
+    } else if (state.error) {
+      ui.empty.hidden = false;
+      ui.empty.textContent = '加载失败，请稍后重试';
+    } else if (!items.length) {
+      ui.empty.hidden = false;
+      ui.empty.textContent = state.kind === '$'
+        ? '没有找到匹配的股票'
+        : (state.kind === '#' ? '没有匹配的话题' : '没有匹配的成员');
+    }
+    positionTagSuggest();
+  }
+
+  function positionTagSuggest() {
+    var ui = tagSuggestUi;
+    if (!ui || ui.root.hidden) return;
+    var ta = tagSuggestState.ta;
+    if (!ta || !document.body.contains(ta)) {
+      closeTagSuggest(false);
+      return;
+    }
+    var rect = ta.getBoundingClientRect();
+    var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (!vw || !vh) return;
+    var width = Math.min(Math.max(rect.width, 280), Math.min(vw - 16, 440));
+    ui.root.style.width = Math.round(width) + 'px';
+    var left = Math.min(Math.max(8, rect.left), Math.max(8, vw - width - 8));
+    ui.root.style.left = Math.round(left) + 'px';
+    var height = ui.root.offsetHeight || 0;
+    var top = rect.bottom + 6;
+    if (top + height > vh - 8) {
+      var above = rect.top - 6 - height;
+      if (above >= 8) top = above;
+      else top = Math.max(8, vh - height - 8);
+    }
+    ui.root.style.top = Math.round(top) + 'px';
+  }
+
+  function closeTagSuggest(restoreFocus) {
+    var state = tagSuggestState;
+    if (!state.open) return;
+    var ta = state.ta;
+    var caret = state.end;
+    state.open = false;
+    state.seq += 1;
+    state.ta = null;
+    state.all = null;
+    state.visible = [];
+    state.loading = false;
+    state.error = false;
+    if (tagSuggestUi) tagSuggestUi.root.hidden = true;
+    if (restoreFocus && ta && document.body.contains(ta)) {
+      try {
+        ta.focus();
+        ta.setSelectionRange(caret, caret);
+      } catch (e) {}
+    }
+  }
+
+  function chooseTagSuggest(index) {
+    var state = tagSuggestState;
+    if (!state.open) return;
+    var item = state.visible[index];
+    if (!item) return;
+    var ta = state.ta;
+    var start = state.start;
+    var end = state.end;
+    if (!ta || !document.body.contains(ta)) {
+      closeTagSuggest(false);
+      return;
+    }
+    var value = String(ta.value || '');
+    var insert = String(item.insert || item.label || '');
+    if (!insert) return;
+    var after = value.slice(end);
+    if (!/^[\s，。！？,.!?;:：；、）)\]】]/.test(after)) insert += ' ';
+    var next = value.slice(0, start) + insert + after;
+    closeTagSuggest(false);
+    try {
+      ta.focus();
+      ta.value = next;
+      var pos = start + insert.length;
+      ta.setSelectionRange(pos, pos);
+    } catch (e) {}
+    try {
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    } catch (e) {
+      try {
+        var ev = document.createEvent('Event');
+        ev.initEvent('input', true, true);
+        ta.dispatchEvent(ev);
+      } catch (e2) {}
+    }
+  }
+
+  function openTagSuggest(ta, kind, start, end) {
+    var ui = ensureTagSuggestUi();
+    var host = document.body;
+    try {
+      var dialog = ta.closest ? ta.closest('dialog') : null;
+      if (dialog && dialog.open) host = dialog;
+    } catch (e) {}
+    if (ui.root.parentNode !== host) host.appendChild(ui.root);
+    var state = tagSuggestState;
+    state.open = true;
+    state.ta = ta;
+    state.start = start;
+    state.end = end;
+    state.kind = kind;
+    state.query = '';
+    state.active = 0;
+    state.all = null;
+    state.visible = [];
+    state.loading = true;
+    state.error = false;
+    var seq = ++state.seq;
+    ui.kind.textContent = kind;
+    ui.input.value = '';
+    ui.input.placeholder = tagSuggestPlaceholder(kind);
+    ui.root.hidden = false;
+    renderTagSuggest();
+    window.setTimeout(function () {
+      if (!state.open || state.seq !== seq) return;
+      try { ui.input.focus(); } catch (e) {}
+    }, 0);
+    loadTagSuggestData(kind).then(function (items) {
+      if (!state.open || state.seq !== seq) return;
+      state.loading = false;
+      state.all = items || [];
+      renderTagSuggest();
+    }).catch(function () {
+      if (!state.open || state.seq !== seq) return;
+      state.loading = false;
+      state.error = true;
+      renderTagSuggest();
+    });
+  }
+
+  /** 给任意 textarea 接上 $ / # / @ 自动提示：输入触发符后弹出带搜索框的候选列表。 */
+  function attachTagSuggest(ta) {
+    if (!ta || ta.__qaTagSuggestBound) return;
+    ta.__qaTagSuggestBound = true;
+    ta.addEventListener('input', function (e) {
+      if (e && e.isComposing) return;
+      var pos = ta.selectionStart;
+      if (pos == null) return;
+      var ch = String(ta.value || '').charAt(pos - 1);
+      if (ch !== '$' && ch !== '#' && ch !== '@' && ch !== '＠') return;
+      openTagSuggest(ta, ch === '＠' ? '@' : ch, pos - 1, pos);
+    });
+  }
+
   /**
    * 图文混排输入：文字块（textarea）和图片块按插入顺序排成一条流。
    * 粘贴 / 添加 / 拖入图片 → 插入当前光标位置，下方自动出现新的文字块，光标落在新块开头；
@@ -691,6 +1178,9 @@
     }
 
     function renderEditor(focusId, caret) {
+      if (tagSuggestState.open && tagSuggestState.ta && editor.contains(tagSuggestState.ta)) {
+        closeTagSuggest(false);
+      }
       editor.innerHTML = '';
       var imageIndex = 0;
       blocks.forEach(function (b) {
@@ -764,6 +1254,7 @@
           e.preventDefault();
           addFiles(files, { blockId: b.id, start: ta.selectionStart, end: ta.selectionEnd });
         });
+        attachTagSuggest(ta);
         editor.appendChild(ta);
         autoGrow(ta);
       });
@@ -1823,6 +2314,9 @@
     postShareUrl: postShareUrl,
     openPostShare: openPostShare,
     closePostShare: closePostShare,
+    attachTagSuggest: attachTagSuggest,
+    openTagSuggest: openTagSuggest,
+    closeTagSuggest: closeTagSuggest,
     appendRichText: appendRichText,
     appendContentBlocks: appendContentBlocks,
     renderFeedPost: renderFeedPost,
