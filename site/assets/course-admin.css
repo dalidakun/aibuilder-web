@@ -29,7 +29,7 @@
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #FBF7EC;
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: 15px;
@@ -39,14 +39,14 @@
 }
 
 .course-admin-fields .acc-field select:hover {
-  border-color: #D3C4A4;
+  border-color: var(--muted);
 }
 
 .course-admin-fields .acc-field select:focus {
   outline: none;
   border-color: var(--accent);
-  background: #FDFAF2;
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .course-admin-image-row {
@@ -156,13 +156,13 @@
 }
 
 .course-admin-danger {
-  color: #8F3526;
-  border-color: #E7CABF;
+  color: var(--danger);
+  border-color: var(--danger-line);
 }
 
 .course-admin-danger:hover {
-  background: #F9ECE5;
-  color: #6F2B20;
+  background: var(--danger-wash);
+  color: var(--danger-deep);
 }
 
 .course-admin-empty {

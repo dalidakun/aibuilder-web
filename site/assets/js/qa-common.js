@@ -1718,15 +1718,9 @@
     return wrap;
   }
 
-  /** 用户本人的头像（authorAvatar 是 tradeProfiles 里的 data URL）；没有头像用站点默认图标。 */
+  /** 用户头像（authorAvatar 是 tradeProfiles 里的 data URL）；没有上传过就用姓名首字。 */
   function avatarNode(item, extraClass) {
-    var img = document.createElement('img');
-    img.className = 'qa-avatar qa-avatar--img' + (extraClass ? ' ' + extraClass : '');
     var who = C.userMeta(item.authorUid, item.authorName, item.authorRole);
-    img.alt = who.name + ' 的头像';
-    img.src = item.authorAvatar || ((C.CFG.rel || '') + 'assets/icon.png');
-    img.loading = 'lazy';
-    img.decoding = 'async';
     var link = document.createElement('a');
     link.className = 'qa-avatar-link';
     link.href = item.authorUid
@@ -1734,7 +1728,27 @@
       : userHrefByName(who.name || item.authorName || '');
     link.title = '查看 ' + who.name + ' 的主页';
     link.setAttribute('aria-label', '查看 ' + who.name + ' 的主页');
-    link.appendChild(img);
+    function letterAvatar() {
+      var letter = document.createElement('span');
+      letter.className = 'qa-avatar qa-avatar--letter' + (extraClass ? ' ' + extraClass : '');
+      letter.textContent = avatarLetter(who.name || item.authorName);
+      letter.setAttribute('aria-hidden', 'true');
+      return letter;
+    }
+    if (item.authorAvatar) {
+      var img = document.createElement('img');
+      img.className = 'qa-avatar qa-avatar--img' + (extraClass ? ' ' + extraClass : '');
+      img.alt = who.name + ' 的头像';
+      img.src = item.authorAvatar;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', function () {
+        if (img.parentNode) img.parentNode.replaceChild(letterAvatar(), img);
+      });
+      link.appendChild(img);
+    } else {
+      link.appendChild(letterAvatar());
+    }
     return link;
   }
 

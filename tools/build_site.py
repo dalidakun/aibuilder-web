@@ -616,16 +616,17 @@ NAV_SUB = {
 
 # 右上角头像 = 个人账户入口：不再在头像里展开菜单，账户 / 登录 / 换头像 /
 # 绑定邮箱 / 消息 / 退出 / 安装到桌面全部在 /account/ 这个页面里。
-# 头像先用浏览器缓存里的那张（换过头像的用户，切页不会闪回默认图标）。
+# 头像是墨蓝圆底 + 灯金细环：没有上传过头像时显示姓氏首字；有自定义头像时图片
+# 直接铺满圆内。头像先用浏览器缓存里的那张（换过头像的用户，切页不会闪回默认字）。
 ACCOUNT_LINK = """<a class="topnav__account topnav__account--link" href="{rel}account/index.html" aria-label="个人账户" title="个人账户">
-      <span class="topnav__account-avatar">
+      <span class="topnav__account-avatar" id="navAvatarDisc" data-initial="未">
         <img src="{rel}assets/icon.png" alt="">
         <span class="topnav__account-badge" id="navAvatarBadge" hidden></span>
         <span class="topnav__account-badge topnav__account-badge--signup" id="navAvatarSignupBadge" hidden></span>
       </span>
       <span class="topnav__account-text">
         <span class="topnav__account-name" id="navAccountName">未登录</span>
-        <span class="topnav__account-role" id="navAccountRole">未登录</span>
+        <span class="topnav__account-role" id="navAccountRole">登录</span>
       </span>
     </a>
     <nav class="topnav__adminmenu" id="topnavAdminMenu" aria-label="管理员入口">
@@ -655,14 +656,31 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
     function writeCacheObj(key, obj) {
       try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
     }
+    function beijingTodayKey() {
+      return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    function headerInitial(name) {
+      var raw = String(name || '').trim();
+      return raw ? raw.charAt(0).toUpperCase() : '未';
+    }
+    function syncHeaderAvatarText() {
+      var disc = document.getElementById('navAvatarDisc');
+      var nameEl = document.getElementById('navAccountName');
+      if (disc) disc.setAttribute('data-initial', headerInitial(nameEl ? nameEl.textContent : ''));
+    }
     function syncAvatarBadgeLabel() {
       var link = document.querySelector('.topnav__account--link');
       if (!link) return;
       var parts = [];
       if (avatarUnreadN > 0) parts.push(avatarUnreadN + ' 条未读消息');
       if (avatarSignupN > 0) parts.push(avatarSignupN + ' 条新报名待处理');
-      link.setAttribute('aria-label', parts.length ? '个人账户，' + parts.join('，') : '个人账户');
-      link.title = parts.length ? '个人账户 · ' + parts.join(' · ') : '个人账户';
+      var nameEl = document.getElementById('navAccountName');
+      var roleEl = document.getElementById('navAccountRole');
+      var who = nameEl && nameEl.textContent && nameEl.textContent !== '未登录'
+        ? nameEl.textContent + (roleEl && roleEl.textContent ? ' · ' + roleEl.textContent : '')
+        : '个人账户';
+      link.setAttribute('aria-label', parts.length ? who + '，' + parts.join('，') : who);
+      link.title = parts.length ? who + ' · ' + parts.join(' · ') : who;
     }
     function applyAvatarUnreadBadge(count) {
       var badge = document.getElementById('navAvatarBadge');
@@ -778,6 +796,7 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
     function applyHeaderAccountIdentity(account) {
       var nameEl = document.getElementById('navAccountName');
       var roleEl = document.getElementById('navAccountRole');
+      var link = document.querySelector('.topnav__account--link');
       // 只有账号 randeng 的管理员头像才有下拉入口；其他账号不加 class、不显示任何弹出。
       try {
         document.documentElement.classList.toggle(
@@ -788,33 +807,59 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
       if (!nameEl || !roleEl) return;
       if (!account || !account.username) {
         nameEl.textContent = '未登录';
-        roleEl.textContent = '未登录';
+        roleEl.textContent = '登录';
+        if (link) link.classList.remove('is-annual-member', 'is-member-soon', 'is-member-expired');
+        syncHeaderAvatarText();
+        syncAvatarBadgeLabel();
         try { localStorage.removeItem(HEADER_IDENTITY_KEY); } catch (e) {}
         return;
       }
       var raw = String(account.username || '').trim();
       var isTeacher = String(account.uid || '') === '2083489432081543168' || raw.toLowerCase() === 'randeng';
-      if (isTeacher) {
-        nameEl.textContent = '李艳坤';
-        roleEl.textContent = '老师';
-      } else if (account.isAdmin === true) {
-        nameEl.textContent = raw;
-        roleEl.textContent = '管理员';
+      var displayName = isTeacher ? '李艳坤' : raw;
+      var isAdmin = account.isAdmin === true;
+      var roleLabel = isAdmin ? '年度会员' : (isTeacher ? '老师' : (account.member === true ? '学员' : '普通账户'));
+      var memberState = '';
+      // 管理员始终只显示「年度会员」；普通年度会员按服务期显示状态。
+      // 剩余 <= 7 天（含当天到期、不含已过期）显示「会员即将到期」，过期显示「会员已过期」。
+      if (isAdmin) {
+        memberState = 'active';
       } else if (account.member === true) {
-        nameEl.textContent = raw;
-        roleEl.textContent = '学员';
-      } else {
-        nameEl.textContent = raw;
-        roleEl.textContent = '普通账户';
+        var expiry = String(account.serviceExpiresOn || '').trim();
+        var expiryMs = /^\\d{4}-\\d{2}-\\d{2}$/.test(expiry) ? Date.parse(expiry + 'T00:00:00Z') : NaN;
+        var todayMs = Date.parse(beijingTodayKey() + 'T00:00:00Z');
+        if (isFinite(expiryMs)) {
+          var daysLeft = Math.round((expiryMs - todayMs) / 86400000);
+          if (daysLeft < 0) {
+            roleLabel = '会员已过期';
+            memberState = 'expired';
+          } else if (daysLeft <= 7) {
+            roleLabel = '会员即将到期';
+            memberState = 'soon';
+          } else {
+            roleLabel = '年度会员';
+            memberState = 'active';
+          }
+        }
       }
+      nameEl.textContent = displayName;
+      roleEl.textContent = roleLabel;
+      if (link) {
+        link.classList.toggle('is-annual-member', memberState === 'active');
+        link.classList.toggle('is-member-soon', memberState === 'soon');
+        link.classList.toggle('is-member-expired', memberState === 'expired');
+      }
+      syncHeaderAvatarText();
       if (typeof account.isAdmin === 'boolean') {
         try {
           localStorage.setItem(HEADER_IDENTITY_KEY, JSON.stringify({
-            name: nameEl.textContent,
-            role: roleEl.textContent
+            name: displayName,
+            role: roleEl.textContent,
+            memberState: memberState
           }));
         } catch (e) {}
       }
+      syncAvatarBadgeLabel();
     }
     window.setHeaderAccountIdentity = applyHeaderAccountIdentity;
     function setCourseMenuVisible(open) {
@@ -888,14 +933,27 @@ ACCOUNT_AVATAR_SCRIPT = """<script>
           if (savedIdentity && savedIdentity.name && savedIdentity.role && savedName && savedRole) {
             savedName.textContent = savedIdentity.name;
             savedRole.textContent = savedIdentity.role;
+            var savedLink = document.querySelector('.topnav__account--link');
+            var savedState = savedIdentity.memberState ||
+              (savedIdentity.annual === true || savedIdentity.role === '年度会员' ? 'active' :
+                (savedIdentity.role === '会员即将到期' ? 'soon' : (savedIdentity.role === '会员已过期' ? 'expired' : '')));
+            if (savedLink) {
+              savedLink.classList.toggle('is-annual-member', savedState === 'active');
+              savedLink.classList.toggle('is-member-soon', savedState === 'soon');
+              savedLink.classList.toggle('is-member-expired', savedState === 'expired');
+            }
           } else {
             var savedUser = String(localStorage.getItem('huideng.trade.user') || '').trim();
             if (savedUser && savedName && savedRole) {
               var savedTeacher = savedUser.toLowerCase() === 'randeng';
               savedName.textContent = savedTeacher ? '李艳坤' : savedUser;
               savedRole.textContent = savedTeacher ? '老师' : '学员';
+              var savedLinkPlain = document.querySelector('.topnav__account--link');
+              if (savedLinkPlain) savedLinkPlain.classList.remove('is-annual-member', 'is-member-soon', 'is-member-expired');
             }
           }
+          syncHeaderAvatarText();
+          syncAvatarBadgeLabel();
         } catch (e) {}
       }
       refreshAvatarUnread(false);
@@ -1510,8 +1568,8 @@ def pwa_manifest(config: dict, icon_ver: str) -> dict:
         # 先横屏一下再转回竖屏（闪一下）。图表全屏仍可在页面里用
         # Screen Orientation API 临时锁横屏，退出全屏后回到这里的竖屏默认值。
         "orientation": "portrait",
-        "background_color": "#F4ECD9",
-        "theme_color": "#E9DFC7",
+        "background_color": "#F4F0E6",
+        "theme_color": "#F4F0E6",
         "icons": [
             {"src": icon192, "sizes": "192x192", "type": "image/png", "purpose": "any"},
             {"src": icon512, "sizes": "512x512", "type": "image/png", "purpose": "any"},
@@ -1540,15 +1598,15 @@ const OFFLINE_HTML = `<!doctype html>
   html, body { height: 100%; margin: 0; }
   body {
     display: grid; place-items: center; padding: 24px;
-    background: #F4ECD9; color: #241F16; text-align: center;
+        background: #F4F0E6; color: #142A3A; text-align: center;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   }
   h1 { margin: 0 0 10px; font-size: 20px; }
-  p { margin: 0; color: #6B6250; font-size: 14px; line-height: 1.8; }
-  .state { margin: 14px 0 0; font-size: 13px; color: #A69A82; }
+        p { margin: 0; color: #526272; font-size: 14px; line-height: 1.8; }
+        .state { margin: 14px 0 0; font-size: 13px; color: #687680; }
   button {
     margin: 16px 0 0; height: 34px; padding: 0 18px; border: 0; border-radius: 8px;
-    background: #305C38; color: #F7F2E6; font: inherit; font-size: 13.5px;
+        background: #0F2A43; color: #FCFAF5; font: inherit; font-size: 13.5px;
     font-weight: 600; cursor: pointer;
   }
 </style>

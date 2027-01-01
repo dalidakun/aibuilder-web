@@ -1,5 +1,5 @@
 /* 个人账户页（/account/）与成员管理页（/account/admin.html）
-   沿用全站的米黄纸面主题；这一页只放账户相关的内容，不引入 trade.css。 */
+   沿用全站的墨蓝 / 暖瓷 / 灯金主题；这一页只放账户相关的内容，不引入 trade.css。 */
 
 .page-account {
   min-height: 100vh;
@@ -92,8 +92,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #FBF7EC;
-  box-shadow: 0 1px 4px rgba(36, 31, 22, 0.25);
+  background: #FCFAF5;
+  box-shadow: 0 1px 4px rgba(9, 29, 46, 0.25);
   transition: transform 0.15s ease;
 }
 
@@ -182,7 +182,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 12px 32px rgba(36, 31, 22, 0.04);
+  box-shadow: 0 12px 32px rgba(9, 29, 46, 0.04);
 }
 
 .account-card__title {
@@ -217,7 +217,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--card);
-  box-shadow: 0 20px 54px rgba(36, 31, 22, 0.07);
+  box-shadow: 0 20px 54px rgba(9, 29, 46, 0.07);
   overflow: hidden;
 }
 
@@ -228,7 +228,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--accent), rgba(48, 92, 56, 0.08));
+  background: linear-gradient(90deg, var(--accent), rgba(15, 42, 67, 0.08));
 }
 
 .account-auth__mark {
@@ -296,8 +296,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .account-relogin-notice {
   margin: 0 0 16px;
-  border-color: rgba(166, 127, 76, 0.22);
-  background: #F5E9D1;
+  border-color: var(--gold-line);
+  background: var(--gold-wash);
   color: var(--text);
 }
 
@@ -334,7 +334,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #FBF7EC;
+  background: #FCFAF5;
   color: var(--text);
   font: inherit;
   font-size: 15px;
@@ -343,19 +343,19 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .acc-field input::placeholder {
-  color: #B3A88F;
+  color: var(--text-hint);
   font-size: 13px;
 }
 
 .acc-field input:hover {
-  border-color: #D3C4A4;
+  border-color: #CFC7B6;
 }
 
 .acc-field input:focus {
   outline: none;
   border-color: var(--accent);
-  background: #FDFAF2;
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  background: #FCFAF5;
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .acc-pwd {
@@ -405,7 +405,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .acc-error {
   margin: 0;
-  color: #8F3526;
+  color: var(--danger);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -441,12 +441,12 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .acc-btn--primary {
   background: var(--accent);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .acc-btn--primary:hover {
   background: var(--accent-deep);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .acc-btn--ghost {
@@ -485,7 +485,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   font-size: 13px;
   line-height: 1.6;
   text-decoration: underline;
-  text-decoration-color: rgba(36, 69, 43, 0.35);
+  text-decoration-color: rgba(15, 42, 67, 0.35);
   text-underline-offset: 3px;
   cursor: pointer;
 }
@@ -507,7 +507,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 1px solid rgba(155, 59, 43, 0.24);
   border-radius: 10px;
   background: rgba(155, 59, 43, 0.07);
-  color: #6F2B20;
+  color: var(--danger-deep);
   font-size: 13px;
   line-height: 1.75;
 }
@@ -532,13 +532,28 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .account-avatar__pick {
   position: relative;
-  display: block;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
   padding: 0;
-  border: 0;
+  border: 2px solid rgba(199, 162, 100, 0.82);
   border-radius: 50%;
-  background: transparent;
+  background: radial-gradient(circle at 32% 22%, #1B4963 0%, #0F2A43 58%, #091D2E 100%);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px rgba(199, 162, 100, 0.45);
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 700;
   line-height: 0;
   cursor: pointer;
+}
+
+.account-avatar__pick::before {
+  content: attr(data-initial);
+  position: relative;
+  z-index: 0;
+  line-height: 1;
 }
 
 .account-avatar__pick:focus-visible {
@@ -547,17 +562,26 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-avatar img {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
   display: block;
-  width: 88px;
-  height: 88px;
-  border: 2px solid var(--border);
+  width: 100%;
+  height: 100%;
+  border: 0;
   border-radius: 50%;
-  background: var(--tint-bg);
+  background: var(--ink);
   object-fit: cover;
+}
+
+.account-avatar img[src$="icon.png"],
+.account-avatar img:not([src]) {
+  display: none;
 }
 
 .account-avatar__badge {
   position: absolute;
+  z-index: 2;
   right: -2px;
   bottom: -2px;
   display: grid;
@@ -567,8 +591,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 2px solid var(--bg);
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 2px 6px rgba(36, 31, 22, 0.18);
-  color: #FBF5E8;
+  box-shadow: 0 2px 6px rgba(9, 29, 46, 0.18);
+  color: #FCFAF5;
   pointer-events: none;
   transition: background-color 0.16s ease, transform 0.16s ease;
 }
@@ -642,7 +666,28 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .acc-tag--admin {
   border-color: rgba(155, 59, 43, 0.28);
   background: rgba(155, 59, 43, 0.08);
-  color: #7C3324;
+  color: var(--danger-deep);
+}
+
+.acc-tag--member {
+  border-color: var(--gold-line);
+  background: var(--gold-wash);
+  color: var(--gold-ink);
+  font-weight: 600;
+}
+
+.acc-tag--soon {
+  border-color: #D7B36C;
+  background: #F1E2BF;
+  color: #7A4E16;
+  font-weight: 600;
+}
+
+.acc-tag--expired {
+  border-color: var(--danger-line);
+  background: var(--danger-wash);
+  color: var(--danger);
+  font-weight: 600;
 }
 
 .account-email {
@@ -714,7 +759,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 12px 14px;
   border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #F8F2E3;
+  background: #FCFAF5;
 }
 
 .acc-msg-head {
@@ -730,10 +775,11 @@ html.page-account-admin-doc::-webkit-scrollbar {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: var(--tint-bg);
-  color: var(--accent-deep);
+  background: radial-gradient(circle at 32% 22%, #1B4963 0%, #0F2A43 58%, #091D2E 100%);
+  color: var(--gold-light);
+  font-family: var(--serif);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .acc-msg-meta {
@@ -803,18 +849,18 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .acc-msg-meta .acc-msg-role--teacher {
-  color: #8A5D2E;
-  background: #F1E3CB;
+  color: var(--surface);
+  background: var(--ink);
 }
 
 .acc-msg-meta .acc-msg-role--coach {
-  color: #435C7A;
-  background: #E2E8F0;
+  color: var(--ink-mid);
+  background: var(--ink-wash-strong);
 }
 
 .acc-msg-meta .acc-msg-role--student {
-  color: #6B6250;
-  background: #ECE2CA;
+  color: var(--text-sec);
+  background: var(--tint-bg);
 }
 
 .acc-msg-acts button {
@@ -836,7 +882,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .acc-msg-acts button.is-primary {
   border-color: transparent;
   background: var(--accent);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .acc-msg-acts button.is-primary:hover {
@@ -845,7 +891,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .acc-msg-item--mention,
 .acc-msg-item--question {
-  background: #F3F6EC;
+  background: #E7EEF1;
 }
 
 .acc-msg-reply {
@@ -861,7 +907,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #FBF7EC;
+  background: #FCFAF5;
   color: var(--text);
   font: inherit;
   font-size: 13.5px;
@@ -872,8 +918,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .acc-msg-reply__input:focus {
   outline: none;
   border-color: var(--accent);
-  background: #FDFAF2;
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  background: #FCFAF5;
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .acc-msg-reply__foot {
@@ -988,7 +1034,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 12px 14px;
   border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #F8F2E3;
+  background: #FCFAF5;
 }
 
 .my-post__head {
@@ -1006,7 +1052,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #8F3526;
+  color: var(--danger);
   font: inherit;
   font-size: 12px;
   line-height: 1.5;
@@ -1018,7 +1064,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .my-post__delete:focus-visible {
-  outline: 2px solid #8F3526;
+  outline: 2px solid var(--danger);
   outline-offset: 1px;
 }
 
@@ -1057,7 +1103,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .my-post__edit:hover {
-  background: rgba(48, 92, 56, 0.08);
+  background: rgba(15, 42, 67, 0.08);
 }
 
 .my-post__edit:focus-visible {
@@ -1124,11 +1170,11 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border-radius: 16px;
   background: var(--card);
   color: var(--text);
-  box-shadow: 0 20px 56px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 20px 56px rgba(9, 29, 46, 0.18);
 }
 
 .post-edit-dialog::backdrop {
-  background: rgba(36, 31, 22, 0.28);
+  background: rgba(9, 29, 46, 0.28);
 }
 
 .post-edit-dialog__body {
@@ -1159,7 +1205,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #FBF7EC;
+  background: #FCFAF5;
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -1170,8 +1216,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .post-edit-dialog__input:focus {
   outline: none;
   border-color: var(--accent);
-  background: #FDFAF2;
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  background: #FCFAF5;
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .post-edit-dialog__note {
@@ -1240,7 +1286,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-more__item--danger b {
-  color: #8F3526;
+  color: var(--danger);
 }
 
 /* ---------------------------------------------------------------- 提示条 */
@@ -1253,9 +1299,9 @@ html.page-account-admin-doc::-webkit-scrollbar {
   max-width: calc(100vw - 40px);
   padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(36, 31, 22, 0.92);
-  box-shadow: 0 10px 30px rgba(36, 31, 22, 0.25);
-  color: #F7F2E6;
+  background: rgba(9, 29, 46, 0.92);
+  box-shadow: 0 10px 30px rgba(9, 29, 46, 0.25);
+  color: #FCFAF5;
   font-size: 13px;
   line-height: 1.55;
   transform: translateX(-50%) translateY(8px);
@@ -1286,7 +1332,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #FBF7EC;
+  background: #FCFAF5;
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -1295,7 +1341,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .admin-toolbar input[type="search"]:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .admin-stats {
@@ -1361,7 +1407,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 11px 14px;
   border: 1px solid var(--border-soft);
   border-radius: 12px;
-  background: #F8F2E3;
+  background: #FCFAF5;
 }
 
 .admin-member.is-off {
@@ -1400,7 +1446,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
   color: var(--accent-deep);
   font-size: 11.5px;
   font-weight: 600;
@@ -1408,13 +1454,13 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .admin-member__days.is-soon {
-  background: #F4E3C4;
-  color: #8A5A17;
+  background: var(--gold-wash);
+  color: var(--gold-ink);
 }
 
 .admin-member__days.is-expired {
-  background: #F7E6DF;
-  color: #8F2E1F;
+  background: var(--danger-wash);
+  color: var(--danger);
 }
 
 .admin-member__days.is-none {
@@ -1481,7 +1527,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
   color: var(--accent-deep);
   font-size: 11.5px;
   font-weight: 600;
@@ -1490,12 +1536,12 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .admin-member__acts .admin-member__referral-btn[aria-expanded="true"] {
-  background: rgba(48, 92, 56, 0.18);
+  background: rgba(15, 42, 67, 0.18);
   color: var(--accent-deep);
 }
 
 .admin-member__acts .admin-member__referral-btn:hover {
-  background: rgba(48, 92, 56, 0.16);
+  background: rgba(15, 42, 67, 0.16);
   color: var(--accent-deep);
 }
 
@@ -1519,7 +1565,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #FBF7EC;
+  background: #FCFAF5;
   box-shadow: 0 12px 30px rgba(72, 52, 20, 0.18);
 }
 
@@ -1535,7 +1581,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   height: 8px;
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
-  background: #FBF7EC;
+  background: #FCFAF5;
   content: "";
   transform: rotate(45deg);
 }
@@ -1637,21 +1683,21 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .admin-member__acts button.is-primary {
   border-color: transparent;
   background: var(--accent);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .admin-member__acts button.is-primary:hover {
   background: var(--accent-deep);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .admin-member__acts button.is-danger {
-  color: #8F3526;
+  color: var(--danger);
 }
 
 .admin-member__acts button.is-danger:hover {
   background: rgba(143, 53, 38, 0.1);
-  color: #8F3526;
+  color: var(--danger);
 }
 
 .admin-member__acts button:focus-visible {
@@ -1738,8 +1784,14 @@ html.page-account-admin-doc::-webkit-scrollbar {
   }
 
   .account-avatar img {
+    width: 100%;
+    height: 100%;
+  }
+
+  .account-avatar__pick {
     width: 68px;
     height: 68px;
+    font-size: 26px;
   }
 
   .account-avatar__badge {
@@ -1827,7 +1879,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 12px 32px rgba(36, 31, 22, 0.04);
+  box-shadow: 0 12px 32px rgba(9, 29, 46, 0.04);
 }
 
 .account-nav__user {
@@ -1839,7 +1891,50 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border-bottom: 1px solid var(--border-soft);
 }
 
-.account-nav__user img {
+.account-nav__avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(199, 162, 100, 0.82);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 22%, #1B4963 0%, #0F2A43 58%, #091D2E 100%);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3px rgba(199, 162, 100, 0.42);
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.account-nav__avatar::before {
+  content: attr(data-initial);
+  position: relative;
+  z-index: 0;
+}
+
+.account-nav__avatar img {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  object-fit: cover;
+}
+
+.account-nav__avatar img[src$="icon.png"],
+.account-nav__avatar img:not([src]) {
+  display: none;
+}
+
+/* 旧静态页的 .account-nav__user > img 结构保留兼容 */
+.account-nav__user > img {
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
@@ -1929,11 +2024,11 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-nav__item--danger {
-  color: #8F3526;
+  color: var(--danger);
 }
 
 .account-nav__item--danger:hover {
-  color: #6F2B20;
+  color: var(--danger-deep);
 }
 
 .account-nav__badge {
@@ -1945,17 +2040,17 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 0 5px;
   border-radius: 999px;
   background: var(--accent);
-  color: #F7F2E6;
+  color: #FCFAF5;
   font-size: 10.5px;
   font-weight: 600;
   line-height: 1;
 }
 
-/* 新报名待处理：绿色角标，和头像上的朱红未读角标区分 */
+/* 新报名待处理：墨蓝角标，和头像上的朱砂未读角标区分 */
 .account-nav__badge--signup,
 .account-nav__item.is-on .account-nav__badge--signup {
   background: var(--signup-green);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .account-content {
@@ -1985,7 +2080,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 11px 13px;
   border: 1px solid var(--border-soft);
   border-radius: 9px;
-  background: #F8F2E3;
+  background: #FCFAF5;
   color: var(--text-sec);
   font-size: 12.5px;
 }
@@ -2065,7 +2160,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   .account-nav__item.is-on {
     background: var(--accent);
     box-shadow: none;
-    color: #F7F2E6;
+    color: #FCFAF5;
   }
 
   .account-nav__item.is-on .account-nav__badge {
@@ -2153,8 +2248,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .account-video-card:hover {
   border-color: var(--border);
-  background: #F1E7D1;
-  box-shadow: 0 10px 26px rgba(36, 31, 22, 0.1);
+  background: #F4F0E6;
+  box-shadow: 0 10px 26px rgba(9, 29, 46, 0.1);
   color: var(--text);
   text-decoration: none;
 }
@@ -2171,10 +2266,10 @@ html.page-account-admin-doc::-webkit-scrollbar {
   aspect-ratio: 16 / 7.4;
   overflow: hidden;
   border-radius: 10px;
-  color: #F7F2E6;
+  color: #FCFAF5;
   background:
-    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.18), transparent 32%),
-    linear-gradient(135deg, #203D28, #305C38 58%, #617C59);
+    radial-gradient(circle at 28% 22%, rgba(126, 167, 190, 0.22), transparent 34%),
+    linear-gradient(135deg, #0A1E30 0%, #11344B 58%, #1B4963 100%);
 }
 
 .account-video-card__thumb::after {
@@ -2306,7 +2401,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   padding: 1px 7px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
   color: var(--accent-deep);
   font-size: 10.5px;
   font-weight: 600;
@@ -2409,7 +2504,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   border: 1px solid var(--border);
   border-radius: 8px;
   outline: none;
-  background: #FBF7EC;
+  background: #FCFAF5;
   color: var(--text);
   font: inherit;
   font-size: 12.5px;
@@ -2417,7 +2512,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .admin-bulk input[type="date"]:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .admin-member__select {
@@ -2455,8 +2550,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   top: 62px;
   padding: 10px 8px 8px;
   border-radius: 16px;
-  background: linear-gradient(180deg, #F8F2E5 0%, #F5ECDD 100%);
-  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.055);
+  background: linear-gradient(180deg, #FCFAF5 0%, #F4F0E6 100%);
+  box-shadow: 0 14px 36px rgba(9, 29, 46, 0.055);
 }
 
 .account-nav__list {
@@ -2559,44 +2654,44 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-nav__item:hover .account-nav__icon {
-  background: rgba(48, 92, 56, 0.11);
+  background: rgba(15, 42, 67, 0.11);
   color: var(--accent-deep);
 }
 
 .account-nav__item.is-on {
-  background: rgba(48, 92, 56, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(48, 92, 56, 0.08);
+  background: rgba(15, 42, 67, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(15, 42, 67, 0.08);
   color: var(--accent-deep);
   font-weight: 600;
 }
 
 .account-nav__item.is-on .account-nav__icon {
   background: var(--accent);
-  color: #FBF5E8;
+  color: #FCFAF5;
 }
 
 .account-nav__item--danger {
-  color: #8F3526;
+  color: var(--danger);
 }
 
 .account-nav__item--danger .account-nav__icon {
   background: rgba(143, 53, 38, 0.07);
-  color: #A65845;
+  color: var(--danger);
 }
 
 .account-nav__item--danger:hover {
   background: rgba(143, 53, 38, 0.07);
-  color: #6F2B20;
+  color: var(--danger-deep);
 }
 
 .account-nav__item--danger:hover .account-nav__icon {
   background: rgba(143, 53, 38, 0.12);
-  color: #8F3526;
+  color: var(--danger);
 }
 
 .account-nav__item.is-on .account-nav__badge {
   background: var(--accent);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .account-nav__badge {
@@ -2626,7 +2721,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-nav__toggle:hover {
-  border-color: rgba(48, 92, 56, 0.28);
+  border-color: rgba(15, 42, 67, 0.28);
   background: var(--card);
   color: var(--accent-deep);
 }
@@ -2662,9 +2757,10 @@ html.page-account-admin-doc::-webkit-scrollbar {
   display: none;
 }
 
-.account-shell.is-nav-collapsed .account-nav__user img {
+.account-shell.is-nav-collapsed .account-nav__avatar {
   width: 32px;
   height: 32px;
+  font-size: 14px;
 }
 
 .account-shell.is-nav-collapsed .account-nav__group {
@@ -2715,7 +2811,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .acct-panel--notes {
   padding: 0;
   overflow: hidden;
-  background: #F7F1E3;
+  background: #FCFAF5;
 }
 
 .account-notes-frame {
@@ -2723,7 +2819,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   width: 100%;
   height: clamp(460px, calc(100vh - 245px), 820px);
   border: 0;
-  background: #F4ECD9;
+  background: #F4F0E6;
 }
 
 @media (min-width: 861px) {
@@ -2897,8 +2993,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   }
 
   .account-nav__mobile-toggle:hover {
-    border-color: rgba(48, 92, 56, 0.28);
-    background: #F8F2E5;
+    border-color: rgba(15, 42, 67, 0.28);
+    background: #FCFAF5;
   }
 
   .account-nav__mobile-toggle:focus-visible {
@@ -2912,7 +3008,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
     height: 28px;
     border-radius: 8px;
     background: var(--accent);
-    color: #FBF5E8;
+    color: #FCFAF5;
   }
 
   .account-nav__mobile-icon svg {
@@ -2961,7 +3057,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--card);
-    box-shadow: 0 18px 44px rgba(36, 31, 22, 0.18);
+    box-shadow: 0 18px 44px rgba(9, 29, 46, 0.18);
   }
 
   .account-nav.is-mobile-open .account-nav__list {
@@ -2983,13 +3079,13 @@ html.page-account-admin-doc::-webkit-scrollbar {
   overflow-y: auto;
   border: 0;
   border-radius: 20px;
-  background: #fbf6e9;
+  background: #FCFAF5;
   color: var(--text);
-  box-shadow: 0 24px 64px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 24px 64px rgba(9, 29, 46, 0.28);
 }
 
 .account-service-success::backdrop {
-  background: rgba(28, 22, 8, 0.45);
+  background: rgba(9, 29, 46, 0.5);
 }
 
 .account-service-success__body {
@@ -3014,7 +3110,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-service-success__body p strong {
-  color: #c62828;
+  color: var(--up);
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
@@ -3036,10 +3132,10 @@ html.page-account-admin-doc::-webkit-scrollbar {
 /* 年费服务 · 会员卡式主视觉 */
 .account-service.account-card {
   padding: 24px 26px 26px;
-  border-color: #e4d8bb;
+  border-color: var(--gold-line);
   background:
-    radial-gradient(circle at 100% 0, rgba(226, 202, 152, 0.16), transparent 34%),
-    linear-gradient(180deg, #faf5e7 0%, #f6eedb 100%);
+    radial-gradient(circle at 100% 0, rgba(199, 162, 100, 0.15), transparent 34%),
+    var(--surface);
 }
 
 .account-service__head {
@@ -3051,7 +3147,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 
 .account-service__eyebrow {
   margin: 0 0 5px;
-  color: var(--text-hint);
+  color: var(--gold-ink);
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.2em;
@@ -3074,10 +3170,10 @@ html.page-account-admin-doc::-webkit-scrollbar {
   gap: 6px;
   margin-top: 7px;
   padding: 6px 12px;
-  border: 1px solid rgba(48, 92, 56, 0.18);
+  border: 1px solid var(--gold-line);
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.09);
-  color: var(--accent-deep);
+  background: var(--gold-wash);
+  color: var(--gold-ink);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
@@ -3094,14 +3190,14 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-service__status.is-soon {
-  border-color: #e6cc98;
-  background: #f7e8c6;
-  color: #8a5a10;
+  border-color: #D7B36C;
+  background: #F1E2BF;
+  color: #7A4E16;
 }
 
 .account-service__status.is-expired {
-  border-color: #e6c4b8;
-  background: #f5ded7;
+  border-color: var(--danger-line);
+  background: var(--danger-wash);
   color: #9b3b2b;
 }
 
@@ -3115,12 +3211,15 @@ html.page-account-admin-doc::-webkit-scrollbar {
   position: relative;
   overflow: hidden;
   padding: 22px 24px 18px;
+  border: 1px solid rgba(229, 203, 150, 0.4);
   border-radius: 22px;
   background:
-    radial-gradient(circle at 88% 8%, rgba(243, 216, 160, 0.2), transparent 30%),
-    linear-gradient(135deg, #203e2b 0%, #2f5b3c 56%, #3d6e49 100%);
-  box-shadow: 0 18px 40px rgba(31, 59, 42, 0.28);
-  color: #f8f0dd;
+    radial-gradient(circle at 99% 0, rgba(199, 162, 100, 0.24), transparent 38%),
+    linear-gradient(134deg, #0A1E30 0%, #11344B 58%, #1B4963 100%);
+  box-shadow:
+    0 24px 46px -22px rgba(5, 19, 30, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--surface);
   isolation: isolate;
 }
 
@@ -3132,11 +3231,11 @@ html.page-account-admin-doc::-webkit-scrollbar {
   right: -80px;
   width: 300px;
   height: 300px;
-  border: 1px solid rgba(243, 216, 160, 0.22);
+  border: 1px solid rgba(229, 203, 150, 0.34);
   border-radius: 50%;
   box-shadow:
-    0 0 0 34px rgba(243, 216, 160, 0.045),
-    0 0 0 68px rgba(243, 216, 160, 0.03);
+    0 0 0 34px rgba(229, 203, 150, 0.065),
+    0 0 0 68px rgba(229, 203, 150, 0.04);
   pointer-events: none;
 }
 
@@ -3149,23 +3248,23 @@ html.page-account-admin-doc::-webkit-scrollbar {
   width: 260px;
   height: 260px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(243, 216, 160, 0.13), transparent 68%);
+  background: radial-gradient(circle, rgba(229, 203, 150, 0.13), transparent 68%);
   pointer-events: none;
 }
 
 .account-service__card.is-soon {
   background:
-    radial-gradient(circle at 88% 8%, rgba(255, 226, 156, 0.3), transparent 32%),
-    linear-gradient(135deg, #3d301c 0%, #5f4725 55%, #7a5a2d 100%);
-  box-shadow: 0 18px 40px rgba(83, 61, 28, 0.3);
+    radial-gradient(circle at 88% 8%, rgba(229, 203, 150, 0.28), transparent 32%),
+    linear-gradient(135deg, #342817 0%, #584225 55%, #73552B 100%);
+  box-shadow: 0 24px 46px -22px rgba(48, 33, 15, 0.58);
 }
 
 .account-service__card.is-expired,
 .account-service__card.is-none {
   background:
     radial-gradient(circle at 88% 8%, rgba(255, 255, 255, 0.1), transparent 32%),
-    linear-gradient(135deg, #3b3f39 0%, #4d544c 60%, #5d665c 100%);
-  box-shadow: 0 18px 40px rgba(44, 48, 42, 0.24);
+    linear-gradient(135deg, #26323D 0%, #364958 60%, #465F70 100%);
+  box-shadow: 0 24px 46px -22px rgba(9, 29, 46, 0.42);
 }
 
 .account-service__brand {
@@ -3178,16 +3277,22 @@ html.page-account-admin-doc::-webkit-scrollbar {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(240, 216, 163, 0.58);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #f0d8a3;
-  font-family: var(--serif);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid rgba(229, 203, 150, 0.58);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(72, 125, 155, 0.34), transparent 58%),
+    rgba(255, 255, 255, 0.055);
+}
+
+.account-service__seal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 2px rgba(229, 203, 150, 0.22));
 }
 
 .account-service__brand-text {
@@ -3198,7 +3303,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-service__brand-text strong {
-  color: #f6ecd3;
+  color: var(--surface);
   font-family: var(--serif);
   font-size: 15px;
   font-weight: 600;
@@ -3206,7 +3311,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-service__brand-text small {
-  color: rgba(246, 236, 211, 0.58);
+  color: rgba(252, 250, 245, 0.6);
   font-size: 10.5px;
   letter-spacing: 0.12em;
 }
@@ -3223,7 +3328,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 .account-service__label {
   display: block;
   margin-bottom: 8px;
-  color: rgba(246, 236, 211, 0.6);
+  color: rgba(252, 250, 245, 0.64);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -3234,7 +3339,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  color: #fcf4df;
+  color: var(--surface);
   font-family: var(--serif);
   font-size: clamp(22px, 2.7vw, 31px);
   font-weight: 600;
@@ -3244,7 +3349,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-service__dash {
-  color: rgba(240, 216, 163, 0.7);
+  color: rgba(229, 203, 150, 0.7);
   font-family: var(--font);
   font-size: 0.5em;
   font-weight: 400;
@@ -3256,18 +3361,18 @@ html.page-account-admin-doc::-webkit-scrollbar {
   gap: 5px;
   margin-left: auto;
   padding: 2px 2px 4px 20px;
-  border-left: 1px solid rgba(240, 216, 163, 0.22);
+  border-left: 1px solid rgba(229, 203, 150, 0.22);
 }
 
 .account-service__remaining-label {
   margin-right: 3px;
-  color: rgba(246, 236, 211, 0.66);
+  color: rgba(252, 250, 245, 0.7);
   font-size: 12px;
   letter-spacing: 0.08em;
 }
 
 .account-service__remaining strong {
-  color: #f3d79a;
+  color: var(--gold-light);
   font-family: Georgia, "Times New Roman", var(--serif);
   font-size: 48px;
   font-weight: 600;
@@ -3276,7 +3381,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
 }
 
 .account-service__remaining-unit {
-  color: rgba(246, 236, 211, 0.72);
+  color: rgba(252, 250, 245, 0.76);
   font-size: 13px;
 }
 
@@ -3293,17 +3398,17 @@ html.page-account-admin-doc::-webkit-scrollbar {
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #b99555, #f0d89f);
+  background: linear-gradient(90deg, #B68D4D, #E5CB96);
   transition: width 0.4s ease;
 }
 
 .account-service__card.is-soon .account-service__progress {
-  background: linear-gradient(90deg, #d6a34e, #ffe2a2);
+  background: linear-gradient(90deg, #D6A34E, #F3D79A);
 }
 
 .account-service__state {
   margin: 10px 0 0;
-  color: rgba(246, 236, 211, 0.68);
+  color: rgba(252, 250, 245, 0.72);
   font-size: 12px;
   line-height: 1.65;
 }
@@ -3320,10 +3425,18 @@ html.page-account-admin-doc::-webkit-scrollbar {
   min-width: 116px;
   height: 40px;
   padding: 0 24px;
+  border-color: transparent;
   border-radius: 999px;
+  background: var(--gold-light);
+  color: var(--ink-deep);
   font-weight: 700;
   letter-spacing: 0.08em;
-  box-shadow: 0 8px 18px rgba(48, 92, 56, 0.2);
+  box-shadow: 0 10px 20px -12px rgba(0, 0, 0, 0.55);
+}
+
+.account-service__renew-btn:hover {
+  background: #F0D9A8;
+  color: var(--ink-deep);
 }
 
 .account-service__renew-btn[hidden] {
@@ -3370,7 +3483,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   align-items: center;
   gap: 6px;
   padding-bottom: 2px;
-  border-bottom: 1px solid rgba(48, 92, 56, 0.25);
+  border-bottom: 1px solid rgba(15, 42, 67, 0.25);
   color: var(--accent-deep);
   font-size: 12.5px;
   font-weight: 600;
@@ -3400,7 +3513,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   overflow: hidden;
   border: 1px solid var(--border-soft);
   border-radius: 16px;
-  background: linear-gradient(160deg, #fbf6e8 0%, #f5edda 100%);
+  background: linear-gradient(160deg, #FCFAF5 0%, #F4F0E6 100%);
 }
 
 .account-service__benefit::after {
@@ -3411,7 +3524,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   width: 92px;
   height: 92px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(48, 92, 56, 0.08), transparent 68%);
+  background: radial-gradient(circle, rgba(15, 42, 67, 0.08), transparent 68%);
   pointer-events: none;
 }
 
@@ -3422,7 +3535,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   height: 36px;
   margin-bottom: 2px;
   border-radius: 11px;
-  background: #e8efde;
+  background: #E7EEF1;
   color: var(--accent-deep);
 }
 
@@ -3467,23 +3580,23 @@ html.page-account-admin-doc::-webkit-scrollbar {
 /* 年费续费提醒 · 账户消息卡片 */
 .acc-msg-item--service {
   position: relative;
-  border-color: #e5d6b2;
-  background: linear-gradient(140deg, #faf4e2 0%, #f3e8cd 100%);
-  box-shadow: inset 3px 0 0 #c3a25e;
+  border-color: var(--gold-line);
+  background: linear-gradient(140deg, #FCFAF5 0%, #F5EDDD 100%);
+  box-shadow: inset 3px 0 0 var(--gold);
 }
 
 .acc-msg-avatar--service {
-  background: radial-gradient(circle at 30% 25%, #427151, #26482f);
-  color: #f2d79f;
-  box-shadow: inset 0 0 0 1px rgba(240, 216, 163, 0.35);
+  background: radial-gradient(circle at 30% 25%, #1B4963, #0B2238);
+  color: var(--gold-light);
+  box-shadow: inset 0 0 0 1px rgba(229, 203, 150, 0.35);
   font-family: var(--serif);
   font-size: 15px;
   font-weight: 700;
 }
 
 .acc-msg-meta .acc-msg-role--service {
-  background: #f0e2c1;
-  color: #8a5a10;
+  background: var(--gold-wash);
+  color: var(--gold-ink);
 }
 
 .acc-msg-service-title {

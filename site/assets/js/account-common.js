@@ -79,9 +79,6 @@
   }
   function writeLS(key, value) {
     try { localStorage.setItem(key, value); } catch (e) {}
-    if (key === USER_KEY && window.setHeaderAccountIdentity) {
-      window.setHeaderAccountIdentity(value ? { username: value, member: true } : null);
-    }
   }
   function dropLS(key) {
     try { localStorage.removeItem(key); } catch (e) {}

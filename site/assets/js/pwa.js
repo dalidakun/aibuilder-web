@@ -40,31 +40,31 @@
   // ------------------------------------------------------------ 样式
   var CSS =
     '.pwa-install{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;' +
-    'justify-content:center;padding:20px;background:rgba(36,31,22,.5);}' +
+    'justify-content:center;padding:20px;background:rgba(9,29,46,.5);}' +
     '.pwa-install__box{width:100%;max-width:420px;max-height:calc(100vh - 40px);overflow:auto;' +
-    'padding:22px 22px 18px;background:var(--card,#F4EDDA);border:1px solid var(--border,#E1D5B9);' +
-    'border-radius:14px;box-shadow:0 24px 60px rgba(36,31,22,.28);color:var(--text,#241F16);' +
+    'padding:22px 22px 18px;background:var(--card,#FCFAF5);border:1px solid var(--border,#DED5C3);' +
+    'border-radius:14px;box-shadow:0 24px 60px rgba(9,29,46,.3);color:var(--text,#142A3A);' +
     'font-family:var(--font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);' +
     'text-align:left;line-height:1.7;}' +
     '.pwa-install__box h2{margin:0 0 8px;font-size:18px;font-weight:600;line-height:1.5;}' +
-    '.pwa-install__intro{margin:0 0 14px;font-size:13.5px;color:var(--text-sec,#6B6250);}' +
+    '.pwa-install__intro{margin:0 0 14px;font-size:13.5px;color:var(--text-sec,#526272);}' +
     '.pwa-install__steps{margin:0;padding:0;list-style:none;counter-reset:pwa;display:grid;gap:8px;}' +
     '.pwa-install__steps li{position:relative;padding-left:26px;font-size:13px;}' +
     '.pwa-install__steps li::before{counter-increment:pwa;content:counter(pwa);position:absolute;' +
     'left:0;top:1px;width:18px;height:18px;display:grid;place-items:center;border-radius:50%;' +
-    'background:var(--tint-bg,#ECE2CA);color:var(--accent-deep,#24452B);font-size:11px;font-weight:700;}' +
-    '.pwa-install__note{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--border-soft,#E9DFC7);' +
-    'font-size:12px;color:var(--text-hint,#A69A82);}' +
+    'background:var(--tint-bg,#EAE4D7);color:var(--accent-deep,#0B2238);font-size:11px;font-weight:700;}' +
+    '.pwa-install__note{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--border-soft,#ECE5D8);' +
+    'font-size:12px;color:var(--text-hint,#586773);}' +
     '.pwa-install__actions{display:flex;justify-content:flex-end;margin-top:16px;}' +
     '.pwa-install__ok{height:34px;padding:0 18px;border:0;border-radius:8px;' +
-    'background:var(--accent,#305C38);color:#F7F2E6;font:inherit;font-size:13.5px;font-weight:600;' +
+    'background:var(--accent,#0F2A43);color:#FCFAF5;font:inherit;font-size:13.5px;font-weight:600;' +
     'cursor:pointer;}' +
-    '.pwa-install__ok:hover{background:var(--accent-deep,#24452B);}' +
+    '.pwa-install__ok:hover{background:var(--accent-deep,#0B2238);}' +
     '.pwa-toast{position:fixed;left:50%;bottom:38px;transform:translateX(-50%);z-index:2147483001;' +
-    'max-width:calc(100vw - 40px);padding:9px 16px;border-radius:999px;background:rgba(36,31,22,.9);' +
-    'color:#F7F2E6;font-size:13px;line-height:1.5;' +
+    'max-width:calc(100vw - 40px);padding:9px 16px;border-radius:999px;background:rgba(9,29,46,.94);' +
+    'color:#FCFAF5;font-size:13px;line-height:1.5;' +
     'font-family:var(--font,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif);' +
-    'box-shadow:0 10px 30px rgba(36,31,22,.25);opacity:0;transition:opacity .2s ease;}' +
+    'box-shadow:0 10px 30px rgba(9,29,46,.28);opacity:0;transition:opacity .2s ease;}' +
     '.pwa-toast.is-on{opacity:1;}';
 
   function ensureStyle() {

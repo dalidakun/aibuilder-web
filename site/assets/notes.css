@@ -108,7 +108,7 @@ body.notes-page {
   padding: 6px;
   background: var(--card);
   border-radius: var(--radius-lg);
-  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.16);
+  box-shadow: 0 16px 38px rgba(9, 29, 46, 0.16);
 }
 
 .acct-menu[hidden] {
@@ -168,7 +168,7 @@ body.notes-page {
   overflow: hidden;
   padding: 3px;
   border-radius: 8px 0 0 8px;
-  background: rgba(235, 225, 205, 0.55);
+  background: rgba(234, 228, 215, 0.6);
 }
 
 .notes-list {
@@ -207,8 +207,8 @@ body.notes-page {
   padding: 11px 7px 10px 12px;
   border: 0;
   border-radius: 10px;
-  background: rgba(247, 242, 230, 0.55);
-  box-shadow: 0 2px 7px rgba(54, 42, 24, 0.08), 0 1px 2px rgba(54, 42, 24, 0.05);
+  background: rgba(252, 250, 245, 0.6);
+  box-shadow: 0 2px 7px rgba(9, 29, 46, 0.08), 0 1px 2px rgba(9, 29, 46, 0.05);
   font: inherit;
   color: var(--text);
   text-align: left;
@@ -217,16 +217,16 @@ body.notes-page {
 }
 
 .notes-item:hover {
-  background: rgba(250, 246, 235, 0.72);
-  box-shadow: 0 6px 16px rgba(54, 42, 24, 0.11), 0 1px 3px rgba(54, 42, 24, 0.06);
+  background: rgba(252, 250, 245, 0.82);
+  box-shadow: 0 6px 16px rgba(9, 29, 46, 0.11), 0 1px 3px rgba(9, 29, 46, 0.06);
   transform: translateY(-1px);
 }
 
 /* 当前笔记用浅色描边 + 阴影强调，仍保留标题强调色。 */
 .notes-item.is-on,
 .notes-item.is-on:hover {
-  background: rgba(239, 242, 226, 0.76);
-  box-shadow: inset 0 0 0 1px rgba(48, 92, 56, 0.22), 0 5px 15px rgba(48, 92, 56, 0.1);
+  background: rgba(231, 238, 241, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(15, 42, 67, 0.22), 0 5px 15px rgba(15, 42, 67, 0.1);
 }
 
 .notes-item__main {
@@ -370,7 +370,7 @@ body.notes-page {
 
 .notes-trash.is-on {
   color: var(--accent-deep);
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
 }
 
 .notes-trash svg {
@@ -402,7 +402,7 @@ body.notes-page {
 }
 
 .notes-split:focus-visible {
-  outline: 1px dashed rgba(48, 92, 56, 0.4);
+  outline: 1px dashed rgba(15, 42, 67, 0.4);
   outline-offset: 2px;
 }
 
@@ -437,7 +437,7 @@ body.notes-page {
   padding: 3px 8px;
   min-height: 32px;
   border-radius: 8px;
-  background: rgba(235, 225, 205, 0.55);
+  background: rgba(234, 228, 215, 0.6);
 }
 
 .notes-toolrow .notes-save {
@@ -469,12 +469,12 @@ body.notes-page {
 }
 
 .tb-btn:hover {
-  background: rgba(236, 226, 202, 0.9);
+  background: rgba(234, 228, 215, 0.9);
   color: var(--text);
 }
 
 .tb-btn.is-on {
-  background: rgba(48, 92, 56, 0.12);
+  background: rgba(15, 42, 67, 0.12);
   color: var(--accent-deep);
 }
 
@@ -574,7 +574,7 @@ body.notes-page {
   bottom: 4px;
   height: 1.5px;
   border-radius: 2px;
-  background: #305c38;
+  background: var(--accent);
 }
 
 .tb-highlight {
@@ -594,7 +594,7 @@ body.notes-page {
   padding: 6px;
   border-radius: 8px;
   background: var(--card);
-  box-shadow: 0 14px 34px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 14px 34px rgba(9, 29, 46, 0.18);
 }
 
 .tb-pop[hidden] {
@@ -631,7 +631,7 @@ body.notes-page {
 }
 
 .tb-sizes button.is-on {
-  background: rgba(48, 92, 56, 0.12);
+  background: rgba(15, 42, 67, 0.12);
   color: var(--accent-deep);
   font-weight: 600;
 }
@@ -647,7 +647,7 @@ body.notes-page {
   height: 15px;
   padding: 0;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(36, 31, 22, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(9, 29, 46, 0.14);
 }
 
 .tb-colors button:hover {
@@ -713,11 +713,11 @@ body.notes-page {
   width: 11px;
   height: 11px;
   flex: none;
-  color: #2f7a47;
+  color: var(--link);
 }
 
 .notes-state.is-saved {
-  color: #2f7a47;
+  color: var(--link);
 }
 
 .notes-state.is-saved .notes-state__check {
@@ -736,12 +736,12 @@ body.notes-page {
   background: transparent;
   font: inherit;
   font-size: 11px;
-  color: #7e1319;
+  color: var(--danger);
   cursor: pointer;
 }
 
 .notes-delete:hover {
-  background: rgba(126, 19, 25, 0.08);
+  background: rgba(155, 59, 43, 0.08);
 }
 
 .notes-save {
@@ -771,7 +771,7 @@ body.notes-page {
   align-items: center;
   gap: 6px;
   padding: 8px 0 8px;
-  border-bottom: 1px solid rgba(36, 31, 22, 0.08);
+  border-bottom: 1px solid rgba(9, 29, 46, 0.08);
 }
 
 .notes-back {
@@ -826,7 +826,7 @@ body.notes-page {
 }
 
 .notes-title::placeholder {
-  color: rgba(36, 31, 22, 0.28);
+  color: rgba(9, 29, 46, 0.28);
   font-weight: 400;
 }
 
@@ -875,7 +875,7 @@ body.notes-page {
   margin: 0.5em 0;
   padding-left: 0.8em;
   color: var(--text-sec);
-  background: rgba(236, 226, 202, 0.55);
+  background: rgba(234, 228, 215, 0.58);
 }
 
 .notes-body a {
@@ -903,7 +903,7 @@ body.notes-page {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #111;
+  background: var(--ink-deep);
   color: #fff;
   font-size: 24px;
   font-weight: 700;
@@ -912,7 +912,7 @@ body.notes-page {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(17, 17, 17, 0.22);
+  box-shadow: 0 4px 12px rgba(9, 29, 46, 0.24);
 }
 
 .notes-fab svg {
@@ -922,7 +922,7 @@ body.notes-page {
 }
 
 .notes-fab:hover {
-  background: #000;
+  background: var(--ink-deep);
   transform: scale(1.03);
 }
 
@@ -935,7 +935,7 @@ body.notes-page {
   padding: 4px;
   border-radius: 8px;
   background: var(--card);
-  box-shadow: 0 14px 34px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 14px 34px rgba(9, 29, 46, 0.18);
 }
 
 .notes-item-menu button {
@@ -958,7 +958,7 @@ body.notes-page {
 }
 
 .notes-item-menu button.is-danger {
-  color: #7e1319;
+  color: var(--danger);
 }
 
 /* ------------------------------ 分享弹窗 ------------------------------ */
@@ -970,7 +970,7 @@ body.notes-page {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(36, 31, 22, 0.28);
+  background: rgba(9, 29, 46, 0.28);
   backdrop-filter: blur(2px);
 }
 
@@ -984,7 +984,7 @@ body.notes-page {
   padding: 22px 20px 18px;
   border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: 0 24px 60px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 24px 60px rgba(9, 29, 46, 0.2);
   text-align: center;
 }
 
@@ -1057,7 +1057,7 @@ body.notes-page {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(244, 236, 217, 0.94);
+  background: rgba(244, 240, 230, 0.94);
   backdrop-filter: blur(3px);
 }
 
@@ -1070,7 +1070,7 @@ body.notes-page {
   padding: 28px 24px 22px;
   border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: 0 24px 60px rgba(36, 31, 22, 0.14);
+  box-shadow: 0 24px 60px rgba(9, 29, 46, 0.14);
   text-align: center;
 }
 
@@ -1101,13 +1101,13 @@ body.notes-page {
   max-width: min(420px, calc(100vw - 32px));
   padding: 9px 15px;
   border-radius: 9px;
-  background: rgba(36, 31, 22, 0.9);
-  color: #f7f0df;
+  background: rgba(9, 29, 46, 0.9);
+  color: var(--surface);
   font-size: 12.5px;
   line-height: 1.5;
   text-align: center;
   transform: translateX(-50%);
-  box-shadow: 0 10px 30px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 10px 30px rgba(9, 29, 46, 0.18);
 }
 
 .notes-toast[hidden] {
@@ -1137,7 +1137,7 @@ body.notes-page {
 }
 
 .tb-more:hover {
-  background: rgba(244, 236, 217, 0.7);
+  background: rgba(244, 240, 230, 0.76);
   color: var(--text);
 }
 
@@ -1158,7 +1158,7 @@ body.notes-page {
   padding: 8px;
   border-radius: 10px;
   background: var(--card);
-  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 16px 38px rgba(9, 29, 46, 0.2);
 }
 
 .tb-more-panel[hidden] {
@@ -1189,7 +1189,7 @@ body.notes-page {
 }
 
 .tb-more-sizes button.is-on {
-  background: rgba(48, 92, 56, 0.12);
+  background: rgba(15, 42, 67, 0.12);
   color: var(--accent-deep);
   font-weight: 600;
 }
@@ -1215,7 +1215,7 @@ body.notes-page {
   border: 0;
   border-radius: 50%;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(36, 31, 22, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(9, 29, 46, 0.14);
 }
 
 .tb-more-colors button:hover {
@@ -1260,7 +1260,7 @@ body.notes-page {
   padding: 8px;
   border-radius: 10px;
   background: var(--card);
-  box-shadow: 0 16px 40px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 16px 40px rgba(9, 29, 46, 0.2);
 }
 
 .notes-trash-panel[hidden] {
@@ -1289,8 +1289,8 @@ body.notes-page {
 }
 
 .notes-trash-head button:hover {
-  color: #7e1319;
-  background: rgba(126, 19, 25, 0.07);
+  color: var(--danger);
+  background: rgba(155, 59, 43, 0.07);
 }
 
 .notes-trash-list {
@@ -1341,7 +1341,7 @@ body.notes-page {
 }
 
 .trash-item__restore:hover {
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
 }
 
 .notes-trash-empty {
@@ -1359,7 +1359,7 @@ body.notes-page {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(17, 17, 17, 0.9);
+  background: rgba(9, 29, 46, 0.92);
 }
 
 .notes-lightbox[hidden] {

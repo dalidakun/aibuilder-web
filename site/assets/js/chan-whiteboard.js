@@ -6,7 +6,7 @@
    - 无限画布：按住空格或中键拖动平移，Ctrl+滚轮或双指缩放，0 一键适应内容
    - 选中元素后短按空格从它右侧伸出带连线的新文字节点，可连续接龙；按住空格是抓手平移
    - 一块连续白板：上有顶部、左、右边界，向下无限延伸，不分页
-   - 背景（白板 / 黑板 / 米黄纸 / 方格 / 点阵 / 横线）
+   - 背景（绢白 / 墨夜 / 暖瓷 / 浅绿 / 浅蓝 / 浅灰 / 方格 / 点阵 / 横线）
    - 圈选一片画线后整体拖动，选择、移动、缩放图片、复制、删除、撤销 / 重做
    - 圈选 / 选中后右键可「复制」，再用 Ctrl+V 粘到鼠标位置（白板自己的剪贴板）
    - 所有改动自动存进 localStorage；另可导出 PNG、保存 / 打开工程 JSON
@@ -90,7 +90,7 @@
   var TAU = Math.PI * 2;
 
   var COLORS = [
-    { hex: "#1f2937", name: "墨黑" },
+    { hex: "#142A3A", name: "墨蓝" },
     { hex: "#e74c3c", name: "朱红" },
     { hex: "#27ae60", name: "翠绿" },
     { hex: "#2980b9", name: "靛蓝" },
@@ -158,19 +158,19 @@
   var THEMES = [
     {
       id: "white",
-      name: "白板",
-      fill: "#fffdf7",
-      ink: "#1f2937",
+      name: "绢白",
+      fill: "#FCFAF5",
+      ink: "#142A3A",
       grid: "none",
-      gridColor: "rgba(60, 50, 30, 0.11)",
+      gridColor: "rgba(15, 42, 67, 0.11)",
       step: 48,
       dark: false
     },
     {
       id: "black",
-      name: "黑板",
-      fill: "#22302a",
-      ink: "#f7f4ec",
+      name: "墨夜",
+      fill: "#0F2336",
+      ink: "#E8EEF2",
       grid: "none",
       gridColor: "rgba(255, 255, 255, 0.06)",
       step: 48,
@@ -178,71 +178,71 @@
     },
     {
       id: "paper",
-      name: "米黄",
-      fill: "#f7efdc",
-      ink: "#2a2419",
+      name: "暖瓷",
+      fill: "#F4F0E6",
+      ink: "#142A3A",
       grid: "none",
-      gridColor: "rgba(60, 50, 30, 0.08)",
+      gridColor: "rgba(15, 42, 67, 0.08)",
       step: 48,
       dark: false
     },
     {
       id: "sage",
       name: "浅绿",
-      fill: "#e8f0e5",
-      ink: "#1f2937",
+      fill: "#E7F0EA",
+      ink: "#142A3A",
       grid: "none",
-      gridColor: "rgba(48, 92, 56, 0.08)",
+      gridColor: "rgba(15, 42, 67, 0.08)",
       step: 48,
       dark: false
     },
     {
       id: "mist",
       name: "浅蓝",
-      fill: "#e7eef5",
-      ink: "#1f2937",
+      fill: "#E7EEF1",
+      ink: "#142A3A",
       grid: "none",
-      gridColor: "rgba(48, 70, 100, 0.08)",
+      gridColor: "rgba(15, 42, 67, 0.08)",
       step: 48,
       dark: false
     },
     {
       id: "stone",
       name: "浅灰",
-      fill: "#eceef0",
-      ink: "#1f2937",
+      fill: "#ECEEF0",
+      ink: "#142A3A",
       grid: "none",
-      gridColor: "rgba(50, 55, 60, 0.08)",
+      gridColor: "rgba(15, 42, 67, 0.08)",
       step: 48,
       dark: false
     },
     {
       id: "grid",
       name: "方格",
-      fill: "#fffdf7",
-      ink: "#1f2937",
+      fill: "#FCFAF5",
+      ink: "#142A3A",
       grid: "grid",
-      gridColor: "rgba(48, 92, 56, 0.14)",
+      gridColor: "rgba(15, 42, 67, 0.14)",
       step: 40,
       dark: false
     },
     {
       id: "dot",
       name: "点阵",
-      fill: "#fbfaf6",
-      ink: "#1f2937",
+      fill: "#FCFAF5",
+      ink: "#142A3A",
       grid: "dot",
-      gridColor: "rgba(48, 92, 56, 0.2)",
+      gridColor: "rgba(15, 42, 67, 0.2)",
       step: 32,
       dark: false
     },
     {
       id: "ruled",
       name: "横线",
-      fill: "#fffdf7",
-      ink: "#1f2937",
+      fill: "#FCFAF5",
+      ink: "#142A3A",
       grid: "ruled",
-      gridColor: "rgba(48, 92, 56, 0.13)",
+      gridColor: "rgba(15, 42, 67, 0.13)",
       step: 44,
       dark: false
     }
@@ -385,7 +385,7 @@
   var doc = null;
   var page = null;
   var tool = "pen";
-  var color = "#1f2937";
+  var color = "#142A3A";
   var width = 4;
   var fillShape = false;
   // 自动配色：默认开启；切换绘图工具时使用该工具的默认色或手动选过的颜色
@@ -873,10 +873,10 @@
     if (el.bgToggle) {
       el.bgToggle.classList.toggle("is-dark", dark);
       el.bgToggle.setAttribute("aria-pressed", dark ? "true" : "false");
-      el.bgToggle.title = dark ? "切换到白板" : "切换到黑板";
+      el.bgToggle.title = dark ? "切换到绢白底板" : "切换到墨夜底板";
       el.bgToggle.setAttribute(
         "aria-label",
-        dark ? "切换到白板" : "切换到黑板"
+        dark ? "切换到绢白底板" : "切换到墨夜底板"
       );
     }
   }
@@ -898,8 +898,8 @@
     if (th.dark) {
       showToast(
         recolored
-          ? "已切换到黑板，深色笔画自动调亮了"
-          : "已切换到黑板：白色粉笔色更好看"
+          ? "已切换到墨夜底板，深色笔画自动调亮了"
+          : "已切换到墨夜底板：白色粉笔更清晰"
       );
     } else if (recolored) {
       showToast("已切回浅色背景，浅色笔画自动调暗了");
@@ -1033,14 +1033,14 @@
     // 画板比视口窄时（缩得很小 / 换了大屏），把左右留白压暗，边界一眼可见
     ctx.save();
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = th.dark ? "rgba(0,0,0,.3)" : "rgba(36,31,22,.07)";
+    ctx.fillStyle = th.dark ? "rgba(0,0,0,.3)" : "rgba(9, 29, 46,.07)";
     if (bx > 0) ctx.fillRect(0, 0, bx, view.h);
     if (bx + bw < view.w) ctx.fillRect(bx + bw, 0, view.w - (bx + bw), view.h);
     ctx.restore();
     // 顶部 / 左右边界只留很淡的内阴影，不再画深色实线
     ctx.save();
-    var edge = th.dark ? "rgba(247,244,236,0.075)" : "rgba(36,31,22,0.05)";
-    var edge0 = th.dark ? "rgba(247,244,236,0)" : "rgba(36,31,22,0)";
+    var edge = th.dark ? "rgba(232,238,242,0.075)" : "rgba(15,42,67,0.05)";
+    var edge0 = th.dark ? "rgba(232,238,242,0)" : "rgba(15,42,67,0)";
     var eg;
     if (bx >= 0 && bx < view.w) {
       eg = ctx.createLinearGradient(bx, 0, bx + 14, 0);
@@ -1241,8 +1241,8 @@
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = o.color || "#1f2937";
-    ctx.fillStyle = o.color || "#1f2937";
+    ctx.strokeStyle = o.color || "#142A3A";
+    ctx.fillStyle = o.color || "#142A3A";
     ctx.lineWidth = w;
     if (o.type === "pen") {
       drawStroke(ctx, o.points, w);
@@ -1287,18 +1287,18 @@
     } else if (o.type === "panel") {
       var darkPanel = theme().dark;
       ctx.save();
-      ctx.fillStyle = darkPanel ? "rgba(38, 49, 43, 0.94)" : "rgba(255, 252, 244, 0.94)";
-      ctx.strokeStyle = darkPanel ? "rgba(233, 220, 184, 0.34)" : "rgba(48, 92, 56, 0.3)";
+      ctx.fillStyle = darkPanel ? "rgba(12, 31, 47, 0.94)" : "rgba(252, 250, 245, 0.95)";
+      ctx.strokeStyle = darkPanel ? "rgba(197, 216, 229, 0.30)" : "rgba(15, 42, 67, 0.30)";
       ctx.lineWidth = 1.5;
       roundRectPath(ctx, o.x, o.y, o.w, o.h, 16);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = darkPanel ? "rgba(233, 220, 184, 0.2)" : "rgba(48, 92, 56, 0.16)";
+      ctx.strokeStyle = darkPanel ? "rgba(197, 216, 229, 0.18)" : "rgba(15, 42, 67, 0.16)";
       ctx.beginPath();
       ctx.moveTo(o.x + 14, o.y + 44);
       ctx.lineTo(o.x + o.w - 14, o.y + 44);
       ctx.stroke();
-      ctx.fillStyle = darkPanel ? "#e7d6a9" : "#305c38";
+      ctx.fillStyle = darkPanel ? "#B9D8EA" : "#0F2A43";
       ctx.font = "600 15px " + FONT_STACK;
       ctx.textBaseline = "top";
       ctx.fillText(o.title || "板块", o.x + 18, o.y + 15);
@@ -1334,7 +1334,7 @@
         }
         var lines = o.lines;
         ctx.font = fs + "px " + FONT_STACK;
-        ctx.fillStyle = o.color || "#1f2937";
+        ctx.fillStyle = o.color || "#142A3A";
         for (var ti = 0; ti < lines.length; ti++) {
           ctx.fillText(lines[ti], o.x + TEXT_PAD, o.y + TEXT_PAD + ti * lh);
         }
@@ -1346,10 +1346,10 @@
         ctx.drawImage(rec.img, o.x, o.y, o.w, o.h);
       } else {
         ctx.globalAlpha = 0.1;
-        ctx.fillStyle = "#305c38";
+        ctx.fillStyle = "#0F2A43";
         ctx.fillRect(o.x, o.y, o.w, o.h);
         ctx.globalAlpha = 0.5;
-        ctx.strokeStyle = "#305c38";
+        ctx.strokeStyle = "#0F2A43";
         ctx.lineWidth = 2;
         ctx.strokeRect(o.x, o.y, o.w, o.h);
         ctx.beginPath();
@@ -1470,8 +1470,8 @@
         ];
       }
       lctx.save();
-      lctx.fillStyle = "#fbf6e9";
-      lctx.strokeStyle = "rgba(48,92,56,.95)";
+      lctx.fillStyle = "#FCFAF5";
+      lctx.strokeStyle = "rgba(15,42,67,.95)";
       lctx.lineWidth = 1.6;
       dots.forEach(function (p) {
         lctx.beginPath();
@@ -1488,8 +1488,8 @@
     var w = (b.w + pad * 2) * c.scale;
     var h = (b.h + pad * 2) * c.scale;
     lctx.save();
-    lctx.strokeStyle = "rgba(48,92,56,.92)";
-    lctx.fillStyle = "rgba(48,92,56,.06)";
+    lctx.strokeStyle = "rgba(15,42,67,.92)";
+    lctx.fillStyle = "rgba(15,42,67,.07)";
     lctx.lineWidth = 1.4;
     lctx.setLineDash([5, 4]);
     lctx.fillRect(x, y, w, h);
@@ -1504,15 +1504,15 @@
       var hs = 10;
       var hx = ix + iw - hs / 2;
       var hy = iy + ih - hs / 2;
-      lctx.fillStyle = "#fbf6e9";
-      lctx.strokeStyle = "rgba(48,92,56,.95)";
+      lctx.fillStyle = "#FCFAF5";
+      lctx.strokeStyle = "rgba(15,42,67,.95)";
       lctx.lineWidth = 1.4;
       lctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
       lctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
     } else if (o.type === "text") {
       var handles = textHandleRects(o);
-      lctx.fillStyle = "#fbf6e9";
-      lctx.strokeStyle = "rgba(48,92,56,.95)";
+      lctx.fillStyle = "#FCFAF5";
+      lctx.strokeStyle = "rgba(15,42,67,.95)";
       lctx.lineWidth = 1.2;
       for (var hi = 0; hi < handles.length; hi++) {
         var hr = handles[hi];
@@ -1524,7 +1524,7 @@
   }
 
   function lassoAccent() {
-    return theme().dark ? "#7cc4ff" : "#2f7fd0";
+    return theme().dark ? "#8FBAD3" : "#2D7898";
   }
 
   /* 正在拖的套索线：闭合后淡填充，虚线描边，宽度按屏幕像素恒定 */
@@ -1540,7 +1540,7 @@
       lctx.lineTo(points[i].x, points[i].y);
     }
     lctx.closePath();
-    lctx.fillStyle = theme().dark ? "rgba(124,196,255,.1)" : "rgba(47,127,208,.08)";
+    lctx.fillStyle = theme().dark ? "rgba(143,186,211,.12)" : "rgba(45,120,152,.08)";
     lctx.fill();
     lctx.strokeStyle = accent;
     lctx.lineWidth = 1.7 / c.scale;
@@ -1576,14 +1576,14 @@
     var y = (b.y - pad) * c.scale + c.y;
     var w = (b.w + pad * 2) * c.scale;
     var h = (b.h + pad * 2) * c.scale;
-    lctx.fillStyle = theme().dark ? "rgba(124,196,255,.07)" : "rgba(47,127,208,.06)";
+    lctx.fillStyle = theme().dark ? "rgba(143,186,211,.08)" : "rgba(45,120,152,.06)";
     lctx.strokeStyle = accent;
     lctx.lineWidth = 1.5;
     lctx.setLineDash([6, 4]);
     lctx.fillRect(x, y, w, h);
     lctx.strokeRect(x, y, w, h);
     lctx.setLineDash([]);
-    lctx.fillStyle = "#fbf6e9";
+    lctx.fillStyle = "#FCFAF5";
     lctx.strokeStyle = accent;
     lctx.lineWidth = 1.4;
     var dots = [
@@ -2373,7 +2373,7 @@
     var mx = (x1 + x2) / 2;
     ctx.save();
     ctx.globalAlpha = 0.62;
-    ctx.strokeStyle = color || "#1f2937";
+    ctx.strokeStyle = color || "#142A3A";
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -2382,7 +2382,7 @@
     ctx.stroke();
     // 父节点一侧点一个小圆点，看起来像从元素上分出来的枝
     ctx.globalAlpha = 0.7;
-    ctx.fillStyle = color || "#1f2937";
+    ctx.fillStyle = color || "#142A3A";
     ctx.beginPath();
     ctx.arc(x1, y1, 1.8, 0, TAU);
     ctx.fill();
@@ -2499,7 +2499,7 @@
     c.color =
       typeof o.color === "string" && /^#[0-9a-f]{6}$/i.test(o.color)
         ? o.color
-        : "#1f2937";
+        : "#142A3A";
     c.width = clamp(Number(o.width) || 3, 1, 160);
     if (type === "pen" || type === "highlighter" || type === "eraser") {
       if (!Array.isArray(o.points)) return null;
@@ -2655,7 +2655,7 @@
       color:
         typeof s.color === "string" && /^#[0-9a-f]{6}$/i.test(s.color)
           ? s.color
-          : "#1f2937",
+          : "#142A3A",
       width: width,
       widths: widths,
       textSizeCustomized: textCustom,
@@ -2880,7 +2880,7 @@
 
   function rgbToHex(c) {
     var m = String(c || "").match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-    if (!m) return /^#[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).toLowerCase() : "#1f2937";
+    if (!m) return /^#[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).toLowerCase() : "#142A3A";
     function h2(n) {
       var v = Math.max(0, Math.min(255, parseInt(n, 10))).toString(16);
       return v.length < 2 ? "0" + v : v;
@@ -2889,7 +2889,7 @@
   }
 
   function textBaseStyle(o) {
-    return { c: String(o.color || "#1f2937").toLowerCase(), b: o.bold ? 1 : 0 };
+    return { c: String(o.color || "#142A3A").toLowerCase(), b: o.bold ? 1 : 0 };
   }
 
   /** 把 runs 补齐成覆盖全文的样式段（越界 / 缺口都按基础样式补） */
@@ -3942,7 +3942,7 @@
     label.title = "自定义颜色";
     label.innerHTML =
       '<span class="cwb-color__dot"></span>' +
-      '<input type="color" value="#1f2937" aria-label="自定义颜色">';
+      '<input type="color" value="#142A3A" aria-label="自定义颜色">';
     customColorInput = label.querySelector("input");
     customColorInput.addEventListener("input", function () {
       setColor(customColorInput.value, { remember: true });
@@ -3993,7 +3993,7 @@
     if (String(hex).toLowerCase() !== "#ffffff") return;
     whiteHintShown = true;
     showToast(
-      "白色画笔在浅色背景上看不见，点右上角黑白圆钮可切到黑板",
+      "白色画笔在浅色背景上看不见，点右上角黑白圆钮可切到墨夜底板",
       null,
       null,
       5200

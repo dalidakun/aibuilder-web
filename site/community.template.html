@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>{{NAME}}社区 · {{SITE_NAME}}</title>
 <meta name="description" content="{{DESC}}">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0B1D2C">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{SITE_NAME}}">
 <meta property="og:title" content="{{NAME}}社区 · {{SITE_NAME}}">
@@ -21,8 +21,8 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   min-height: 100vh;
-  background: #000;
-  color: #fff;
+  background: radial-gradient(circle at 50% 12%, #173C55 0%, #0B1D2C 58%, #091D2E 100%) fixed;
+  color: #FCFAF5;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   display: flex;
   flex-direction: column;
@@ -40,8 +40,8 @@ body {
   width: 132px;
   height: 132px;
   border-radius: 50%;
-  background: #101010;
-  border: 1px solid #262626;
+  background: #122B3F;
+  border: 1px solid rgba(229, 203, 150, 0.32);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -64,7 +64,7 @@ body {
 .subtitle {
   margin-top: 10px;
   font-size: 14px;
-  color: #9aa0a6;
+  color: #A8BCC9;
   letter-spacing: 0.3px;
 }
 .members {
@@ -81,19 +81,19 @@ body {
   height: 30px;
   border-radius: 50%;
   object-fit: cover;
-  background: #1a1a1a;
-  border: 2px solid #000;
+  background: #173C55;
+  border: 2px solid #0B1D2C;
   margin-left: -9px;
   display: block;
 }
 .stack img:first-child { margin-left: 0; }
-.count { font-size: 13px; color: #9aa0a6; letter-spacing: 0.3px; }
+.count { font-size: 13px; color: #A8BCC9; letter-spacing: 0.3px; }
 .intro {
   margin-top: 22px;
   max-width: 420px;
   font-size: 14.5px;
   line-height: 1.85;
-  color: #c9cccf;
+  color: #D6E0E7;
   text-align: center;
 }
 .bar {
@@ -102,7 +102,7 @@ body {
   right: 0;
   bottom: 0;
   padding: 28px 20px calc(16px + env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, rgba(0,0,0,0), #000 34%);
+  background: linear-gradient(to bottom, rgba(11, 29, 44, 0), #0B1D2C 34%);
 }
 .cta {
   display: block;
@@ -111,8 +111,8 @@ body {
   line-height: 52px;
   margin: 0 auto;
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: #FCFAF5;
+  color: #0B2238;
   font-size: 17px;
   font-weight: 600;
   text-align: center;
@@ -124,10 +124,10 @@ body {
   margin-top: 12px;
   text-align: center;
   font-size: 12px;
-  color: #6b6f73;
+  color: #8198A8;
 }
-.foot a { color: #8a8f94; text-decoration: none; }
-.foot a:active { color: #fff; }
+.foot a { color: #A8BCC9; text-decoration: none; }
+.foot a:active { color: #FCFAF5; }
 </style>
 </head>
 <body>

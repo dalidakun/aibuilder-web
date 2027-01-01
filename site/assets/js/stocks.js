@@ -4661,8 +4661,8 @@
     if (n < 2) return;
     var isMacd = d.indicator === 'macd';
 
-    var UP = '#ad3535', DOWN = '#2f7a4f';
-    var GRID = 'rgba(36,31,22,0.09)', AXIS = '#8a8270';
+    var UP = '#B5483D', DOWN = '#27715A';
+    var GRID = 'rgba(15,42,67,0.09)', AXIS = '#586773';
     var MA_COLORS = { 5: MA5_COLOR, 10: '#3565d6', 250: '#8a94a6' };
     var maSpecs = [5, 10, 250];
     var closes = all.map(function (b) { return b.c; });
@@ -4714,7 +4714,7 @@
 
     // 分隔条：一条细线 + 中间的小把手（右侧面板可上下拖动改副图高度）
     var dividerY = volTop - 6;
-    ctx.strokeStyle = 'rgba(36,31,22,0.16)';
+    ctx.strokeStyle = 'rgba(15,42,67,0.16)';
     ctx.beginPath();
     ctx.moveTo(left, dividerY);
     ctx.lineTo(right, dividerY);
@@ -4722,8 +4722,8 @@
     if (d === state.market.detail) {
       var gx = (left + right) / 2;
       var gw = 34, gh = 9;
-      ctx.fillStyle = '#F4EDDA';
-      ctx.strokeStyle = 'rgba(36,31,22,0.22)';
+  ctx.fillStyle = '#FCFAF5';
+      ctx.strokeStyle = 'rgba(15,42,67,0.22)';
       ctx.beginPath();
       ctx.moveTo(gx - gw / 2 + 4, dividerY - gh / 2);
       ctx.arcTo(gx + gw / 2, dividerY - gh / 2, gx + gw / 2, dividerY + gh / 2, 4);
@@ -4733,7 +4733,7 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(36,31,22,0.32)';
+      ctx.strokeStyle = 'rgba(15,42,67,0.32)';
       ctx.beginPath();
       ctx.moveTo(gx - 7, dividerY - 1.5);
       ctx.lineTo(gx + 7, dividerY - 1.5);
@@ -4780,7 +4780,7 @@
       var mSpan = volBottom - volTop;
       var YM = function (v) { return volBottom - (v + mHi) / (2 * mHi) * mSpan; };
       var zero = YM(0);
-      ctx.strokeStyle = '#C9BFA6';
+      ctx.strokeStyle = '#DED5C3';
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(left, zero);
@@ -4794,7 +4794,7 @@
         var hx = X(hi2);
         var y0 = YM(0);
         var yh = YM(hv);
-        ctx.fillStyle = hv >= 0 ? 'rgba(126,19,25,0.55)' : 'rgba(48,92,56,0.55)';
+        ctx.fillStyle = hv >= 0 ? 'rgba(181,72,61,0.55)' : 'rgba(39,113,90,0.55)';
         ctx.fillRect(hx - cw / 2, Math.min(y0, yh), Math.max(1, cw), Math.abs(yh - y0));
       }
 
@@ -4826,7 +4826,7 @@
         var x = X(i);
         var up = b.c >= b.o;
         var vh = (b.v / vmax) * (volBottom - volTop);
-        ctx.fillStyle = up ? 'rgba(173,53,53,0.55)' : 'rgba(47,122,79,0.55)';
+        ctx.fillStyle = up ? 'rgba(181,72,61,0.55)' : 'rgba(39,113,90,0.55)';
         ctx.fillRect(x - cw / 2, volBottom - vh, cw, vh);
       });
     }
@@ -4865,7 +4865,7 @@
     if (d.hover >= 0 && d.hover < n) {
       var i = d.hover;
       var hx = X(i);
-      ctx.strokeStyle = 'rgba(36,31,22,0.35)';
+      ctx.strokeStyle = 'rgba(15,42,67,0.35)';
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(hx, priceTop);
@@ -6092,9 +6092,9 @@
     var series = state.sector.series || [];
     if (!series.length) return;
 
-    var AXIS = '#8a8270';
-    var GRID = 'rgba(36,31,22,0.10)';
-    var BENCH_LINE = '#5b5344';
+    var AXIS = '#586773';
+    var GRID = 'rgba(15,42,67,0.10)';
+    var BENCH_LINE = '#526272';
     var left = 12;
     var right = W - 58;
     var top = 14;
@@ -6165,7 +6165,7 @@
     ordered.forEach(function (s) {
       var dim = !!hoverCode && s.code !== hoverCode;
       var active = !!hoverCode && s.code === hoverCode;
-      ctx.strokeStyle = dim ? 'rgba(138,130,112,0.35)' : s.color;
+      ctx.strokeStyle = dim ? 'rgba(104,118,128,0.35)' : s.color;
       ctx.lineWidth = dim ? 1 : (active ? 2.4 : 1.7);
       ctx.beginPath();
       for (var i = 0; i < s.pts.length; i++) {
@@ -6192,7 +6192,7 @@
     ctx.textAlign = 'left';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#ECE2CA';
+    ctx.strokeStyle = '#FCFAF5';
     ctx.strokeText(benchLabel, benchX, yb - 4);
     ctx.fillStyle = BENCH_LINE;
     ctx.fillText(benchLabel, benchX, yb - 4);
@@ -6295,7 +6295,7 @@
     if (!g || !cv || !best) return;
     var ctx = cv.getContext('2d');
     ctx.save();
-    ctx.strokeStyle = 'rgba(36,31,22,0.3)';
+    ctx.strokeStyle = 'rgba(15,42,67,0.3)';
     ctx.setLineDash([3, 3]);
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -6320,7 +6320,7 @@
     ctx.stroke();
 
     var hp = s.pts[best.i];
-    ctx.fillStyle = '#faf5e9';
+    ctx.fillStyle = '#FCFAF5';
     ctx.beginPath();
     ctx.arc(g.X(hp.t), g.Y(hp.rs), 4.2, 0, Math.PI * 2);
     ctx.fill();

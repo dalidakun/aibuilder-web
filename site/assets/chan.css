@@ -120,12 +120,12 @@ body.chan-page {
 }
 
 .chan-search:hover {
-  background: #e7dcc2;
+  background: var(--tint-bg);
 }
 
 .chan-search:focus-within {
-  background: #fbf6e8;
-  box-shadow: 0 2px 10px rgba(36, 31, 22, 0.1);
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(9, 29, 46, 0.1);
 }
 
 .chan-search__ico {
@@ -135,7 +135,7 @@ body.chan-page {
   display: grid;
   place-items: center;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(252, 250, 245, 0.72);
   color: var(--accent-deep);
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -189,7 +189,7 @@ body.chan-page {
 }
 
 .chan-search__clear:hover {
-  background: rgba(36, 31, 22, 0.08);
+  background: rgba(9, 29, 46, 0.08);
   color: var(--text);
 }
 
@@ -370,7 +370,7 @@ body.chan-page {
 }
 
 .chan-bar__btn:hover {
-  background: #e7dcc2;
+  background: var(--tint-bg);
   color: var(--text);
 }
 
@@ -463,7 +463,7 @@ body.chan-page {
   border-radius: 50%;
   background: var(--card);
   color: #fff;
-  box-shadow: 0 5px 16px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 5px 16px rgba(9, 29, 46, 0.18);
   cursor: pointer;
   overflow: visible;
 }
@@ -476,7 +476,7 @@ body.chan-page {
   border-radius: 50%;
   overflow: hidden;
   background: var(--accent);
-  color: #fff;
+  color: var(--gold-light);
   font-size: 13px;
   font-weight: 700;
 }
@@ -499,7 +499,7 @@ body.chan-page {
   place-items: center;
   border: 2px solid var(--card);
   border-radius: 999px;
-  background: #c83b32;
+  background: var(--danger);
   color: #fff;
   font-size: 9.5px;
   font-weight: 700;
@@ -519,7 +519,7 @@ body.chan-page {
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--card);
-  box-shadow: 0 12px 30px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 12px 30px rgba(9, 29, 46, 0.2);
 }
 
 .chan-admin-menu[hidden] {
@@ -553,7 +553,7 @@ body.chan-page {
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background: rgba(24, 20, 14, 0.42);
+  background: rgba(9, 29, 46, 0.46);
 }
 
 .chan-inbox[hidden] {
@@ -569,7 +569,7 @@ body.chan-page {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 24px 70px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 24px 70px rgba(9, 29, 46, 0.28);
 }
 
 .chan-inbox__head {
@@ -644,7 +644,7 @@ body.chan-page {
   place-items: center;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--gold-light);
   font-size: 11px;
   font-weight: 700;
 }
@@ -795,7 +795,7 @@ body.chan-page {
 }
 
 .chan-ai-fab:focus-visible {
-  outline: 2px solid #c9a063;
+  outline: 2px solid var(--link);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -1017,7 +1017,7 @@ body.chan-page {
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
   color: var(--accent-deep);
   font: inherit;
   font-size: 11.5px;
@@ -1044,20 +1044,20 @@ body.chan-page {
 
 .chan-para-anno:hover,
 .chan-para-anno:focus-visible {
-  background: rgba(48, 92, 56, 0.18);
+  background: rgba(15, 42, 67, 0.18);
   color: var(--accent-deep);
   outline: none;
 }
 
 .chan-para-anno:focus-visible {
-  box-shadow: 0 0 0 2px rgba(48, 92, 56, 0.35);
+  box-shadow: 0 0 0 2px rgba(15, 42, 67, 0.35);
 }
 
 /* 当前展开的那一段：按钮变实心 */
 .chan-para-anno.is-on {
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 3px 10px rgba(48, 92, 56, 0.28);
+  box-shadow: 0 3px 10px rgba(15, 42, 67, 0.28);
 }
 
 .chan-para-anno.is-on::before {
@@ -1072,10 +1072,10 @@ body.chan-page {
 @keyframes chan-para-flash {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(48, 92, 56, 0);
+    box-shadow: 0 0 0 0 rgba(15, 42, 67, 0);
   }
   35% {
-    box-shadow: 0 0 0 5px rgba(48, 92, 56, 0.3);
+    box-shadow: 0 0 0 5px rgba(15, 42, 67, 0.3);
   }
 }
 
@@ -1117,7 +1117,7 @@ body.chan-page {
   border-right: 0;
   border-bottom: 0;
   border-radius: 16px 0 0 0;
-  box-shadow: -14px 0 44px rgba(36, 31, 22, 0.18);
+  box-shadow: -14px 0 44px rgba(9, 29, 46, 0.18);
   animation: chan-pop-in 0.2s ease;
 }
 
@@ -1223,7 +1223,7 @@ body.chan-page {
 }
 
 .chan-anno-item:hover {
-  background: rgba(236, 226, 202, 0.5);
+  background: rgba(234, 228, 215, 0.56);
 }
 
 .chan-anno-item__quote {
@@ -1308,7 +1308,7 @@ body.chan-page {
 }
 
 .chan-anno-item__acts button[data-act="del"]:hover {
-  color: #a23b2f;
+  color: var(--danger);
 }
 
 .chan-anno-empty {
@@ -1343,7 +1343,7 @@ body.chan-page {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 10px 28px rgba(9, 29, 46, 0.2);
 }
 
 .chan-anno-tip[hidden] {
@@ -1397,21 +1397,21 @@ body.chan-page {
 
 /* 自定义选中高亮：用 CSS Highlight 画，不碰正文 DOM */
 ::highlight(chan-sel) {
-  background-color: rgba(48, 92, 56, 0.18);
+  background-color: rgba(15, 42, 67, 0.18);
 }
 
 /* 正文里已注释的文字 */
 
 .chan-anno-hl {
-  background: rgba(48, 92, 56, 0.14);
-  box-shadow: inset 0 -1px 0 rgba(48, 92, 56, 0.45);
+  background: rgba(15, 42, 67, 0.14);
+  box-shadow: inset 0 -1px 0 rgba(15, 42, 67, 0.45);
   border-radius: 2px;
   color: inherit;
   cursor: pointer;
 }
 
 .chan-anno-hl:hover {
-  background: rgba(48, 92, 56, 0.24);
+  background: rgba(15, 42, 67, 0.24);
 }
 
 .chan-anno-hl.is-flash {
@@ -1421,10 +1421,10 @@ body.chan-page {
 @keyframes chan-anno-flash {
   0%,
   100% {
-    background: rgba(48, 92, 56, 0.14);
+    background: rgba(15, 42, 67, 0.14);
   }
   25% {
-    background: rgba(48, 92, 56, 0.46);
+    background: rgba(15, 42, 67, 0.46);
   }
 }
 
@@ -1437,7 +1437,7 @@ body.chan-page {
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(36, 31, 22, 0.4);
+  background: rgba(9, 29, 46, 0.4);
 }
 
 .chan-anno-dialog[hidden] {
@@ -1466,7 +1466,7 @@ body.chan-page {
   padding: 20px 20px 18px;
   background: var(--bg);
   border-radius: 16px;
-  box-shadow: 0 22px 60px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 22px 60px rgba(9, 29, 46, 0.28);
 }
 
 .chan-anno-dialog__bar {
@@ -1615,7 +1615,7 @@ body.chan-page {
 .chan-anno-dialog__error {
   margin: 0 0 10px;
   font-size: 12.5px;
-  color: #a23b2f;
+  color: var(--danger);
 }
 
 .chan-anno-dialog__error[hidden] {
@@ -1668,7 +1668,7 @@ body.chan-page {
   max-width: calc(100vw - 40px);
   padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(36, 31, 22, 0.88);
+  background: rgba(9, 29, 46, 0.88);
   color: #fff;
   font-size: 12.5px;
   line-height: 1.5;
@@ -1809,9 +1809,9 @@ body.chan-page {
 .chan-comments__pick {
   height: 32px;
   padding: 0 11px;
-  border: 1px solid #d6c5a2;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #e3d4b7;
+  background: var(--surface);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -1821,7 +1821,7 @@ body.chan-page {
 
 .chan-comments__pick:hover:not(:disabled) {
   border-color: var(--accent);
-  background: #d8c6a3;
+  background: var(--tint-bg);
   color: var(--accent-deep);
 }
 
@@ -1878,7 +1878,7 @@ body.chan-page {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(36, 31, 22, 0.62);
+  background: rgba(9, 29, 46, 0.62);
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -1922,7 +1922,7 @@ body.chan-page {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(36, 31, 22, 0.82);
+  background: rgba(9, 29, 46, 0.82);
   cursor: zoom-out;
 }
 
@@ -1936,7 +1936,7 @@ body.chan-page {
   max-width: min(1400px, 94vw);
   max-height: 86vh;
   border-radius: 10px;
-  background: #111;
+  background: var(--ink-deep);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
   cursor: default;
 }
@@ -1949,7 +1949,7 @@ body.chan-page {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(244, 236, 217, 0.92);
+  background: rgba(244, 240, 230, 0.94);
   color: var(--text);
   font: inherit;
   font-size: 26px;
@@ -1961,7 +1961,7 @@ body.chan-page {
 }
 
 .chan-comment-viewer__nav:hover {
-  background: #fff;
+  background: #FFFFFF;
 }
 
 .chan-comment-viewer__nav:disabled {
@@ -1986,7 +1986,7 @@ body.chan-page {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(244, 236, 217, 0.92);
+  background: rgba(244, 240, 230, 0.94);
   color: var(--text);
   font: inherit;
   font-size: 22px;
@@ -1995,7 +1995,7 @@ body.chan-page {
 }
 
 .chan-comment-viewer__close:hover {
-  background: #fff;
+  background: #FFFFFF;
 }
 
 .chan-comment-viewer__count {
@@ -2004,7 +2004,7 @@ body.chan-page {
   bottom: 18px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(36, 31, 22, 0.6);
+  background: rgba(9, 29, 46, 0.6);
   color: #fff;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -2071,7 +2071,7 @@ body.chan-page {
   justify-content: center;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--gold-light);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
@@ -2231,7 +2231,7 @@ body.chan-page {
     padding: 10px 12px 12px;
     background: var(--bg);
     border-radius: 14px;
-    box-shadow: 0 16px 40px rgba(36, 31, 22, 0.18);
+    box-shadow: 0 16px 40px rgba(9, 29, 46, 0.18);
     transform: translateX(-110%);
     visibility: hidden;
     transition: transform 0.22s ease, opacity 0.16s ease;
@@ -2256,7 +2256,7 @@ body.chan-page {
     position: fixed;
     inset: 0;
     z-index: 68;
-    background: rgba(36, 31, 22, 0.32);
+    background: rgba(9, 29, 46, 0.32);
   }
 
   .chan-bar {

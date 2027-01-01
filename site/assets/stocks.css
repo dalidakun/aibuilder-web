@@ -5,10 +5,10 @@
    ========================================================================== */
 
 .stk-page {
-  --stk-up: #7e1319;
-  --stk-down: #305c38;
-  --stk-up-soft: rgba(126, 19, 25, 0.08);
-  --stk-down-soft: rgba(48, 92, 56, 0.08);
+  --stk-up: #B5483D;
+  --stk-down: #27715A;
+  --stk-up-soft: rgba(181, 72, 61, 0.09);
+  --stk-down-soft: rgba(39, 113, 90, 0.09);
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -61,7 +61,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--card);
-  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.16);
+  box-shadow: 0 16px 38px rgba(9, 29, 46, 0.16);
 }
 
 .acct-menu[hidden],
@@ -178,8 +178,8 @@ html.stk-root body::-webkit-scrollbar {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
-  color: #F7F2E6;
-  box-shadow: 0 6px 16px rgba(36, 31, 22, 0.24);
+  color: #FCFAF5;
+  box-shadow: 0 6px 16px rgba(9, 29, 46, 0.24);
   cursor: pointer;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
@@ -384,7 +384,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
-  background: #D9E5D1;
+  background: var(--ink-wash-strong);
   color: var(--accent-deep);
   font: inherit;
   font-size: 11.5px;
@@ -400,7 +400,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-midfin-btn:hover {
-  background: #CBDCC1;
+  background: var(--ink-wash-deep);
 }
 
 .stk-midfin-btn.is-on {
@@ -456,7 +456,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 253, 246, 0.86);
+  background: rgba(252, 250, 245, 0.86);
   color: var(--text-sec);
   cursor: pointer;
   transform: translateY(-50%);
@@ -500,7 +500,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-midview__state.is-err {
-  color: #ad3535;
+  color: var(--danger);
 }
 
 .stk-midview__state[hidden] {
@@ -524,7 +524,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 10px 12px 12px;
   border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 16px 44px rgba(36, 31, 22, 0.24);
+  box-shadow: 0 16px 44px rgba(9, 29, 46, 0.24);
   overflow: hidden;
 }
 
@@ -596,20 +596,20 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 #stkBoardBody tr.is-mid-candidate td {
-  background: rgba(214, 51, 108, 0.055);
+  background: rgba(27, 86, 117, 0.07);
 }
 
 #stkBoardBody tr.is-mid-candidate td:first-child {
-  box-shadow: inset 2px 0 0 rgba(214, 51, 108, 0.55);
+  box-shadow: inset 2px 0 0 rgba(27, 86, 117, 0.6);
 }
 
 /* 候选底色不能盖住「选中」和「悬停」反馈 */
 #stkBoardBody tr.is-mid-candidate:hover td {
-  background: rgba(244, 237, 218, 0.78);
+  background: rgba(252, 250, 245, 0.78);
 }
 
 #stkBoardBody tr.is-mid-candidate.is-selected td {
-  background: rgba(48, 92, 56, 0.16);
+  background: rgba(15, 42, 67, 0.16);
 }
 
 /* 中线临界点：搜索框一行；下面一行是「主板 / 创业板 / 科创板」+「日线 / 周线」+ 计算 */
@@ -834,14 +834,14 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-dropbtn:disabled {
-  background: rgba(244, 237, 218, 0.55);
+  background: rgba(252, 250, 245, 0.55);
   color: var(--text-hint);
   opacity: 0.72;
   cursor: not-allowed;
 }
 
 .stk-dropbtn:disabled:hover {
-  background: rgba(244, 237, 218, 0.55);
+  background: rgba(252, 250, 245, 0.55);
 }
 
 .stk-dropbtn:disabled svg {
@@ -864,7 +864,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 4px;
   border-radius: 10px;
   background: var(--card);
-  box-shadow: 0 10px 26px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 10px 26px rgba(9, 29, 46, 0.18);
 }
 
 .stk-dropmenu button {
@@ -958,7 +958,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-side-rail:hover {
-  background: rgba(244, 237, 218, 0.55);
+  background: rgba(252, 250, 245, 0.55);
   color: var(--text);
 }
 
@@ -1013,7 +1013,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 0 10px 0 30px;
   border: 0;
   border-radius: 999px;
-  background: #F6EFDF;
+  background: #FCFAF5;
   color: var(--text);
   font: inherit;
   font-size: 12.5px;
@@ -1038,7 +1038,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-filterinput:focus {
-  box-shadow: 0 0 0 2px rgba(48, 92, 56, 0.2);
+  box-shadow: 0 0 0 2px rgba(15, 42, 67, 0.2);
 }
 
 .stk-calcbtn {
@@ -1052,7 +1052,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 0 9px;
   border: 0;
   border-radius: 999px;
-  background: #D9E5D1;
+  background: var(--ink-wash-strong);
   color: var(--accent-deep);
   font: inherit;
   font-size: 12px;
@@ -1062,7 +1062,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-calcbtn:hover {
-  background: #CBDCC1;
+  background: var(--ink-wash-deep);
 }
 
 .stk-ico-calc,
@@ -1305,33 +1305,33 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-table tbody tr:hover td {
-  background: rgba(244, 237, 218, 0.55);
+  background: rgba(252, 250, 245, 0.55);
 }
 
 .stk-table tbody tr.is-selected td {
-  background: rgba(48, 92, 56, 0.1);
+  background: rgba(15, 42, 67, 0.1);
 }
 
 .stk-table tbody tr.is-pinned td {
-  background: rgba(48, 92, 56, 0.055);
+  background: rgba(15, 42, 67, 0.055);
 }
 
 .stk-table tbody tr.is-pinned:hover td {
-  background: rgba(244, 237, 218, 0.8);
+  background: rgba(252, 250, 245, 0.8);
 }
 
 .stk-table tbody tr.is-bottomed td {
-  background: rgba(36, 31, 22, 0.035);
+  background: rgba(9, 29, 46, 0.035);
 }
 
 .stk-table tbody tr.is-bottomed:hover td {
-  background: rgba(244, 237, 218, 0.8);
+  background: rgba(252, 250, 245, 0.8);
 }
 
-/* 右侧个股选中：比左侧板块更深的绿色底 */
+/* 右侧个股选中：比左侧板块更深的墨蓝底 */
 .stk-table tbody tr.is-stock-selected td,
 .stk-table tbody tr.is-stock-selected:hover td {
-  background: rgba(48, 92, 56, 0.18);
+  background: rgba(15, 42, 67, 0.18);
 }
 
 .stk-table tbody tr.is-stock-selected td:first-child {
@@ -1346,11 +1346,11 @@ html.stk-root body::-webkit-scrollbar {
 @keyframes stk-row-flash {
   0%,
   100% {
-    background: rgba(48, 92, 56, 0.18);
+    background: rgba(15, 42, 67, 0.18);
   }
 
   30% {
-    background: rgba(48, 92, 56, 0.42);
+    background: rgba(15, 42, 67, 0.42);
   }
 }
 
@@ -1359,7 +1359,7 @@ html.stk-root body::-webkit-scrollbar {
   margin-right: 4px;
   padding: 0 4px;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.14);
+  background: rgba(15, 42, 67, 0.14);
   color: var(--accent-deep);
   font-size: 10px;
   line-height: 16px;
@@ -1375,10 +1375,10 @@ html.stk-root body::-webkit-scrollbar {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* 个股性价比：左侧只剩板块名一列，默认那层 10% 的绿底在米黄纸上太淡，
+/* 个股性价比：左侧只剩板块名一列，默认那层 10% 的墨蓝底在暖瓷纸上太淡，
    定位完一眼扫不到。这里单独压重，并在最左边加一条深色竖杠。 */
 .stk-layout.is-names .stk-table--names tbody tr.is-selected td {
-  background: rgba(48, 92, 56, 0.18);
+  background: rgba(15, 42, 67, 0.18);
 }
 
 .stk-layout.is-names .stk-table--names tbody tr.is-selected td:first-child {
@@ -1482,7 +1482,7 @@ html.stk-root body::-webkit-scrollbar {
   margin: 0 auto;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(48, 92, 56, 0.14);
+  background: rgba(15, 42, 67, 0.14);
 }
 
 .stk-refresh {
@@ -1611,7 +1611,7 @@ html.stk-root body::-webkit-scrollbar {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(36, 31, 22, 0.4);
+  background: rgba(9, 29, 46, 0.4);
   backdrop-filter: blur(2px);
 }
 
@@ -1621,7 +1621,7 @@ html.stk-root body::-webkit-scrollbar {
   overflow: auto;
   border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 18px 48px rgba(36, 31, 22, 0.24);
+  box-shadow: 0 18px 48px rgba(9, 29, 46, 0.24);
 }
 
 .stk-modal__head {
@@ -1688,7 +1688,7 @@ html.stk-root body::-webkit-scrollbar {
 .stk-input {
   height: 32px;
   padding: 0 10px;
-  border: 1px solid rgba(36, 31, 22, 0.26);
+  border: 1px solid rgba(9, 29, 46, 0.26);
   border-radius: 999px;
   background: var(--bg);
   color: var(--text);
@@ -1704,12 +1704,12 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-input:hover {
-  border-color: rgba(36, 31, 22, 0.4);
+  border-color: rgba(9, 29, 46, 0.4);
 }
 
 .stk-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.16);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.16);
 }
 
 .stk-keyrow .stk-input {
@@ -1760,7 +1760,7 @@ html.stk-root body::-webkit-scrollbar {
   height: 34px;
   border-radius: 999px;
   background: var(--accent);
-  color: #FFFDF6;
+  color: #FCFAF5;
   font-weight: 600;
   text-decoration: none;
   transition: background 0.14s ease;
@@ -1768,7 +1768,7 @@ html.stk-root body::-webkit-scrollbar {
 
 .stk-keyapply:hover {
   background: var(--accent-deep);
-  color: #FFFDF6;
+  color: #FCFAF5;
 }
 
 .stk-testresult {
@@ -1861,7 +1861,7 @@ html.stk-root body::-webkit-scrollbar {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(36, 31, 22, 0.46);
+  background: rgba(9, 29, 46, 0.46);
   backdrop-filter: blur(3px);
 }
 
@@ -1873,7 +1873,7 @@ html.stk-root body::-webkit-scrollbar {
   position: relative;
   border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 18px 48px rgba(36, 31, 22, 0.26);
+  box-shadow: 0 18px 48px rgba(9, 29, 46, 0.26);
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1932,7 +1932,7 @@ html.stk-root body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(244, 237, 218, 0.9);
+  background: rgba(252, 250, 245, 0.9);
   color: var(--text-hint);
   font-size: 13px;
 }
@@ -2050,9 +2050,9 @@ html.stk-root body::-webkit-scrollbar {
   transform: translateY(-50%);
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(244, 237, 218, 0.92);
+  background: rgba(252, 250, 245, 0.92);
   color: var(--accent-deep);
-  box-shadow: 0 6px 18px rgba(36, 31, 22, 0.16);
+  box-shadow: 0 6px 18px rgba(9, 29, 46, 0.16);
   cursor: pointer;
 }
 
@@ -2087,7 +2087,7 @@ html.stk-root body::-webkit-scrollbar {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(244, 237, 218, 0.72);
+  background: rgba(252, 250, 245, 0.72);
   color: var(--text-hint);
   font-size: 13px;
   line-height: 1.7;
@@ -2335,7 +2335,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 4px;
   border-radius: 10px;
   background: var(--card);
-  box-shadow: 0 10px 30px rgba(36, 31, 22, 0.22);
+  box-shadow: 0 10px 30px rgba(9, 29, 46, 0.22);
 }
 
 .stk-ctxmenu__title {
@@ -2383,12 +2383,12 @@ html.stk-root body::-webkit-scrollbar {
   padding: 9px 16px;
   border-radius: 999px;
   background: var(--primary);
-  color: #f6efdf;
+  color: #FCFAF5;
   font-size: 13px;
   line-height: 1.5;
   text-align: center;
   transform: translateX(-50%);
-  box-shadow: 0 10px 30px rgba(36, 31, 22, 0.3);
+  box-shadow: 0 10px 30px rgba(9, 29, 46, 0.3);
 }
 
 /* ------------------------------ 板块比价 ------------------------------ */
@@ -2417,7 +2417,7 @@ html.stk-root body::-webkit-scrollbar {
   flex-direction: column;
   border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 12px 32px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 12px 32px rgba(9, 29, 46, 0.2);
   z-index: 6;
   overflow: hidden;
 }
@@ -2572,7 +2572,7 @@ html.stk-root body::-webkit-scrollbar {
   flex: 0 0 12px;
   padding: 2px;
   border-radius: 50%;
-  background: rgba(255, 253, 246, 0.72);
+  background: rgba(252, 250, 245, 0.72);
   box-sizing: content-box;
 }
 
@@ -2610,7 +2610,7 @@ html.stk-root body::-webkit-scrollbar {
   width: 14px;
   height: 3px;
   border-radius: 2px;
-  background: var(--rs-c, #6b6250);
+  background: var(--rs-c, var(--text-muted));
 }
 
 .stk-rslegend__name {
@@ -2642,7 +2642,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-rslegend.is-bench i {
-  background: #5b5344;
+  background: #586773;
 }
 
 .stk-rslegend.is-bench:hover .stk-rslegend__name {
@@ -2690,8 +2690,8 @@ html.stk-root body::-webkit-scrollbar {
   overflow: hidden;
   padding: 7px 9px;
   border-radius: 8px;
-  background: rgba(250, 245, 233, 0.97);
-  box-shadow: 0 6px 18px rgba(36, 31, 22, 0.16);
+  background: rgba(252, 250, 245, 0.97);
+  box-shadow: 0 6px 18px rgba(9, 29, 46, 0.16);
   color: var(--text);
   font-size: 11px;
   line-height: 1.45;
@@ -2765,11 +2765,11 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-table tbody tr.is-rs-on td {
-  background: rgba(48, 92, 56, 0.07);
+  background: rgba(15, 42, 67, 0.07);
 }
 
 .stk-table tbody tr.is-rs-on:hover td {
-  background: rgba(244, 237, 218, 0.8);
+  background: rgba(252, 250, 245, 0.8);
 }
 
 .stk-table tbody tr.is-rs-on td:first-child {
@@ -2791,13 +2791,13 @@ html.stk-root body::-webkit-scrollbar {
   border: 0;
   border-radius: 999px;
   background: var(--accent);
-  color: #f7f1e2;
+  color: #FCFAF5;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.5px;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 10px 24px rgba(9, 29, 46, 0.28);
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
@@ -2820,7 +2820,7 @@ html.stk-root body::-webkit-scrollbar {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #f4ecd9;
+  background: #F4F0E6;
   color: var(--accent-deep);
   font-size: 11px;
   line-height: 18px;
@@ -2844,7 +2844,7 @@ html.stk-root body::-webkit-scrollbar {
   padding: 6px;
   border-radius: 12px;
   background: var(--tint-bg);
-  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.26);
+  box-shadow: 0 14px 36px rgba(9, 29, 46, 0.26);
   animation: stk-watch-in 0.16s ease-out;
 }
 
@@ -2893,7 +2893,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-watch__close:hover {
-  background: rgba(36, 31, 22, 0.06);
+  background: rgba(9, 29, 46, 0.06);
   color: var(--text);
 }
 
@@ -2917,7 +2917,7 @@ html.stk-root body::-webkit-scrollbar {
 
 .stk-watch__row:hover,
 .stk-watch__row:focus-visible {
-  background: rgba(244, 237, 218, 0.85);
+  background: rgba(252, 250, 245, 0.85);
   outline: none;
 }
 
@@ -2943,14 +2943,14 @@ html.stk-root body::-webkit-scrollbar {
   margin-left: 6px;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(47, 107, 79, 0.12);
-  color: #2f6b4f;
+  background: var(--ink-wash);
+  color: var(--ink-mid);
   font-size: 10px;
   vertical-align: 1px;
 }
 
 .stk-watch__row--board .stk-watch__code {
-  color: #b5651d;
+  color: var(--text-muted);
 }
 
 .stk-watch__del {
@@ -2974,7 +2974,7 @@ html.stk-root body::-webkit-scrollbar {
 }
 
 .stk-watch__del:hover {
-  background: rgba(126, 19, 25, 0.1);
+  background: rgba(155, 59, 43, 0.1);
   color: var(--stk-up);
 }
 
@@ -3229,7 +3229,7 @@ html.is-embedded .stk-foot {
 
 .stk-hub__card:hover {
   background: var(--card);
-  box-shadow: 0 12px 28px rgba(36, 31, 22, 0.14);
+  box-shadow: 0 12px 28px rgba(9, 29, 46, 0.14);
   text-decoration: none;
   transform: translateY(-2px);
 }
@@ -3517,7 +3517,7 @@ html.is-embedded .stk-foot {
 }
 
 .stk-lv--2 {
-  background: rgba(166, 154, 130, 0.2);
+  background: rgba(9, 29, 46, 0.14);
   color: var(--text-sec);
 }
 
@@ -3731,4 +3731,3 @@ input.stk-filterinput::placeholder {
     padding: 4px 8px;
   }
 }
-

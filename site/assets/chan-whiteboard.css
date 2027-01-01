@@ -1,7 +1,7 @@
 /* ==========================================================================
    缠论读书会 · 教学白板（chan-whiteboard.js）
    右上角悬浮入口 + 整屏白板。画布本身是独立的世界坐标，界面沿用的是
-   全站米黄纸感：奶白面板、暖色分隔线、墨绿强调色；画布背景由主题决定。
+   全站暖瓷纸感：绢白面板、砂釉分隔线、墨蓝强调色；画布背景由主题决定。
    ========================================================================== */
 
 /* ---------------------------- 右上角悬浮入口 ---------------------------- */
@@ -25,14 +25,14 @@ html.is-embedded .cwb-launch {
   gap: 6px;
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: rgba(244, 236, 217, 0.94);
+  background: rgba(244, 240, 230, 0.95);
   color: var(--accent-deep);
   font-family: var(--font);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.03em;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(36, 31, 22, 0.14);
+  box-shadow: 0 6px 18px rgba(9, 29, 46, 0.14);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease,
@@ -46,15 +46,15 @@ html.is-embedded .cwb-launch {
 }
 
 .cwb-launch__btn:hover {
-  background: #fbf6e8;
+  background: var(--surface);
   color: var(--accent);
   transform: translateY(-1px);
-  box-shadow: 0 9px 22px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 9px 22px rgba(9, 29, 46, 0.18);
 }
 
 .cwb-launch__btn:active {
   transform: none;
-  box-shadow: 0 4px 12px rgba(36, 31, 22, 0.16);
+  box-shadow: 0 4px 12px rgba(9, 29, 46, 0.16);
 }
 
 html.cwb-open .cwb-launch {
@@ -64,15 +64,15 @@ html.cwb-open .cwb-launch {
 /* ------------------------------- 整屏白板 ------------------------------- */
 
 .cwb {
-  --cwb-frame: #f2e9d4;
-  --cwb-frame-2: #e9dfc7;
-  --cwb-line: #ddcfb2;
-  --cwb-ink: #2a2419;
-  --cwb-ink-2: #6b6250;
-  --cwb-hint: #a69a82;
-  --cwb-accent: #305c38;
-  --cwb-accent-deep: #24452b;
-  --cwb-danger: #8f2b2b;
+  --cwb-frame: #F4F0E6;
+  --cwb-frame-2: #EAE4D7;
+  --cwb-line: #DED5C3;
+  --cwb-ink: #142A3A;
+  --cwb-ink-2: #526272;
+  --cwb-hint: #586773;
+  --cwb-accent: #0F2A43;
+  --cwb-accent-deep: #0B2238;
+  --cwb-danger: #9B3B2B;
   --cwb-ox: calc(100% - 40px);
   --cwb-oy: 70px;
   position: fixed;
@@ -121,7 +121,7 @@ html.cwb-open .cwb-launch {
 
 .cwb-head {
   order: 2;
-  border-top: 1px solid rgba(36, 31, 22, 0.09);
+  border-top: 1px solid rgba(9, 29, 46, 0.09);
   border-bottom: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -140,7 +140,7 @@ html.cwb-open .cwb-launch {
   justify-content: flex-start;
   gap: 10px;
   background: var(--cwb-frame);
-  border-bottom: 1px solid rgba(36, 31, 22, 0.07);
+  border-bottom: 1px solid rgba(9, 29, 46, 0.07);
 }
 
 .cwb-head__lead {
@@ -164,7 +164,7 @@ html.cwb-open .cwb-launch {
   flex: 0 0 1px;
   width: 1px;
   height: 18px;
-  background: rgba(36, 31, 22, 0.16);
+  background: rgba(9, 29, 46, 0.16);
 }
 
 .cwb-tools-inline {
@@ -262,7 +262,7 @@ html.cwb-open .cwb-launch {
   padding: 0;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(36, 31, 22, 0.16);
+  border: 1px solid rgba(9, 29, 46, 0.16);
   border-radius: 50%;
   background: var(--cwb-frame-2);
   cursor: pointer;
@@ -270,7 +270,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-colorbtn:hover {
-  border-color: rgba(48, 92, 56, 0.45);
+  border-color: rgba(15, 42, 67, 0.45);
   background: var(--cwb-frame);
 }
 
@@ -278,8 +278,8 @@ html.cwb-open .cwb-launch {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #1f2937;
-  box-shadow: inset 0 0 0 1px rgba(36, 31, 22, 0.18);
+  background: #142A3A;
+  box-shadow: inset 0 0 0 1px rgba(9, 29, 46, 0.18);
   transition: transform 0.13s ease;
 }
 
@@ -308,7 +308,7 @@ html.cwb-open .cwb-launch {
   place-items: center;
   border-radius: 7px;
   background: var(--cwb-accent);
-  color: #f6f0e2;
+  color: var(--surface);
 }
 
 .cwb-logo svg {
@@ -346,13 +346,13 @@ html.cwb-open .cwb-launch {
   padding: 0 7px;
   border: 1px solid var(--cwb-accent);
   border-radius: 7px;
-  background: #fbf6e8;
+  background: var(--surface);
   color: var(--cwb-ink);
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.14);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.14);
 }
 
 .cwb-iconbtn {
@@ -466,7 +466,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb.is-dark-bg .cwb-close {
-  color: #f7f4ec;
+  color: var(--surface);
   opacity: 0.82;
 }
 
@@ -495,7 +495,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-saved.is-saving {
-  color: #a5771d;
+  color: #81591E;
 }
 
 .cwb-saved.is-error {
@@ -518,10 +518,10 @@ html.cwb-open .cwb-launch {
   z-index: 22;
   min-width: 226px;
   padding: 6px;
-  background: #fbf6e9;
+  background: var(--surface);
   border: 1px solid var(--cwb-line);
   border-radius: 12px;
-  box-shadow: 0 18px 44px rgba(36, 31, 22, 0.24);
+  box-shadow: 0 18px 44px rgba(9, 29, 46, 0.24);
   transform-origin: bottom right;
   animation: cwb-pop-in 0.13s ease;
 }
@@ -565,7 +565,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-pop button.is-danger:hover {
-  background: #f2e0da;
+  background: var(--danger-wash);
 }
 
 .cwb-pop__head {
@@ -630,7 +630,7 @@ html.cwb-open .cwb-launch {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  background: #ded3bb;
+  background: var(--tint-bg);
 }
 
 .cwb-rail {
@@ -646,7 +646,7 @@ html.cwb-open .cwb-launch {
   overflow-x: hidden;
   scrollbar-width: none;
   background: var(--cwb-frame);
-  border-right: 1px solid rgba(36, 31, 22, 0.055);
+  border-right: 1px solid rgba(9, 29, 46, 0.055);
 }
 
 .cwb-rail::-webkit-scrollbar {
@@ -681,9 +681,9 @@ html.cwb-open .cwb-launch {
 
 .cwb-tool.is-on {
   background: var(--cwb-accent);
-  color: #f7f1e3;
+  color: var(--surface);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 3px 8px rgba(36, 69, 43, 0.22);
+    0 3px 8px rgba(15, 42, 67, 0.24);
 }
 
 .cwb-tool.is-on:hover {
@@ -725,7 +725,7 @@ html.cwb-open .cwb-launch {
   min-width: 0;
   overflow: hidden;
   touch-action: none;
-  background: #fffdf7;
+  background: var(--surface);
 }
 
 /* 顶部边界：固定在舞台最上沿，不跟着画布内容一起滑走 */
@@ -737,12 +737,12 @@ html.cwb-open .cwb-launch {
   right: 0;
   height: 1px;
   z-index: 3;
-  background: rgba(36, 31, 22, 0.16);
+  background: rgba(9, 29, 46, 0.16);
   pointer-events: none;
 }
 
 .cwb.is-dark-bg .cwb-stage::before {
-  background: rgba(247, 244, 236, 0.18);
+  background: rgba(252, 250, 245, 0.2);
 }
 
 .cwb-canvas {
@@ -864,7 +864,7 @@ html.cwb-open .cwb-launch {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: linear-gradient(90deg, #fbf6e9 0 50%, #22302a 50% 100%);
+  background: linear-gradient(90deg, var(--surface) 0 50%, #0F2336 50% 100%);
 }
 
 .cwb-bgtoggle:focus-visible {
@@ -896,7 +896,7 @@ html.cwb-open .cwb-launch {
   inset: 3px;
   border-radius: 50%;
   background: var(--cwb-swatch);
-  box-shadow: inset 0 0 0 1px rgba(36, 31, 22, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(9, 29, 46, 0.16);
   transition: transform 0.13s ease, box-shadow 0.13s ease;
 }
 
@@ -905,7 +905,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-color.is-on .cwb-color__dot {
-  box-shadow: 0 0 0 2px #fbf6e9, 0 0 0 4px var(--cwb-accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--cwb-accent);
 }
 
 .cwb-color--custom .cwb-color__dot {
@@ -931,7 +931,7 @@ html.cwb-open .cwb-launch {
   height: 21px;
   margin-left: 1px;
   padding: 0 7px;
-  border: 1px dashed rgba(48, 92, 56, 0.45);
+  border: 1px dashed rgba(15, 42, 67, 0.45);
   border-radius: 999px;
   background: transparent;
   color: var(--cwb-accent-deep);
@@ -943,13 +943,13 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-autocolor:hover {
-  background: #e3ead9;
+  background: var(--ink-wash-strong);
 }
 
 .cwb-autocolor[aria-pressed="true"] {
   border-style: solid;
-  border-color: rgba(48, 92, 56, 0.55);
-  background: #e3ead9;
+  border-color: rgba(15, 42, 67, 0.55);
+  background: var(--ink-wash-strong);
 }
 
 .cwb-widths {
@@ -978,7 +978,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-width.is-on {
-  background: #e3ead9;
+  background: var(--ink-wash-strong);
 }
 
 .cwb-width__dot {
@@ -1016,8 +1016,8 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-fillbtn[aria-pressed="true"] {
-  background: #e3ead9;
-  border-color: rgba(48, 92, 56, 0.45);
+  background: var(--ink-wash-strong);
+  border-color: rgba(15, 42, 67, 0.45);
   color: var(--cwb-accent-deep);
   font-weight: 600;
 }
@@ -1030,7 +1030,7 @@ html.cwb-open .cwb-launch {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px dashed rgba(48, 92, 56, 0.45);
+  border: 1px dashed rgba(15, 42, 67, 0.45);
   border-radius: 7px;
   background: transparent;
   color: var(--cwb-accent-deep);
@@ -1048,9 +1048,9 @@ html.cwb-open .cwb-launch {
 
 .cwb-extendbtn:hover,
 .cwb-extendbtn.is-armed {
-  background: #e3ead9;
+  background: var(--ink-wash-strong);
   border-style: solid;
-  border-color: rgba(48, 92, 56, 0.55);
+  border-color: rgba(15, 42, 67, 0.55);
 }
 
 .cwb-stage.is-placing-panel {
@@ -1081,8 +1081,8 @@ html.cwb-open .cwb-launch {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background-color: #fffdf7;
-  box-shadow: inset 0 0 0 1px rgba(36, 31, 22, 0.16);
+  background-color: var(--surface);
+  box-shadow: inset 0 0 0 1px rgba(9, 29, 46, 0.16);
   cursor: pointer;
   transition: transform 0.13s ease, box-shadow 0.13s ease;
 }
@@ -1092,7 +1092,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-bgdot.is-on {
-  box-shadow: 0 0 0 2px #fbf6e9, 0 0 0 4px var(--cwb-accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--cwb-accent);
 }
 
 /* 右键工具图标的独立大小面板 */
@@ -1101,10 +1101,10 @@ html.cwb-open .cwb-launch {
   z-index: 26;
   width: 198px;
   padding: 10px 12px 9px;
-  background: #fbf6e9;
+  background: var(--surface);
   border: 1px solid var(--cwb-line);
   border-radius: 10px;
-  box-shadow: 0 16px 38px rgba(30, 25, 16, 0.28);
+  box-shadow: 0 16px 38px rgba(9, 29, 46, 0.28);
 }
 
 .cwb-sizemenu__head {
@@ -1122,7 +1122,7 @@ html.cwb-open .cwb-launch {
   padding: 0 5px;
   border: 1px solid var(--cwb-line);
   border-radius: 6px;
-  background: #fffdf7;
+  background: var(--surface);
   color: var(--cwb-accent);
   font-family: inherit;
   font-size: 14px;
@@ -1152,10 +1152,10 @@ html.cwb-open .cwb-launch {
   z-index: 8;
   margin: 0;
   padding: 5px;
-  border: 1px dashed rgba(48, 92, 56, 0.7);
+  border: 1px dashed rgba(15, 42, 67, 0.7);
   border-radius: 5px;
   background: transparent;
-  color: #1f2937;
+  color: #142A3A;
   font-family: var(--font);
   line-height: 1.4;
   resize: none;
@@ -1193,7 +1193,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-boldbtn[aria-pressed="true"] {
-  background: #e3ead9;
+  background: var(--ink-wash-strong);
   color: var(--cwb-accent-deep);
 }
 
@@ -1206,9 +1206,9 @@ html.cwb-open .cwb-launch {
   z-index: 9;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid rgba(36, 31, 22, 0.16);
+  border: 1px solid rgba(9, 29, 46, 0.16);
   border-radius: 8px;
-  background: rgba(251, 246, 233, 0.72);
+  background: rgba(252, 250, 245, 0.78);
   color: var(--cwb-ink-2);
   font-size: 12px;
   cursor: pointer;
@@ -1218,7 +1218,7 @@ html.cwb-open .cwb-launch {
 
 .cwb-unfocus:hover {
   opacity: 1;
-  background: #fbf6e9;
+  background: var(--surface);
 }
 
 .cwb.is-focus .cwb-head,
@@ -1254,14 +1254,14 @@ html.cwb-open .cwb-launch {
   border-radius: 4px;
   background: transparent;
   box-shadow: none;
-  color: #c58a00;
+  color: var(--gold);
   cursor: pointer;
   opacity: 1;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
 }
 
 .cwb-scrollnav.is-dark .cwb-navarrow {
-  color: #ffe066;
+  color: var(--gold-light);
   filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.45));
 }
 
@@ -1300,10 +1300,10 @@ html.cwb-open .cwb-launch {
   align-items: center;
   gap: 12px;
   transform: translateX(-50%);
-  background: rgba(36, 31, 22, 0.92);
-  color: #f6f0e2;
+  background: rgba(9, 29, 46, 0.92);
+  color: var(--surface);
   border-radius: 10px;
-  box-shadow: 0 12px 30px rgba(20, 17, 11, 0.3);
+  box-shadow: 0 12px 30px rgba(9, 29, 46, 0.32);
   font-size: 13px;
   animation: cwb-toast-in 0.18s ease;
 }
@@ -1324,7 +1324,7 @@ html.cwb-open .cwb-launch {
   padding: 2px 4px;
   border: 0;
   background: transparent;
-  color: #f0c96a;
+  color: var(--surface);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -1346,10 +1346,10 @@ html.cwb-open .cwb-launch {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #fbf6e9;
+  background: var(--surface);
   border: 1px solid var(--cwb-line);
   border-radius: 16px;
-  box-shadow: 0 26px 70px rgba(30, 25, 16, 0.34);
+  box-shadow: 0 26px 70px rgba(9, 29, 46, 0.34);
 }
 
 .cwb-help__head {
@@ -1410,7 +1410,7 @@ html.cwb-open .cwb-launch {
   border: 1px solid var(--cwb-line);
   border-bottom-width: 2px;
   border-radius: 4px;
-  background: #fffdf6;
+  background: var(--surface);
   color: var(--cwb-ink);
   font-family: inherit;
   font-size: 11px;
@@ -1444,7 +1444,7 @@ html.cwb-open .cwb-launch {
   margin-top: 16px;
   padding: 9px 12px;
   border-radius: 8px;
-  background: #eee6d2;
+  background: var(--tint-bg);
   font-size: 12px;
   color: var(--cwb-ink-2);
 }
@@ -1458,7 +1458,7 @@ html.cwb-open .cwb-launch {
   padding: 20px;
   display: grid;
   place-items: center;
-  background: rgba(36, 31, 22, 0.4);
+  background: rgba(9, 29, 46, 0.4);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
@@ -1466,10 +1466,10 @@ html.cwb-open .cwb-launch {
 .cwb-confirm__box {
   width: min(400px, 100%);
   padding: 20px 20px 16px;
-  background: #fbf6e9;
+  background: var(--surface);
   border: 1px solid var(--cwb-line);
   border-radius: 14px;
-  box-shadow: 0 24px 60px rgba(30, 25, 16, 0.32);
+  box-shadow: 0 24px 60px rgba(9, 29, 46, 0.32);
 }
 
 .cwb-confirm__box h2 {
@@ -1502,7 +1502,7 @@ html.cwb-open .cwb-launch {
 }
 
 .cwb-confirm__acts .is-danger:hover {
-  background: #741f1f;
+  background: var(--danger-deep);
   color: #fff;
 }
 
@@ -1588,7 +1588,7 @@ html.cwb-open .cwb-launch {
     row-gap: 2px;
     flex-wrap: wrap;
     border-top: 0;
-    border-bottom: 1px solid rgba(36, 31, 22, 0.07);
+    border-bottom: 1px solid rgba(9, 29, 46, 0.07);
   }
 
   .cwb-head__lead {
@@ -1728,7 +1728,7 @@ html.cwb-open .cwb-launch {
     overflow-x: auto;
     overflow-y: hidden;
     border-right: 0;
-    border-top: 1px solid rgba(36, 31, 22, 0.055);
+    border-top: 1px solid rgba(9, 29, 46, 0.055);
   }
 
   .cwb-tool {
@@ -2010,8 +2010,8 @@ html.cwb-open .cwb-launch {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: rgba(255, 249, 235, 0.92);
-    box-shadow: 0 2px 8px rgba(36, 31, 22, 0.18);
+    background: rgba(252, 250, 245, 0.94);
+    box-shadow: 0 2px 8px rgba(9, 29, 46, 0.18);
   }
 
   .cwb-navarrow svg {
@@ -2024,7 +2024,7 @@ html.cwb-open .cwb-launch {
   }
 
   .cwb.is-dark-bg .cwb-navarrow {
-    background: rgba(34, 48, 42, 0.9);
+    background: rgba(9, 29, 46, 0.92);
   }
 }
 

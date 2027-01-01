@@ -1,5 +1,5 @@
 /* 网课报名页（/pages/index.html）
-   米黄纸底沿用整站配色；价格卡、留白区和报名表三块垂直排列。 */
+   暖瓷纸底沿用整站配色；价格卡、留白区和报名表三块垂直排列。 */
 
 /* 隐藏浏览器右侧的页面滚动条，页面仍可正常滚动 */
 html.course-page {
@@ -38,7 +38,7 @@ html.course-page body::-webkit-scrollbar {
   border: 1px solid var(--border);
   border-radius: 20px;
   background: var(--card);
-  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.07);
+  box-shadow: 0 14px 36px rgba(9, 29, 46, 0.07);
 }
 
 .course-price__head {
@@ -72,7 +72,7 @@ html.course-page body::-webkit-scrollbar {
   margin-left: 12px;
   padding: 0 12px;
   border-radius: 999px;
-  background: #dfeedd;
+  background: var(--ink-wash);
   color: var(--accent-deep);
   font-family: var(--font);
   font-size: 13px;
@@ -230,7 +230,7 @@ html.course-page body::-webkit-scrollbar {
   height: 26px;
   padding: 0 11px;
   border-radius: 999px;
-  background: #dfeedd;
+  background: var(--ink-wash);
   color: var(--accent-deep);
   font-size: 12px;
   font-weight: 700;
@@ -379,7 +379,7 @@ html.course-page body::-webkit-scrollbar {
   line-height: 1.5;
   vertical-align: middle;
   white-space: nowrap;
-  box-shadow: 0 3px 10px rgba(48, 92, 56, 0.2);
+  box-shadow: 0 3px 10px rgba(15, 42, 67, 0.2);
 }
 
 .course-sessions__grid {
@@ -425,8 +425,8 @@ html.course-page body::-webkit-scrollbar {
 
 .course-session__radio:checked + .course-session__body {
   border-color: var(--accent);
-  background: #edf3e5;
-  box-shadow: 0 0 0 2px rgba(48, 92, 56, 0.16);
+  background: var(--ink-wash);
+  box-shadow: 0 0 0 2px rgba(15, 42, 67, 0.16);
 }
 
 .course-session__radio:focus-visible + .course-session__body {
@@ -559,7 +559,7 @@ html.course-page body::-webkit-scrollbar {
 
 .course-field input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .course-form__hint {
@@ -610,7 +610,7 @@ html.course-page body::-webkit-scrollbar {
 }
 
 .course-submit--secondary:hover {
-  background: #dfeedd;
+  background: var(--ink-wash);
 }
 
 .course-form__msg {
@@ -622,7 +622,7 @@ html.course-page body::-webkit-scrollbar {
 }
 
 .course-form__msg.is-err {
-  color: #a33a2a;
+  color: var(--danger);
 }
 
 .course-form__msg.is-ok {
@@ -639,12 +639,12 @@ html.course-page body::-webkit-scrollbar {
   border-radius: 20px;
   background: var(--card);
   color: var(--text);
-  box-shadow: 0 24px 70px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 24px 70px rgba(9, 29, 46, 0.28);
   text-align: left;
 }
 
 .course-dialog::backdrop {
-  background: rgba(24, 20, 14, 0.45);
+  background: rgba(9, 29, 46, 0.5);
   backdrop-filter: blur(2px);
 }
 
@@ -658,12 +658,12 @@ html.course-page body::-webkit-scrollbar {
   border-radius: 20px;
   background: var(--card);
   color: var(--text);
-  box-shadow: 0 24px 70px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 24px 70px rgba(9, 29, 46, 0.28);
   text-align: center;
 }
 
 .course-paid-help::backdrop {
-  background: rgba(24, 20, 14, 0.45);
+  background: rgba(9, 29, 46, 0.5);
   backdrop-filter: blur(2px);
 }
 
@@ -752,7 +752,7 @@ html.course-page body::-webkit-scrollbar {
   object-fit: contain;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
-  box-shadow: 0 10px 24px rgba(36, 31, 22, 0.12);
+  box-shadow: 0 10px 24px rgba(9, 29, 46, 0.12);
 }
 
 .course-dialog__content {
@@ -782,11 +782,11 @@ html.course-page body::-webkit-scrollbar {
   gap: 2px 12px;
   width: 100%;
   padding: 8px 14px 10px;
-  border: 1px solid rgba(198, 40, 40, 0.28);
-  border-left: 4px solid #c62828;
+  border: 1px solid rgba(181, 72, 61, 0.28);
+  border-left: 4px solid var(--up);
   border-radius: 10px;
-  background: rgba(198, 40, 40, 0.08);
-  color: #c62828;
+  background: var(--up-soft);
+  color: var(--up);
 }
 
 .course-dialog__price-label {

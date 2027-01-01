@@ -433,11 +433,20 @@
     if (!a) return;
     $('profName').textContent = a.username || '';
     var role = $('profRole');
-    var roleText = a.isAdmin ? '管理员' : a.member ? '学员账号' : '普通账户';
+    var roleText = membershipLabel(a);
     role.textContent = roleText;
-    role.className = 'acc-tag' + (a.isAdmin ? ' acc-tag--admin' : '');
+    role.className = 'acc-tag' +
+      (roleText === '年度会员' ? ' acc-tag--member' :
+        (roleText === '会员即将到期' ? ' acc-tag--soon' : (roleText === '会员已过期' ? ' acc-tag--expired' : '')));
+    // 用完整账户对象刷新顶栏，保留服务期与管理员身份，避免被简化的登录态写成「学员」。
+    if (window.setHeaderAccountIdentity) window.setHeaderAccountIdentity(a);
     if ($('navName')) $('navName').textContent = a.username || '';
     if ($('navRole')) $('navRole').textContent = roleText;
+    var avatarChar = String(a.username || '').replace(/^@+/, '').trim().charAt(0).toUpperCase() || '未';
+    var avatarDisc = $('accountNavAvatarDisc');
+    if (avatarDisc) avatarDisc.setAttribute('data-initial', avatarChar);
+    var avatarPick = $('avatarPick');
+    if (avatarPick) avatarPick.setAttribute('data-initial', avatarChar);
     var navImg = $('navAvatar');
     if (navImg) navImg.src = C.readLS(C.AVATAR_KEY) || fallbackAvatar();
     $('profPhone').textContent = a.hasPhone ? a.phoneMasked : '未登记手机号';
@@ -476,6 +485,19 @@
     var end = dateKeyMs(S.account.serviceExpiresOn);
     if (!isFinite(end)) return null;
     return Math.round((end - dateKeyMs(bjTodayKey())) / 86400000);
+  }
+
+  /** 头像旁的会员身份：管理员只显示「年度会员」，其他会员按服务期显示状态。 */
+  function membershipLabel(a) {
+    if (!a) return '普通账户';
+    if (a.isAdmin === true) return '年度会员';
+    if (a.member !== true) return '普通账户';
+    var end = dateKeyMs(a.serviceExpiresOn);
+    if (!isFinite(end)) return '学员账号';
+    var days = Math.round((end - dateKeyMs(bjTodayKey())) / 86400000);
+    if (days < 0) return '会员已过期';
+    if (days <= 7) return '会员即将到期';
+    return '年度会员';
   }
 
   function fmtServicePrice(v) {
@@ -669,6 +691,7 @@
       S.account.serviceStartedOn = j.serviceStartedOn || S.account.serviceStartedOn || '';
       S.account.serviceExpiresOn = j.serviceExpiresOn || S.account.serviceExpiresOn || '';
       S.account.serviceReminderReadOn = '';
+      if (window.setHeaderAccountIdentity) window.setHeaderAccountIdentity(S.account);
       renderServicePanel();
       S.msgs = S.msgs.filter(function (x) { return x.source !== 'service'; });
       renderMessages();
@@ -1151,11 +1174,15 @@
       } else if (isCommunity) {
         user = C.userMeta(item.actorUid, item.actorName, item.actorRole);
         whoName = user.name;
-        var av = document.createElement('img');
-        av.className = 'acc-msg-avatar acc-msg-avatar--img';
-        av.src = item.actorAvatar || (C.CFG.rel || '') + 'assets/icon.png';
-        av.alt = '';
-        head.appendChild(av);
+        if (item.actorAvatar) {
+          var av = document.createElement('img');
+          av.className = 'acc-msg-avatar acc-msg-avatar--img';
+          av.src = item.actorAvatar;
+          av.alt = '';
+          head.appendChild(av);
+        } else {
+          head.appendChild(h('span', 'acc-msg-avatar acc-msg-avatar--letter', whoName.charAt(0) || '匿'));
+        }
       } else {
         whoName = String(item.name || '匿名读者').replace(/^@+/, '');
         head.appendChild(h('span', 'acc-msg-avatar', whoName.charAt(0) || '匿'));

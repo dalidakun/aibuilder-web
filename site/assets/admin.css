@@ -88,7 +88,7 @@
 .admin-field input:focus,
 .admin-search:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(48, 92, 56, 0.12);
+  box-shadow: 0 0 0 3px rgba(15, 42, 67, 0.12);
 }
 
 .admin-actions {
@@ -131,9 +131,9 @@
 }
 
 .admin-btn--danger {
-  border-color: #d7a99c;
-  background: #f7e6df;
-  color: #8a2e1f;
+  border-color: var(--danger-line);
+  background: var(--danger-wash);
+  color: var(--danger-deep);
 }
 
 .admin-btn--sm {
@@ -155,7 +155,7 @@
 }
 
 .admin-msg.is-err {
-  color: #a33a2a;
+  color: var(--danger);
 }
 
 .admin-msg.is-ok {
@@ -327,7 +327,7 @@
 
 .admin-sessions__note {
   margin-top: 10px;
-  color: #8a5d13;
+  color: var(--gold-ink);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -390,7 +390,7 @@
 }
 
 .admin-table tbody tr:hover {
-  background: rgba(236, 226, 202, 0.45);
+  background: rgba(234, 228, 215, 0.58);
 }
 
 .admin-table .admin-strong {
@@ -411,18 +411,18 @@
 }
 
 .admin-badge--ok {
-  background: #dfeedd;
+  background: var(--ink-wash);
   color: var(--accent-deep);
 }
 
 .admin-badge--wait {
-  background: #f3e6c9;
-  color: #8a5d13;
+  background: var(--gold-wash);
+  color: var(--gold-ink);
 }
 
 .admin-badge--bad {
-  background: #f5dfd8;
-  color: #8a2e1f;
+  background: var(--danger-wash);
+  color: var(--danger-deep);
 }
 
 .admin-status-select {
@@ -527,12 +527,12 @@
   border-radius: 18px;
   background: var(--card);
   color: var(--text);
-  box-shadow: 0 24px 70px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 24px 70px rgba(9, 29, 46, 0.28);
   text-align: center;
 }
 
 .admin-dialog::backdrop {
-  background: rgba(24, 20, 14, 0.45);
+  background: rgba(9, 29, 46, 0.5);
   backdrop-filter: blur(2px);
 }
 
@@ -623,8 +623,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #FBF7EC;
-  box-shadow: 0 1px 4px rgba(36, 31, 22, 0.25);
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(9, 29, 46, 0.25);
   transition: transform 0.15s ease;
 }
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>实时行情 · 模拟交易</title>
 <meta name="description" content="实时行情：最新价、24 小时涨跌幅与成交量，1 分钟到 1 月多档 K 线，可自定义均线（MA）与 MACD、成交量副图，配一套虚拟资金的模拟交易盘。">
-<meta name="theme-color" content="#E9DFC7">
+<meta name="theme-color" content="#F4F0E6">
 <meta property="og:type" content="website">
 <meta property="og:title" content="实时行情 · 模拟交易">
 <meta property="og:description" content="实时价格与多档 K 线，虚拟资金按当前价开仓、平仓，持仓与盈亏统计。">
@@ -122,7 +122,7 @@
                 <button type="button" class="toolbtn" id="btnShot" title="截图当前走势图（含画线和交易记录）">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3l1.4-2h8.2l1.4 2h3v10h-17z"/><circle cx="12" cy="13" r="3.2"/></svg>
                 </button>
-                <button type="button" class="toolbtn" id="btnBg" aria-haspopup="true" aria-expanded="false" aria-controls="bgPop" aria-label="走势图背景" title="走势图背景：素白 / 墨黑 / 米黄">
+                <button type="button" class="toolbtn" id="btnBg" aria-haspopup="true" aria-expanded="false" aria-controls="bgPop" aria-label="走势图背景" title="走势图背景：素白 / 墨夜 / 暖瓷">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>
                 </button>
               </div>
@@ -350,7 +350,7 @@
   <button type="button" class="notes-slide__close" id="notesSlideClose" aria-label="关闭交易笔记" title="关闭">×</button>
 </aside>
 
-<!-- 交易复盘：右侧边缘下部、搜索按钮上方的绿色竖排开关（照收起右侧面板那个 TRADE 竖条的做法），
+<!-- 交易复盘：右侧边缘下部、搜索按钮上方的墨蓝竖排开关（照收起右侧面板那个 TRADE 竖条的做法），
      折叠右侧栏时 TRADE 会回到右上角，这条开关在右下角，两者不重叠；
      点一下从最右侧边缘一路铺到左侧边缘、整屏把顶栏和走势一起盖住；
      展开后开关还露在原位，再点一下收起。iframe 里隐藏重复导航，进来直接是三栏复盘界面。 -->
@@ -387,7 +387,7 @@
 <div class="ctx line-ctx" id="lineMenu" hidden></div>
 <!-- 力度对比：趋势力度（面积）/ 平均力度 -->
 <div class="ctx force-pop" id="forcePop" hidden></div>
-<!-- 走势图背景：素白 / 墨黑 / 米黄 -->
+<!-- 走势图背景：素白 / 墨夜 / 暖瓷 -->
 <div class="ctx bg-pop" id="bgPop" role="menu" aria-label="走势图背景" hidden></div>
 
 <!-- 直线的价位 / 可见周期 -->
@@ -520,7 +520,7 @@
   </div>
 </div>
 
-<!-- 一键清仓确认：替换浏览器原生 confirm，沿用站点的米黄纸面弹窗 -->
+<!-- 一键清仓确认：替换浏览器原生 confirm，沿用站点的暖瓷纸面弹窗 -->
 <div class="modal" id="flattenModal" hidden>
   <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="flattenTitle">
     <h2 id="flattenTitle">一键清仓</h2>
@@ -559,7 +559,7 @@
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.6 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z"/></svg>
 </button>
 
-<!-- 搜索面板：从自选条左侧弹出，Crypto / A股 两个 tab，整体走站点的米黄纸面风格。
+<!-- 搜索面板：从自选条左侧弹出，Crypto / A股 两个 tab，整体走站点的暖瓷纸面风格。
      放在 page-track 外面，position: fixed 才不会被轨道的 transform 关在轨道里。 -->
 <div class="sympanel-backdrop" id="symBackdrop" hidden></div>
 <div class="sympanel" id="symPanel" hidden role="dialog" aria-modal="true" aria-label="搜索标的">

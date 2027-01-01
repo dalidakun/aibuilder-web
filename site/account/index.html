@@ -6,7 +6,7 @@
 <title>个人账户 · {{SITE_NAME}}</title>
 <meta name="description" content="个人账户：个人资料、更改密码、绑定邮箱、消息与安装到桌面。">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#E9DFC7">
+<meta name="theme-color" content="#F4F0E6">
 <link rel="icon" type="image/png" href="{{REL}}assets/icon-round.png">
 <link rel="stylesheet" href="{{REL}}assets/site.css?v={{ASSET_VER}}">
 <link rel="stylesheet" href="{{REL}}assets/account.css?v={{ASSET_VER}}">
@@ -94,7 +94,9 @@
             <svg class="account-nav__mobile-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
           </button>
           <div class="account-nav__user">
-            <img id="navAvatar" alt="">
+            <span class="account-nav__avatar" id="accountNavAvatarDisc" data-initial="未">
+              <img id="navAvatar" alt="">
+            </span>
             <div class="account-nav__who">
               <b id="navName"></b>
               <span id="navRole"></span>
@@ -225,7 +227,7 @@
             <p class="account-card__lead">姓名和手机号由管理员登记，不能自行修改。手机号就是登录时使用的手机号（初始密码为后六位），可直接用于重置密码，无需另行绑定。</p>
             <div class="account-profile__row">
               <div class="account-avatar">
-                <button type="button" class="account-avatar__pick" id="avatarPick" aria-label="更换头像" title="更换头像">
+                <button type="button" class="account-avatar__pick" id="avatarPick" data-initial="未" aria-label="更换头像" title="更换头像">
                   <img id="accountAvatar" alt="我的头像" width="88" height="88">
                   <span class="account-avatar__badge" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -274,7 +276,7 @@
 
             <div class="account-service__card" id="serviceCard">
               <div class="account-service__brand">
-                <span class="account-service__seal" aria-hidden="true">燃</span>
+          <span class="account-service__seal" aria-hidden="true"><img src="{{REL}}assets/chanchan.png" alt=""></span>
                 <span class="account-service__brand-text"><strong>缠学社年费会员</strong><small>年度学习权益与服务</small></span>
               </div>
               <div class="account-service__main">

@@ -498,7 +498,7 @@
         c.height = ch;
         var ctx = c.getContext("2d");
         // 透明 PNG 转 JPEG 会变黑，先铺一层纸色
-        ctx.fillStyle = "#f7f1e3";
+        ctx.fillStyle = "#FCFAF5";
         ctx.fillRect(0, 0, cw, ch);
         ctx.drawImage(img, 0, 0, cw, ch);
         URL.revokeObjectURL(url);
@@ -647,12 +647,12 @@
     for (var gy = 0; gy <= steps; gy++) {
       var gv = min + ((max - min) * gy) / steps;
       var yy = py(gv);
-      ctx.strokeStyle = "rgba(36, 31, 22, 0.06)";
+      ctx.strokeStyle = "rgba(9, 29, 46, 0.07)";
       ctx.beginPath();
       ctx.moveTo(padL, yy);
       ctx.lineTo(w - padR, yy);
       ctx.stroke();
-      ctx.fillStyle = "rgba(107, 98, 80, 0.85)";
+      ctx.fillStyle = "rgba(82, 98, 114, 0.9)";
       // 纵坐标靠左写，和下面那排数据指标的左边界对齐
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
@@ -667,7 +667,7 @@
     xTickIdx.forEach(function (ti) {
       var tx = px(ti);
       var align = ti === 0 ? "left" : ti === values.length - 1 ? "right" : "center";
-      ctx.fillStyle = "rgba(107, 98, 80, 0.85)";
+      ctx.fillStyle = "rgba(82, 98, 114, 0.9)";
       ctx.textBaseline = "top";
       ctx.textAlign = align;
       ctx.fillText(axisTime(times[ti]), tx, padT + innerH + 6);
@@ -676,7 +676,7 @@
     // 阶段起始本金基线
     var baseY = py(series.start);
     ctx.save();
-    ctx.strokeStyle = "rgba(36, 31, 22, 0.14)";
+    ctx.strokeStyle = "rgba(9, 29, 46, 0.14)";
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(padL, baseY);
@@ -699,7 +699,7 @@
         if (hit < 0) return;
         var rx = px(hit + 1);
         ctx.save();
-        ctx.strokeStyle = "rgba(107, 98, 80, 0.45)";
+        ctx.strokeStyle = "rgba(82, 98, 114, 0.45)";
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(rx, padT);
@@ -716,15 +716,15 @@
     ctx.lineTo(px(0), padT + innerH);
     ctx.closePath();
     var grad = ctx.createLinearGradient(0, padT, 0, padT + innerH);
-    grad.addColorStop(0, "rgba(48, 92, 56, 0.18)");
-    grad.addColorStop(1, "rgba(48, 92, 56, 0.01)");
+    grad.addColorStop(0, "rgba(15, 42, 67, 0.18)");
+    grad.addColorStop(1, "rgba(15, 42, 67, 0.01)");
     ctx.fillStyle = grad;
     ctx.fill();
 
     ctx.beginPath();
     ctx.moveTo(px(0), py(values[0]));
     for (var j = 1; j < values.length; j++) ctx.lineTo(px(j), py(values[j]));
-    ctx.strokeStyle = "#305C38";
+    ctx.strokeStyle = "#0F2A43";
     ctx.lineWidth = 1.6;
     ctx.lineJoin = "round";
     ctx.stroke();
@@ -734,14 +734,14 @@
       var dr = series.list[k];
       ctx.beginPath();
       ctx.arc(px(k + 1), py(values[k + 1]), 2, 0, Math.PI * 2);
-      ctx.fillStyle = dr.pnl >= 0 ? "#7E1319" : "#305C38";
+      ctx.fillStyle = dr.pnl >= 0 ? "#B5483D" : "#27715A";
       ctx.globalAlpha = 0.7;
       ctx.fill();
       ctx.globalAlpha = 1;
     }
 
     if (!series.list.length) {
-      ctx.fillStyle = "rgba(107, 98, 80, 0.75)";
+      ctx.fillStyle = "rgba(82, 98, 114, 0.8)";
       ctx.font = "11px -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -754,13 +754,13 @@
       var cy = py(values[idx + 1]);
       ctx.beginPath();
       ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = record.pnl >= 0 ? "#7E1319" : "#305C38";
+      ctx.fillStyle = record.pnl >= 0 ? "#B5483D" : "#27715A";
       ctx.globalAlpha = 0.18;
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-      ctx.fillStyle = record.pnl >= 0 ? "#7E1319" : "#305C38";
+      ctx.fillStyle = record.pnl >= 0 ? "#B5483D" : "#27715A";
       ctx.fill();
     }
 

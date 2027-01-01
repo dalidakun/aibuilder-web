@@ -5,10 +5,10 @@
    ========================================================================== */
 
 :root {
-  --up: #7E1319; /* 涨 · 红 */
-  --up-soft: rgba(126, 19, 25, 0.1);
-  --down: #305C38; /* 跌 · 绿 */
-  --down-soft: rgba(48, 92, 56, 0.1);
+  --up: #B5483D; /* 涨 · 红 */
+  --up-soft: rgba(181, 72, 61, 0.1);
+  --down: #27715A; /* 跌 · 绿 */
+  --down-soft: rgba(39, 113, 90, 0.1);
   --line: var(--border-soft);
   --mono: "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", monospace;
 }
@@ -105,7 +105,7 @@ body.page-trade {
 }
 
 .page-trade .nav__brand {
-  color: #2c2c2c;
+  color: var(--primary);
 }
 
 /* 悬停、当前页都不改颜色 / 字重，免得整行字色跳一下；只让下划线动 */
@@ -232,7 +232,7 @@ body.page-trade {
   padding: 1px 7px;
   border: 1px solid var(--border-soft);
   border-radius: 100px;
-  background: rgba(244, 237, 218, 0.75);
+  background: rgba(252, 250, 245, 0.75);
   font-size: 10.5px;
   color: var(--text-sec);
 }
@@ -276,8 +276,8 @@ body.page-trade {
 }
 
 .tick__dot.is-lag {
-  background: #E8A33D;
-  box-shadow: 0 0 0 3px rgba(232, 163, 61, 0.16);
+  background: var(--warning);
+  box-shadow: 0 0 0 3px var(--warning-wash);
 }
 
 .tick__dot.is-down {
@@ -325,7 +325,7 @@ body.page-trade {
   place-items: center;
   border: 1.5px solid var(--card);
   border-radius: 999px;
-  background: #c83b32;
+  background: var(--danger);
   color: #fff;
   font-size: 9px;
   font-weight: 700;
@@ -356,7 +356,7 @@ body.page-trade {
   display: grid;
   place-items: center;
   border-radius: 999px;
-  background: #c83b32;
+  background: var(--danger);
   color: #fff;
   font-size: 9.5px;
   font-weight: 700;
@@ -377,7 +377,7 @@ body.page-trade {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 16px 38px rgba(36, 31, 22, 0.16);
+  box-shadow: 0 16px 38px rgba(9, 29, 46, 0.16);
 }
 
 .acct-menu[hidden] {
@@ -567,8 +567,8 @@ body.page-trade {
   border: 1px solid var(--border-soft);
   border-right: 0;
   border-radius: 8px 0 0 8px;
-  background: rgba(255, 251, 242, 0.94);
-  box-shadow: -2px 2px 10px rgba(36, 31, 22, 0.1);
+  background: rgba(252, 250, 245, 0.94);
+  box-shadow: -2px 2px 10px rgba(9, 29, 46, 0.1);
   color: var(--text-hint);
   font: inherit;
   font-size: 9px;
@@ -589,7 +589,7 @@ body.page-trade {
 .trade-tab:hover {
   background: var(--card);
   color: var(--text-sec);
-  box-shadow: -2px 2px 14px rgba(36, 31, 22, 0.16);
+  box-shadow: -2px 2px 14px rgba(9, 29, 46, 0.16);
 }
 
 /* 侧栏展开时同样这颗竖条留在走势图右边缘，颜色深一点表示「再点收起」 */
@@ -635,13 +635,13 @@ body.page-trade {
 }
 
 .close-all {
-  border: 1px solid #8A5A44;
-  background: #8A5A44;
+  border: 1px solid var(--danger);
+  background: var(--danger);
 }
 
 .close-all:hover:not(:disabled) {
-  border-color: #7A4E3A;
-  background: #7A4E3A;
+  border-color: var(--danger-deep);
+  background: var(--danger-deep);
 }
 
 .close-all:disabled {
@@ -827,7 +827,7 @@ body.page-trade {
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
   background: var(--card);
-  box-shadow: 0 -10px 24px rgba(60, 50, 30, .14);
+  box-shadow: 0 -10px 24px rgba(9, 29, 46, .14);
 }
 
 .pos-calc__body[hidden] {
@@ -1147,7 +1147,7 @@ body.page-trade {
 .ma-btn.is-open {
   background: var(--card);
   border-color: var(--border);
-  box-shadow: 0 1px 2px rgba(36, 31, 22, 0.08);
+  box-shadow: 0 1px 2px rgba(9, 29, 46, 0.08);
 }
 
 .ma-btn.is-off {
@@ -1187,8 +1187,8 @@ body.page-trade {
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 251, 242, 0.97);
-  box-shadow: 0 4px 12px rgba(36, 31, 22, 0.14);
+  background: rgba(252, 250, 245, 0.97);
+  box-shadow: 0 4px 12px rgba(9, 29, 46, 0.14);
   color: var(--text);
   user-select: none;
   touch-action: none;
@@ -1320,7 +1320,7 @@ body.page-trade {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--card);
-  box-shadow: 0 18px 44px rgba(60, 50, 30, .26), 0 3px 10px rgba(60, 50, 30, .14);
+  box-shadow: 0 18px 44px rgba(9, 29, 46, .26), 0 3px 10px rgba(9, 29, 46, .14);
   overflow: hidden;
 }
 
@@ -1365,7 +1365,7 @@ body.page-trade {
   border: 1px solid var(--border-soft);
   border-radius: 50%;
   background: var(--card);
-  box-shadow: 0 2px 6px rgba(60, 50, 30, .18);
+  box-shadow: 0 2px 6px rgba(9, 29, 46, .18);
   color: var(--text-sec);
   font: inherit;
   font-size: 14px;
@@ -1390,7 +1390,7 @@ body.page-trade {
   width: auto;
   cursor: grab;
   touch-action: none;
-  background: rgba(255, 251, 242, .97);
+  background: rgba(252, 250, 245, .97);
 }
 
 .trade-float__chip.is-drag {
@@ -1554,7 +1554,7 @@ body.page-trade {
 
 .vol-split:hover,
 .vol-split.is-drag {
-  background: rgba(48, 92, 56, .08);
+  background: rgba(15, 42, 67, .08);
 }
 
 /* 拖拽区本身不画任何横杠：鼠标移到分隔带上时光标变成上下箭头即可 */
@@ -1613,15 +1613,15 @@ body.page-trade {
   transform: translateY(-50%);
   padding: 1px 6px;
   border-radius: 4px;
-  background: #6B6250;
-  color: #FFFFFF;
+  background: #586773;
+  color: var(--surface);
   font-size: 11px;
   font-weight: 650;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 1px 4px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 1px 4px rgba(9, 29, 46, 0.2);
 }
 
 .chart-price-tag.is-up {
@@ -1633,7 +1633,7 @@ body.page-trade {
 }
 
 .chart-price-tag--hover {
-  background: #3A3A3A;
+  background: var(--text-sec);
   font-weight: 600;
 }
 
@@ -1750,7 +1750,7 @@ body.page-trade {
   padding: 0;
   border: 1px solid var(--border-soft);
   border-radius: 9px;
-  background: rgba(244, 237, 218, 0.9);
+  background: rgba(252, 250, 245, 0.9);
   color: var(--text-sec);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -1799,7 +1799,7 @@ body.page-trade {
   width: 3px;
   height: 34px;
   border-radius: 3px;
-  background: rgba(107, 98, 80, 0.28);
+  background: rgba(9, 29, 46, 0.26);
   transition: background 0.15s ease;
 }
 
@@ -1937,7 +1937,7 @@ body.is-fs {
   padding: 2px 6px;
   border: 1px solid var(--border-soft);
   border-radius: 6px;
-  background: rgba(244, 237, 218, 0.82);
+  background: rgba(252, 250, 245, 0.82);
   color: var(--text-sec);
   font: inherit;
   font-size: 11px;
@@ -1953,13 +1953,13 @@ body.is-fs {
 
 /* 趋势力度开关：打开时整颗按钮填色，和右上角 is-on 的工具按钮一个意思 */
 .ma-toggle.is-on {
-  color: #FFFDF6;
+  color: #FCFAF5;
   background: var(--accent);
   border-color: var(--accent);
 }
 
 .ma-toggle.is-on:hover {
-  color: #FFFDF6;
+  color: #FCFAF5;
   border-color: var(--accent-deep);
   background: var(--accent-deep);
 }
@@ -2020,7 +2020,7 @@ body.is-fs {
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
   color: var(--text-sec);
-  text-shadow: 0 0 3px rgba(238, 231, 212, 0.95), 0 0 6px rgba(238, 231, 212, 0.85);
+  text-shadow: 0 0 3px rgba(252, 250, 245, 0.95), 0 0 6px rgba(252, 250, 245, 0.85);
 }
 
 .chart__ind span {
@@ -2094,7 +2094,7 @@ body.is-fs {
   left: 12px;
   bottom: 10px;
   z-index: 5;
-  background: rgba(28, 28, 28, 0.82);
+  background: rgba(9, 29, 46, 0.86);
   color: #fff;
   font-size: 12.5px;
   padding: 6px 10px;
@@ -2145,7 +2145,7 @@ body.is-fs {
   border-bottom: 0;
   border-radius: 10px 10px 0 0;
   background: var(--card);
-  box-shadow: 0 -10px 24px rgba(60, 50, 30, 0.14);
+  box-shadow: 0 -10px 24px rgba(9, 29, 46, 0.14);
   overflow: hidden;
 }
 
@@ -2220,10 +2220,10 @@ body.is-fs {
   background: var(--card);
   color: var(--text);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(26, 26, 26, 0.1);
+  box-shadow: 0 1px 3px rgba(9, 29, 46, 0.1);
 }
 
-/* 方向：偏白底（#FBF7EE），外壳比按钮大一圈，里面的选项四边留 3px 间隔、不贴边。
+/* 方向：偏白底（#FCFAF5），外壳比按钮大一圈，里面的选项四边留 3px 间隔、不贴边。
    选中一侧是浅红（看多 ↗）/ 加深一点的浅绿（看空 ↘） */
 .dir-seg {
   position: relative;
@@ -2234,7 +2234,7 @@ body.is-fs {
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #FBF7EE;
+  background: #FCFAF5;
   touch-action: pan-y;
 }
 
@@ -2252,7 +2252,7 @@ body.is-fs {
 
 .dir-seg[data-side="short"] .dir-seg__thumb {
   transform: translateX(100%);
-  background: rgba(48, 92, 56, 0.2);
+  background: rgba(15, 42, 67, 0.2);
 }
 
 .dir-seg__btn {
@@ -2318,7 +2318,7 @@ body.is-fs {
   justify-content: center;
   padding: 0 10px;
   border-radius: var(--radius);
-  color: #FFF8EA;
+  color: #FCFAF5;
   font: inherit;
   font-size: 14px;
   font-weight: 650;
@@ -2328,13 +2328,13 @@ body.is-fs {
 }
 
 .ord-open {
-  border: 1px solid #7B6337;
-  background: #7B6337;
+  border: 1px solid var(--accent);
+  background: var(--accent);
 }
 
 .ord-open:hover:not(:disabled) {
-  border-color: #6A5530;
-  background: #6A5530;
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
 }
 
 .ord-open:disabled {
@@ -2610,7 +2610,7 @@ body.is-fs {
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 1px 5px rgba(36, 31, 22, 0.28);
+  box-shadow: 0 1px 5px rgba(9, 29, 46, 0.28);
   cursor: grab;
   z-index: 2;
 }
@@ -2713,10 +2713,10 @@ body.is-fs {
   border-bottom-color: var(--accent);
 }
 
-/* ---------------------- 交易复盘：右侧边缘下部的绿色竖条 + 整屏浮层 ----------------------
+/* ---------------------- 交易复盘：右侧边缘下部的墨蓝竖条 + 整屏浮层 ----------------------
    复盘从「顶部菜单里的一个轨道页」变成交易练习的附属页面：
    开关照收起右侧面板那个 TRADE 竖条的做法（竖排、圆角朝左、贴在右边缘），
-   但换成绿色底、白字，位置在右下角、搜索按钮上方 —— 不能压住 TRADE（折叠后它会在右上角），
+   但换成墨蓝底、白字，位置在右下角、搜索按钮上方 —— 不能压住 TRADE（折叠后它会在右上角），
    也不能压住「自选」栏的搜索按钮。点一下从最右侧边缘向左揭开，一直铺到左侧边缘、
    连顶栏和上面的走势一起盖住；展开后这条竖条还露在原位，再点一下就收起（不用 × 收）。 */
 
@@ -2731,7 +2731,7 @@ body.is-fs {
   border: 0;
   border-radius: 8px 0 0 8px;
   background: var(--accent-deep);
-  color: #F7F0DE;
+  color: #FCFAF5;
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -2741,7 +2741,7 @@ body.is-fs {
   writing-mode: vertical-rl;
   text-orientation: upright;
   cursor: pointer;
-  box-shadow: -2px 3px 12px rgba(36, 31, 22, 0.18);
+  box-shadow: -2px 3px 12px rgba(9, 29, 46, 0.18);
   -webkit-tap-highlight-color: transparent;
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
@@ -2758,8 +2758,8 @@ body.is-fs {
 /* 展开时同一条竖条还露在最右边：换亮一档的绿，表示「已经展开，再点收起」 */
 .review-tab.is-on {
   background: var(--accent);
-  color: #FFFDF5;
-  box-shadow: -2px 3px 16px rgba(36, 31, 22, 0.26);
+  color: #FCFAF5;
+  box-shadow: -2px 3px 16px rgba(9, 29, 46, 0.26);
 }
 
 /* 只有交易练习这一轨有这条竖条（切到读书会 / 燃灯时藏起来） */
@@ -2823,7 +2823,7 @@ body.is-fs .review-tab {
   width: calc(100% - 180px);
   background: var(--bg);
   border-radius: 14px 0 0 14px;
-  box-shadow: -14px 0 40px rgba(36, 31, 22, 0.22);
+  box-shadow: -14px 0 40px rgba(9, 29, 46, 0.22);
   transform: translateX(100%);
   visibility: hidden;
   transition: transform 0.32s cubic-bezier(0.22, 0.7, 0.24, 1), visibility 0s linear 0.32s;
@@ -2861,7 +2861,7 @@ body.is-fs .review-tab {
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(36, 31, 22, 0.12);
+  box-shadow: 0 3px 10px rgba(9, 29, 46, 0.12);
 }
 
 .notes-slide__close:hover {
@@ -2903,11 +2903,11 @@ body.is-fs .review-tab {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(36, 31, 22, 0.22) transparent;
+  scrollbar-color: rgba(9, 29, 46, 0.22) transparent;
 }
 
 .pos-panel .tbl th {
-  background: #F4EDDA;
+  background: #F4F0E6;
 }
 
 .pos-panel .tbl-wrap::-webkit-scrollbar {
@@ -2918,7 +2918,7 @@ body.is-fs .review-tab {
 .pos-panel .tbl-wrap::-webkit-scrollbar-thumb {
   border: 2px solid var(--card);
   border-radius: 100px;
-  background: rgba(36, 31, 22, 0.22);
+  background: rgba(9, 29, 46, 0.22);
 }
 
 .pos-panel .tbl-wrap::-webkit-scrollbar-track {
@@ -3057,7 +3057,7 @@ body.is-fs .review-tab {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 44px rgba(36, 31, 22, 0.2);
+  box-shadow: 0 18px 44px rgba(9, 29, 46, 0.2);
 }
 
 .pop[hidden] {
@@ -3265,7 +3265,7 @@ body.is-fs .review-tab {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 14px 36px rgba(36, 31, 22, 0.18);
+  box-shadow: 0 14px 36px rgba(9, 29, 46, 0.18);
 }
 
 .ctx[hidden] {
@@ -3403,7 +3403,7 @@ body.is-fs .review-tab {
   padding: 5px 4px;
   border: 1px solid var(--border-soft);
   border-radius: 6px;
-  background: rgba(244, 237, 218, 0.82);
+  background: rgba(252, 250, 245, 0.82);
   text-align: center;
   font-size: 11px;
 }
@@ -3641,7 +3641,7 @@ body.is-fs .review-tab {
 .msg-panel__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(20, 20, 20, 0.42);
+  background: rgba(9, 29, 46, 0.42);
 }
 
 .msg-panel__box {
@@ -3654,7 +3654,7 @@ body.is-fs .review-tab {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);
-  box-shadow: 0 24px 60px rgba(20, 20, 20, 0.24);
+  box-shadow: 0 24px 60px rgba(9, 29, 46, 0.24);
 }
 
 .msg-panel__head {
@@ -3708,7 +3708,7 @@ body.is-fs .review-tab {
   padding: 10px 11px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #FBF7EE;
+  background: #FCFAF5;
 }
 
 .msg-item__head {
@@ -3726,7 +3726,7 @@ body.is-fs .review-tab {
   align-items: center;
   justify-content: center;
   background: var(--accent-deep);
-  color: #F7F2E6;
+  color: #FCFAF5;
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -3803,12 +3803,12 @@ body.is-fs .review-tab {
 .msg-item__acts button.is-primary {
   border-color: var(--accent-deep);
   background: var(--accent-deep);
-  color: #F7F2E6;
+  color: #FCFAF5;
 }
 
 .msg-item__acts button.is-primary:hover {
   background: var(--accent);
-  color: #FFFDF6;
+  color: #FCFAF5;
 }
 
 .msg-item__acts button:disabled {
@@ -3839,7 +3839,7 @@ body.is-fs .review-tab {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: rgba(20, 20, 20, 0.42);
+  background: rgba(9, 29, 46, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3856,7 +3856,7 @@ body.is-fs .review-tab {
   background: var(--card);
   border-radius: var(--radius-lg);
   padding: 22px 22px 20px;
-  box-shadow: 0 24px 60px rgba(20, 20, 20, 0.22);
+  box-shadow: 0 24px 60px rgba(9, 29, 46, 0.22);
   position: relative;
 }
 
@@ -3938,7 +3938,7 @@ body.is-fs .review-tab {
   bottom: 34px;
   transform: translateX(-50%) translateY(12px);
   z-index: 300;
-  background: rgba(28, 28, 28, 0.92);
+  background: rgba(9, 29, 46, 0.94);
   color: #fff;
   font-size: 13.5px;
   padding: 10px 16px;
@@ -4158,7 +4158,7 @@ body.is-fs .review-tab {
     border-bottom: 0;
     border-radius: 10px 10px 0 0;
     background: var(--card);
-    box-shadow: 0 -10px 24px rgba(60, 50, 30, .14);
+    box-shadow: 0 -10px 24px rgba(9, 29, 46, .14);
   }
 
   .watch-head {
@@ -4400,7 +4400,7 @@ body.is-fs .review-tab {
   margin-top: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(138, 127, 104, .12);
+  background: rgba(9, 29, 46, .12);
   color: var(--text-sec);
   font-size: 12px;
   line-height: 1.55;
@@ -4441,7 +4441,7 @@ body.is-fs .review-tab {
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #FBF6E9;
+  background: #FCFAF5;
 }
 
 .symsearch__field svg {
@@ -4480,8 +4480,8 @@ body.is-fs .review-tab {
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #F7F0DE;
-  box-shadow: 0 10px 30px rgba(60, 50, 30, .18);
+  background: #FCFAF5;
+  box-shadow: 0 10px 30px rgba(9, 29, 46, .18);
   z-index: 40;
 }
 
@@ -4543,7 +4543,7 @@ body.is-fs .review-tab {
 .sym-row__star:hover,
 .sym-row__star.is-on {
   background: var(--tint-bg);
-  color: #B08A2E;
+  color: var(--ink);
 }
 
 .symsearch__empty {
@@ -4571,7 +4571,7 @@ body.is-fs .review-tab {
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: rgba(36, 31, 22, .14);
+  background: rgba(9, 29, 46, .14);
 }
 
 .sympanel {
@@ -4590,8 +4590,8 @@ body.is-fs .review-tab {
   padding: 12px 14px 14px;
   border: 0;
   border-radius: 16px;
-  background: #FBF5E6;
-  box-shadow: 0 24px 64px rgba(50, 40, 20, .24);
+  background: #FCFAF5;
+  box-shadow: 0 24px 64px rgba(9, 29, 46, .24);
 }
 
 .sympanel:not([hidden]) {
@@ -4617,7 +4617,7 @@ body.is-fs .review-tab {
   padding: 3px;
   border: 0;
   border-radius: 11px;
-  background: #EFE4CB;
+  background: #F4F0E6;
 }
 
 .sympanel__tab {
@@ -4640,7 +4640,7 @@ body.is-fs .review-tab {
 
 .sympanel__tab.is-on {
   background: var(--accent);
-  color: #FFFDF6;
+  color: #FCFAF5;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .14);
 }
 
@@ -4659,7 +4659,7 @@ body.is-fs .review-tab {
 }
 
 .sympanel__close:hover {
-  background: rgba(36, 31, 22, .06);
+  background: rgba(9, 29, 46, .06);
   color: var(--text);
 }
 
@@ -4671,7 +4671,7 @@ body.is-fs .review-tab {
   padding: 0 11px;
   border: 0;
   border-radius: 10px;
-  background: #FFFDF5;
+  background: #FCFAF5;
 }
 
 .sympanel__ico {
@@ -4733,11 +4733,11 @@ body.is-fs .review-tab {
   padding: 8px 9px 4px;
   font-size: 10.5px;
   letter-spacing: .06em;
-  color: #8A7F68;
+  color: #586773;
 }
 
 .watch-search-btn.is-on {
-  background: rgba(36, 31, 22, .06);
+  background: rgba(9, 29, 46, .06);
   color: var(--text);
 }
 
@@ -5032,8 +5032,8 @@ body.is-fs .review-tab {
   flex: 0 0 auto;
   padding: 0 4px;
   border-radius: 4px;
-  background: rgba(47, 107, 79, 0.14);
-  color: #2f6b4f;
+  background: rgba(15, 42, 67, 0.1);
+  color: var(--ink-mid);
   font-size: 10px;
   font-style: normal;
   line-height: 16px;
@@ -5072,7 +5072,7 @@ body.is-fs .review-tab {
   border: 0;
   border-radius: 7px;
   background: none;
-  color: #B08A2E;
+  color: var(--ink);
   font-size: 14px;
   line-height: 1;
   cursor: pointer;
@@ -5148,7 +5148,7 @@ body.is-fs .review-tab {
     border-bottom: 0;
     border-radius: 10px 10px 0 0;
     background: var(--card);
-    box-shadow: 0 -10px 24px rgba(60, 50, 30, .14);
+    box-shadow: 0 -10px 24px rgba(9, 29, 46, .14);
   }
 
   .watch-head {
@@ -5205,7 +5205,7 @@ body.is-fs .review-tab {
     border: 1px solid var(--border-soft);
     border-radius: 50%;
     background: var(--card);
-    box-shadow: 0 6px 18px rgba(60, 50, 30, .18);
+    box-shadow: 0 6px 18px rgba(9, 29, 46, .18);
     color: var(--accent-deep);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -5219,7 +5219,7 @@ body.is-fs .review-tab {
   .watch-fab.is-on {
     background: var(--accent);
     border-color: var(--accent);
-    color: #FFFDF6;
+    color: #FCFAF5;
   }
 
   .watch-dock {
@@ -5237,7 +5237,7 @@ body.is-fs .review-tab {
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--card);
-    box-shadow: 0 12px 30px rgba(60, 50, 30, .22);
+    box-shadow: 0 12px 30px rgba(9, 29, 46, .22);
   }
 
   .watch-dock.is-open {
@@ -5282,7 +5282,7 @@ body.is-fs .review-tab {
 }
 
 .mob .chart-fs {
-  background: rgba(244, 237, 218, 0.9);
+  background: rgba(252, 250, 245, 0.9);
   border-color: var(--border-soft);
 }
 
@@ -5326,8 +5326,8 @@ body.is-fs .review-tab {
 
 
 /* ==========================================================================
-   走势图背景：素白（默认）/ 墨黑 / 米黄
-   右上角截图按钮后面的调色按钮切换；只换走势图这一块，页面其它地方保持米黄纸面。
+   走势图背景：素白（默认）/ 墨黑 / 暖瓷
+   右上角截图按钮后面的调色按钮切换；只换走势图这一块，页面其它地方保持暖瓷纸面。
    ========================================================================== */
 
 /* 背景选择浮层 */
@@ -5365,7 +5365,7 @@ body.is-fs .review-tab {
   flex: none;
   width: 52px;
   height: 36px;
-  border: 1px solid rgba(36, 31, 22, .14);
+  border: 1px solid rgba(9, 29, 46, .14);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -5415,42 +5415,42 @@ body.is-fs .review-tab {
 
 .bg-opt.is-on .bg-opt__tick {
   background: var(--accent);
-  color: #FFFDF6;
+  color: var(--surface);
 }
 
 /* 素白：只把走势图换成更亮的白纸底，图例文字加一圈白影，压在 K 线上也看得清 */
 html[data-chart-bg="white"] .chartwrap {
-  background: #F5EFDF;
+  background: #FCFAF5;
 }
 
 html[data-chart-bg="white"] .chart__ind {
-  text-shadow: 0 0 3px rgba(255, 253, 247, .96), 0 0 6px rgba(255, 253, 247, .9);
+  text-shadow: 0 0 3px rgba(252, 250, 245, .96), 0 0 6px rgba(252, 250, 245, .9);
 }
 
 /* 墨黑：在 .chartwrap 这一层重定义纸面配色变量，图内读数 / 周期 / 工具 / 浮在走势图上的
    交易面板和持仓小卡片都跟着变浅色。图表画布、坐标轴、画线的颜色由 trade.js 按 chartTheme() 同步。 */
 html[data-chart-bg="dark"] .desk-chart.is-fs {
-  background: #121815;
+  background: #0B1D2C;
 }
 
 html[data-chart-bg="dark"] .chartwrap {
-  --text: #F0EADB;
-  --text-sec: #C9C2AE;
-  --text-hint: #979181;
-  --card: #222A26;
+  --text: #E8EEF2;
+  --text-sec: #B5C5D0;
+  --text-hint: #8298A8;
+  --card: #122B3F;
   --tint-bg: rgba(255, 255, 255, .10);
-  --border: rgba(226, 216, 190, .22);
-  --border-soft: rgba(226, 216, 190, .13);
-  --accent: #74B08F;
-  --accent-deep: #A8D3B8;
-  --line: rgba(226, 216, 190, .13);
+  --border: rgba(197, 216, 229, .22);
+  --border-soft: rgba(197, 216, 229, .13);
+  --accent: #8FBAD3;
+  --accent-deep: #B9D8EA;
+  --line: rgba(197, 216, 229, .13);
   --chart-up: #F06B6B;
   --chart-down: #4DBB8E;
-  background: #121815;
+  background: #0B1D2C;
 }
 
 html[data-chart-bg="dark"] .chartwrap .chart__ind {
-  text-shadow: 0 0 3px rgba(10, 15, 12, .96), 0 0 6px rgba(10, 15, 12, .9);
+  text-shadow: 0 0 3px rgba(7, 20, 31, .96), 0 0 6px rgba(7, 20, 31, .9);
 }
 
 html[data-chart-bg="dark"] .chartwrap .chart__ind .is-up b,
@@ -5479,7 +5479,7 @@ html[data-chart-bg="dark"] .chartwrap .chart__ind--macd b.is-down {
 
 html[data-chart-bg="dark"] .chartwrap .ma-toggle {
   background: rgba(255, 255, 255, .08);
-  border-color: rgba(226, 216, 190, .18);
+  border-color: rgba(197, 216, 229, .18);
   color: var(--text-sec);
 }
 
@@ -5489,14 +5489,14 @@ html[data-chart-bg="dark"] .chartwrap .ma-toggle:hover {
 }
 
 html[data-chart-bg="dark"] .chartwrap .ma-toggle.is-on {
-  background: #3A6F55;
-  border-color: #4B8667;
-  color: #FFFDF6;
+  background: #1D5A76;
+  border-color: #2D7898;
+  color: var(--surface);
 }
 
 html[data-chart-bg="dark"] .chartwrap .ma-toggle.is-on:hover {
-  background: #447D61;
-  border-color: #5B9677;
+  background: #246C8B;
+  border-color: #3A8BAA;
 }
 
 html[data-chart-bg="dark"] .chartwrap .toolbtn.is-active::after {
@@ -5504,8 +5504,8 @@ html[data-chart-bg="dark"] .chartwrap .toolbtn.is-active::after {
 }
 
 html[data-chart-bg="dark"] .chartwrap .chart-fs {
-  background: rgba(24, 31, 27, .92);
-  border-color: rgba(226, 216, 190, .18);
+  background: rgba(11, 29, 44, .92);
+  border-color: rgba(197, 216, 229, .18);
   color: var(--text-sec);
 }
 
@@ -5515,7 +5515,7 @@ html[data-chart-bg="dark"] .chartwrap .chart-fs.is-on {
 }
 
 html[data-chart-bg="dark"] .chartwrap .scale-strip i {
-  background: rgba(226, 216, 190, .32);
+  background: rgba(197, 216, 229, .32);
 }
 
 html[data-chart-bg="dark"] .chartwrap .vol-split:hover,
@@ -5524,28 +5524,28 @@ html[data-chart-bg="dark"] .chartwrap .vol-split.is-drag {
 }
 
 html[data-chart-bg="dark"] .chartwrap .chart-price-tag:not(.is-up):not(.is-down) {
-  background: #4B5750;
+  background: #3E5669;
 }
 
 html[data-chart-bg="dark"] .chartwrap .chart-price-tag--hover:not(.is-up):not(.is-down) {
-  background: #5E6A62;
+  background: #516C80;
 }
 
 html[data-chart-bg="dark"] .chartwrap .chart__msg {
-  background: rgba(238, 233, 219, .93);
-  color: #1F2622;
+  background: rgba(252, 250, 245, .94);
+  color: #142A3A;
 }
 
 /* ---------------------- 交易悬浮面板 / 持仓小卡片跟着走势图背景走 ---------------------- */
 
-/* 素白：悬浮层改成白纸底，别在素白走势图上留一块米黄 */
+/* 素白：悬浮层改成白纸底，别在素白走势图上留一块暖黄 */
 html[data-chart-bg="white"] .chartwrap .trade-float,
 html[data-chart-bg="white"] .chartwrap .chart-poscard {
-  --card: #FFFDF7;
-  --tint-bg: #F4EFE2;
-  --border: #E7DFCE;
-  --border-soft: #EFE8D8;
-  --line: #EFE8D8;
+  --card: #FCFAF5;
+  --tint-bg: #F4F0E6;
+  --border: #DED5C3;
+  --border-soft: #ECE5D8;
+  --line: #ECE5D8;
 }
 
 html[data-chart-bg="white"] .chartwrap .trade-float__chip,
@@ -5574,7 +5574,7 @@ html[data-chart-bg="dark"] .chartwrap .chart-poscard {
 
 html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg {
   background: rgba(255, 255, 255, .055);
-  border-color: rgba(226, 216, 190, .16);
+  border-color: rgba(197, 216, 229, .16);
 }
 
 html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg__thumb {
@@ -5594,8 +5594,8 @@ html[data-chart-bg="dark"] .chartwrap .trade-float .dir-seg__btn[data-side="shor
 }
 
 html[data-chart-bg="dark"] .chartwrap .trade-float .pct-slider__bubble {
-  background: #3A6F55;
-  color: #FFFDF6;
+  background: #1D5A76;
+  color: var(--surface);
 }
 
 html[data-chart-bg="dark"] .chartwrap .trade-float .pct-slider__thumb {
@@ -5624,37 +5624,43 @@ html[data-chart-bg="dark"] .chartwrap .trade-float .side-pos__tag.is-down {
 
 /* ---------------------- 顶部菜单栏也跟着走势图背景换色 ----------------------
    只在首页「模拟练习」这一轨生效：body[data-pane="trade"]。切到缠论读书会 / 选股 /
-   大正藏经时 .topnav 自动回到普通米黄（那些内嵌页没换背景）。
+   大正藏经时 .topnav 自动回到普通暖瓷（那些内嵌页没换背景）。
    变量覆盖在 .topnav 上，下拉子菜单和账户菜单也在里面，会一起变；logo 是红底透明 PNG，
    墨黑下把红色提亮，不然深底上看不清。 */
 html[data-chart-bg="white"] body[data-pane="trade"] .topnav {
-  --nav-bg: #FFFDF7;
-  --card: #FFFDF7;
-  --tint-bg: #F4EFE2;
-  --border: #E7DFCE;
-  --border-soft: #EFE8D8;
-  background: #FFFDF7;
-  border-bottom-color: #EFE8D8;
+  --nav-bg: #FCFAF5;
+  --card: #FCFAF5;
+  --tint-bg: #F4F0E6;
+  --border: #DED5C3;
+  --border-soft: #ECE5D8;
+  background: #FCFAF5;
+  border-bottom-color: #ECE5D8;
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .topnav {
-  --nav-bg: #1C2420;
-  --card: #222A26;
+  --nav-bg: #0D2234;
+  --card: #122B3F;
   --tint-bg: rgba(255, 255, 255, .10);
-  --border: rgba(226, 216, 190, .22);
-  --border-soft: rgba(226, 216, 190, .13);
-  --text: #F0EADB;
-  --text-sec: #C9C2AE;
-  --text-hint: #979181;
-  --accent: #74B08F;
-  --accent-deep: #A8D3B8;
-  --primary: #F0EADB;
-  background: #1C2420;
-  border-bottom-color: rgba(226, 216, 190, .13);
+  --border: rgba(197, 216, 229, .22);
+  --border-soft: rgba(197, 216, 229, .13);
+  --text: #E8EEF2;
+  --text-sec: #B5C5D0;
+  --text-hint: #8298A8;
+  --accent: #8FBAD3;
+  --accent-deep: #B9D8EA;
+  --primary: #E8EEF2;
+  background: #0D2234;
+  border-bottom-color: rgba(197, 216, 229, .13);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .topnav__logo {
-  filter: brightness(1.68) saturate(1.05);
+  filter: brightness(1.46) saturate(1.02);
+}
+
+html[data-chart-bg="dark"] body[data-pane="trade"] .topnav__item.is-on,
+html[data-chart-bg="dark"] body[data-pane="trade"] .topnav__item[aria-current="page"] {
+  background: #1D5A76;
+  color: #FCFAF5;
 }
 
 /* ---------------------- 右侧自选 / 交易面板也跟着走势图背景 ----------------------
@@ -5663,84 +5669,84 @@ html[data-chart-bg="dark"] body[data-pane="trade"] .topnav__logo {
    按钮、红线绿读数、方向切换、滑杆气泡等固定颜色单独覆盖。 */
 html[data-chart-bg="white"] body[data-pane="trade"] .desk-side,
 html[data-chart-bg="white"] body[data-pane="trade"] .watch-dock {
-  --card: #FFFDF7;
-  --tint-bg: #F4EFE2;
-  --border: #E7DFCE;
-  --border-soft: #EFE8D8;
-  --line: #EFE8D8;
+  --card: #FCFAF5;
+  --tint-bg: #F4F0E6;
+  --border: #DED5C3;
+  --border-soft: #ECE5D8;
+  --line: #ECE5D8;
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side,
 html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock {
-  --text: #F0EADB;
-  --text-sec: #C9C2AE;
-  --text-hint: #979181;
-  --card: #222A26;
+  --text: #E8EEF2;
+  --text-sec: #B5C5D0;
+  --text-hint: #8298A8;
+  --card: #122B3F;
   --tint-bg: rgba(255, 255, 255, .10);
-  --border: rgba(226, 216, 190, .22);
-  --border-soft: rgba(226, 216, 190, .13);
-  --accent: #74B08F;
-  --accent-deep: #A8D3B8;
-  --line: rgba(226, 216, 190, .13);
+  --border: rgba(197, 216, 229, .22);
+  --border-soft: rgba(197, 216, 229, .13);
+  --accent: #8FBAD3;
+  --accent-deep: #B9D8EA;
+  --line: rgba(197, 216, 229, .13);
   --chart-up: #F06B6B;
   --chart-down: #4DBB8E;
 }
 
-/* 右边缘 TRADE 竖条：收起时跟背景一个底色，展开时保持绿色描边提示 */
+/* 右边缘 TRADE 竖条：收起时跟背景一个底色，展开时保持墨蓝描边提示 */
 html[data-chart-bg="white"] body[data-pane="trade"] .trade-tab {
-  background: #FFFDF7;
-  border-color: #E7DFCE;
-  color: #8C7F66;
-  box-shadow: -2px 2px 10px rgba(60, 50, 30, .10);
+  background: #FCFAF5;
+  border-color: #DED5C3;
+  color: #586773;
+  box-shadow: -2px 2px 10px rgba(9, 29, 46, .10);
 }
 
 html[data-chart-bg="white"] body[data-pane="trade"] .trade-tab:hover {
-  background: #F4EFE2;
-  color: #6B6250;
+  background: #F4F0E6;
+  color: #526272;
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .trade-tab {
-  background: #222A26;
-  border-color: rgba(226, 216, 190, .22);
-  color: #979181;
+  background: #122B3F;
+  border-color: rgba(197, 216, 229, .22);
+  color: #8298A8;
   box-shadow: -2px 2px 12px rgba(0, 0, 0, .35);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .trade-tab:hover {
-  background: #2C3731;
-  color: #F0EADB;
+  background: #1A394F;
+  color: #E8EEF2;
   box-shadow: -2px 2px 14px rgba(0, 0, 0, .45);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .trade-tab[aria-expanded="true"] {
-  color: #A8D3B8;
-  border-color: #74B08F;
+  color: #B9D8EA;
+  border-color: #8FBAD3;
 }
 
 /* 手机右下角自选星标 */
 html[data-chart-bg="white"] body[data-pane="trade"] .watch-fab {
-  background: #FFFDF7;
-  border-color: #E7DFCE;
-  box-shadow: 0 6px 18px rgba(60, 50, 30, .14);
+  background: #FCFAF5;
+  border-color: #DED5C3;
+  box-shadow: 0 6px 18px rgba(9, 29, 46, .14);
 }
 
 html[data-chart-bg="white"] body[data-pane="trade"] .watch-fab.is-on {
-  background: #305C38;
-  border-color: #305C38;
-  color: #FFFDF6;
+  background: #0F2A43;
+  border-color: #0F2A43;
+  color: var(--surface);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .watch-fab {
-  background: #222A26;
-  border-color: rgba(226, 216, 190, .22);
-  color: #A8D3B8;
+  background: #122B3F;
+  border-color: rgba(197, 216, 229, .22);
+  color: #B9D8EA;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .watch-fab.is-on {
-  background: #3A6F55;
-  border-color: #4B8667;
-  color: #FFFDF6;
+  background: #1D5A76;
+  border-color: #2D7898;
+  color: var(--surface);
 }
 
 /* 墨黑：自选行涨跌、持仓红绿、板块标签、搜索按钮 hover 等固定颜色 */
@@ -5774,7 +5780,7 @@ html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .side-pos__tag.is-
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .watch-row__tag,
 html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .watch-row__tag {
-  background: rgba(116, 176, 143, .18);
+  background: rgba(143, 186, 211, .18);
   color: var(--accent-deep);
 }
 
@@ -5788,7 +5794,7 @@ html[data-chart-bg="dark"] body[data-pane="trade"] .watch-dock .watch-search__cl
 /* 手机上（以及侧栏里的）下单面板：方向按钮和滑杆气泡也换深色 */
 html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg {
   background: rgba(255, 255, 255, .055);
-  border-color: rgba(226, 216, 190, .16);
+  border-color: rgba(197, 216, 229, .16);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg__thumb {
@@ -5808,8 +5814,8 @@ html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .dir-seg__btn[data
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .pct-slider__bubble {
-  background: #3A6F55;
-  color: #FFFDF6;
+  background: #1D5A76;
+  color: var(--surface);
 }
 
 html[data-chart-bg="dark"] body[data-pane="trade"] .desk-side .order__watch {

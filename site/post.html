@@ -19,22 +19,22 @@
 <meta property="og:image:height" content="640">
 <meta property="og:url" content="{{BASE_URL}}/post.html">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#E9DFC7">
+<meta name="theme-color" content="#F4F0E6">
 <link rel="canonical" href="{{BASE_URL}}/post.html">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <style>
 :root {
-  /* 与主站同一套米黄：页面底 / 纸面 / 描边，避免分享页冒出一块白 */
-  --bg: #F4ECD9;
-  --paper: #F4EDDA;
-  --text: #24211D;
-  --text-soft: #4A453E;
-  --muted: #8B8378;
-  --line: #E1D5B9;
-  --accent: #8A6A3B;
-  --accent-soft: #F1E6D4;
-  --green: #305C38;
+  /* 与主站同一套墨蓝 / 暖瓷 / 灯金：页面底 / 纸面 / 描边 */
+  --bg: #F4F0E6;
+  --paper: #FCFAF5;
+  --text: #142A3A;
+  --text-soft: #334B5C;
+  --muted: #687680;
+  --line: #DED5C3;
+  --accent: #173C55;
+  --accent-soft: #E7EEF1;
+  --green: #0F2A43;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; color-scheme: light; }
@@ -51,7 +51,7 @@ a { color: inherit; }
   position: sticky;
   top: 0;
   z-index: 10;
-  background: rgba(244, 236, 217, 0.92);
+  background: rgba(251, 249, 244, 0.93);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
@@ -114,8 +114,8 @@ h1.title {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #E8DECC;
-  color: #7A5A2E;
+  background: #E7EEF1;
+  color: #173C55;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -163,8 +163,8 @@ h1.title {
 .share-card {
   margin: 16px 0 4px;
   padding: 14px 15px;
-  background: #FFF9EF;
-  border: 1px solid #EADFCB;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 .share-card__head {
@@ -178,14 +178,14 @@ h1.title {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--accent);
-  background: #F3E9D8;
+  background: var(--accent-soft);
   border-radius: 5px;
   padding: 2px 7px;
 }
 .share-card__state {
   font-size: 10.5px;
   color: var(--accent);
-  background: #F1E6D4;
+  background: var(--accent-soft);
   border-radius: 4px;
   padding: 2px 6px;
 }
@@ -242,9 +242,9 @@ h1.title {
   margin-top: 14px;
   text-align: center;
   font-size: 12px;
-  color: #A79E90;
+  color: #687680;
 }
-.foot a { color: #8B8378; text-decoration: none; }
+.foot a { color: #526272; text-decoration: none; }
 .beian { margin-top: 6px; }
 .loading, .error {
   padding: 72px 0;

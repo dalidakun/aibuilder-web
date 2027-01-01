@@ -112,10 +112,10 @@
   var WS_COOLDOWN_MS = 60 * 1000;
   var HEAL_MIN_MS = 3000;      // 两次补数据的最小间隔
 
-  var UP = '#7E1319';
-  var DOWN = '#305C38';
-  var UP_SOFT = 'rgba(126, 19, 25, 0.55)';
-  var DOWN_SOFT = 'rgba(48, 92, 56, 0.55)';
+  var UP = '#B5483D';
+  var DOWN = '#27715A';
+  var UP_SOFT = 'rgba(181, 72, 61, 0.55)';
+  var DOWN_SOFT = 'rgba(39, 113, 90, 0.55)';
 
   var LS = {
     token: 'huideng.trade.token',
@@ -3152,62 +3152,62 @@
   var DEA_COLOR = '#2F6F8F';
 
   // ---------------------------------------------------------------- 走势图背景
-  // 右上角截图按钮后面的「背景」按钮：素白 / 墨黑 / 米黄（默认）。
-  // 只换走势图这一块的底色，页面其余部分照旧是米黄纸面；选择存 localStorage。
+  // 右上角截图按钮后面的「背景」按钮：素白 / 墨夜 / 暖瓷（默认）。
+  // 只换走势图这一块的底色，页面其余部分照旧是暖瓷纸面；选择存 localStorage。
   // 每个主题就是一组颜色：画布、坐标轴、十字线用上面的字段；画线层用 halo / labelBg。
   var LS_CHART_BG = 'huideng.trade.chartbg';
   var CHART_BG_DEFAULT = 'paper';
   var CHART_BG_LIST = [
     {
-      id: 'white', name: '素白', desc: '净白纸面，K 线更醒目', dark: false,
-      kBg: '#FFFDF7', emptyBg: '#F5EFDF',
-      text: '#6B6250', axisText: 'rgba(107, 98, 80, 0.86)', axisGrid: 'rgba(107, 98, 80, 0.18)',
-      border: '#E5DAC1', macdGrid: '#E8DEC8', zeroLine: '#C9BFA6',
-      crosshair: '#9E9E9E', crosshairLabelBg: '#1C1C1C', priceLine: '#8A7F68',
+      id: 'white', name: '素白', desc: '绢白纸面，K 线更醒目', dark: false,
+      kBg: '#FCFAF5', emptyBg: '#F4F0E6',
+      text: '#526272', axisText: 'rgba(82, 98, 114, 0.9)', axisGrid: 'rgba(82, 98, 114, 0.18)',
+      border: '#DED5C3', macdGrid: '#ECE5D8', zeroLine: '#CFC7B6',
+      crosshair: '#8B9AA5', crosshairLabelBg: '#173C55', priceLine: '#586773',
       up: UP, down: DOWN, upSoft: UP_SOFT, downSoft: DOWN_SOFT,
       dif: DIF_COLOR, dea: DEA_COLOR,
-      halo: 'rgba(255, 255, 255, 0.9)', dotRing: 'rgba(255, 255, 255, 0.92)',
-      labelBg: 'rgba(255, 253, 246, 0.96)', labelBgSoft: 'rgba(255, 253, 246, 0.95)',
-      crossDraw: 'rgba(36, 31, 22, .32)', ink: '#1A1A1A',
+      halo: 'rgba(252, 250, 245, 0.94)', dotRing: 'rgba(252, 250, 245, 0.96)',
+      labelBg: 'rgba(252, 250, 245, 0.97)', labelBgSoft: 'rgba(252, 250, 245, 0.95)',
+      crossDraw: 'rgba(15, 42, 67, 0.32)', ink: '#142A3A',
       force: {
-        fillUp: 'rgba(126, 19, 25, 0.14)', fillDown: 'rgba(48, 92, 56, 0.14)',
-        openUp: 'rgba(126, 19, 25, 0.24)', openDown: 'rgba(48, 92, 56, 0.24)',
-        line: 'rgba(28, 28, 28, 0.42)'
+        fillUp: 'rgba(181, 72, 61, 0.14)', fillDown: 'rgba(39, 113, 90, 0.14)',
+        openUp: 'rgba(181, 72, 61, 0.24)', openDown: 'rgba(39, 113, 90, 0.24)',
+        line: 'rgba(15, 42, 67, 0.42)'
       }
     },
     {
-      id: 'dark', name: '墨黑', desc: '深墨底，夜里看盘更沉静', dark: true,
-      kBg: '#1C2420', emptyBg: '#121815',
-      text: '#B8B19E', axisText: 'rgba(216, 206, 180, 0.72)', axisGrid: 'rgba(226, 216, 190, 0.12)',
-      border: 'rgba(226, 216, 190, 0.18)', macdGrid: 'rgba(226, 216, 190, 0.10)', zeroLine: 'rgba(226, 216, 190, 0.30)',
-      crosshair: 'rgba(226, 216, 190, 0.42)', crosshairLabelBg: '#3A453F', priceLine: '#8C948A',
+      id: 'dark', name: '墨夜', desc: '深海墨蓝底，夜里看盘更沉静', dark: true,
+      kBg: '#122B3F', emptyBg: '#0B1D2C',
+      text: '#B5C5D0', axisText: 'rgba(181, 197, 208, 0.78)', axisGrid: 'rgba(197, 216, 229, 0.12)',
+      border: 'rgba(197, 216, 229, 0.18)', macdGrid: 'rgba(197, 216, 229, 0.10)', zeroLine: 'rgba(197, 216, 229, 0.30)',
+      crosshair: 'rgba(197, 216, 229, 0.42)', crosshairLabelBg: '#1D4F6A', priceLine: '#7F9AAF',
       up: '#F06B6B', down: '#4DBB8E',
       upSoft: 'rgba(240, 107, 107, 0.55)', downSoft: 'rgba(77, 187, 142, 0.55)',
       dif: '#E6A255', dea: '#6CB7E3',
-      halo: 'rgba(11, 16, 13, 0.92)', dotRing: 'rgba(14, 20, 17, 0.94)',
-      labelBg: 'rgba(20, 27, 23, 0.95)', labelBgSoft: 'rgba(20, 27, 23, 0.85)',
-      crossDraw: 'rgba(226, 216, 190, .32)', ink: '#E8E1CF',
+      halo: 'rgba(7, 20, 31, 0.92)', dotRing: 'rgba(7, 20, 31, 0.95)',
+      labelBg: 'rgba(12, 31, 47, 0.96)', labelBgSoft: 'rgba(12, 31, 47, 0.88)',
+      crossDraw: 'rgba(197, 216, 229, 0.32)', ink: '#E8EEF2',
       force: {
         fillUp: 'rgba(240, 107, 107, 0.16)', fillDown: 'rgba(77, 187, 142, 0.16)',
         openUp: 'rgba(240, 107, 107, 0.26)', openDown: 'rgba(77, 187, 142, 0.26)',
-        line: 'rgba(226, 216, 190, 0.34)'
+        line: 'rgba(197, 216, 229, 0.34)'
       }
     },
     {
-      id: 'paper', name: '米黄', desc: '原来的米黄纸底', dark: false,
-      kBg: '#EEE7D4', emptyBg: '#F4ECD9',
-      text: '#6B6250', axisText: 'rgba(107, 98, 80, 0.9)', axisGrid: 'rgba(107, 98, 80, 0.22)',
-      border: '#E1D5B9', macdGrid: '#EADFC7', zeroLine: '#C9BFA6',
-      crosshair: '#B8B8B8', crosshairLabelBg: '#1C1C1C', priceLine: '#8A7F68',
+      id: 'paper', name: '暖瓷', desc: '温润暖瓷纸面（默认）', dark: false,
+      kBg: '#F4F0E6', emptyBg: '#FCFAF5',
+      text: '#526272', axisText: 'rgba(82, 98, 114, 0.9)', axisGrid: 'rgba(82, 98, 114, 0.22)',
+      border: '#DED5C3', macdGrid: '#E4DDCE', zeroLine: '#CFC7B6',
+      crosshair: '#98A6AF', crosshairLabelBg: '#173C55', priceLine: '#586773',
       up: UP, down: DOWN, upSoft: UP_SOFT, downSoft: DOWN_SOFT,
       dif: DIF_COLOR, dea: DEA_COLOR,
-      halo: 'rgba(255, 255, 255, 0.9)', dotRing: 'rgba(255, 255, 255, 0.92)',
-      labelBg: 'rgba(255, 253, 246, 0.96)', labelBgSoft: 'rgba(255, 253, 246, 0.95)',
-      crossDraw: 'rgba(36, 31, 22, .32)', ink: '#1A1A1A',
+      halo: 'rgba(252, 250, 245, 0.94)', dotRing: 'rgba(252, 250, 245, 0.96)',
+      labelBg: 'rgba(252, 250, 245, 0.97)', labelBgSoft: 'rgba(252, 250, 245, 0.95)',
+      crossDraw: 'rgba(15, 42, 67, 0.32)', ink: '#142A3A',
       force: {
-        fillUp: 'rgba(126, 19, 25, 0.14)', fillDown: 'rgba(48, 92, 56, 0.14)',
-        openUp: 'rgba(126, 19, 25, 0.24)', openDown: 'rgba(48, 92, 56, 0.24)',
-        line: 'rgba(28, 28, 28, 0.42)'
+        fillUp: 'rgba(181, 72, 61, 0.14)', fillDown: 'rgba(39, 113, 90, 0.14)',
+        openUp: 'rgba(181, 72, 61, 0.24)', openDown: 'rgba(39, 113, 90, 0.24)',
+        line: 'rgba(15, 42, 67, 0.42)'
       }
     }
   ];
@@ -3253,7 +3253,7 @@
 
   /**
    * 深色底上把偏暗的线色提亮（只影响显示，不改用户存的颜色、也不改画线数据）。
-   * 原来的均线 / 自动直线配色是按米黄纸底挑的深色，直接放在墨黑底上会看不清。
+   * 原来的均线 / 自动直线配色是按暖瓷纸底挑的深色，直接放在墨夜底上会看不清。
    */
   function chartInk(color) {
     if (!chartTheme().dark) return color;
@@ -3678,7 +3678,7 @@
 
   /** 背景菜单里的小样：52×36，左 3/4 是已走出的 K 线区，右边是未来空区，画几根迷你蜡烛和一条均线。 */
   function bgSwatchSvg(bg) {
-    var grid = bg.dark ? 'rgba(226,216,190,.16)' : 'rgba(107,98,80,.13)';
+    var grid = bg.dark ? 'rgba(197,216,229,.18)' : 'rgba(82,98,114,.16)';
     var ma = bg.dark ? '#EE86A7' : '#D6336C';
     return '<svg viewBox="0 0 52 36" aria-hidden="true">' +
       '<rect width="37" height="36" fill="' + bg.kBg + '"/>' +
@@ -4752,7 +4752,7 @@
   } catch (e) {}
 
   // 历史开平仓点统一用黑色
-  var TRADE_COLOR = '#1A1A1A';
+  var TRADE_COLOR = '#142A3A';
 
   function drawPoint(e) {
     if (!Chart.chart || !Chart.candle || !Draw.canvas) return null;
@@ -5055,8 +5055,8 @@
   }
 
   // 测距：两点之间的涨跌幅（按两点的价格算，和画线一样存画布相对位置）
-  var DRAW_UP = '#7E1319';
-  var DRAW_DOWN = '#305C38';
+  var DRAW_UP = '#B5483D';
+  var DRAW_DOWN = '#27715A';
 
   function measurePct(p1, p2) {
     return p1 ? (p2 - p1) / p1 * 100 : 0;
@@ -5085,7 +5085,7 @@
 
   // 自动直线：不同标的各有一套固定交叉点 / 月份数 / 斜率倍率。
   // x 是月份数，0 表示交叉点所在月份。
-  var AUTO_LINE_COLORS = ['#8E5A9E', '#B08A2E', '#1E5AA8', '#7E1319', '#305C38'];
+  var AUTO_LINE_COLORS = ['#8E5A9E', '#B08A2E', '#1E5AA8', '#B5483D', '#27715A'];
   var AUTO_LINE_MAX = 20;
   var AUTO_CONFIGS = {
     BTCUSDT: {
@@ -5428,7 +5428,7 @@
     return null;
   }
 
-  var LINE_COLORS = ['#1E5AA8', '#7E1319', '#305C38', '#B08A2E', '#8E5A9E', '#1A1A1A'];
+  var LINE_COLORS = ['#1E5AA8', '#B5483D', '#27715A', '#B08A2E', '#8E5A9E', '#142A3A'];
 
   /** 直线在当前周期是否可见（tfs 为空表示所有周期都显示）；设备不对的一律不显示。 */
   function lineShown(ln) {
@@ -6000,7 +6000,7 @@
     var y5 = Chart.candle.priceToCoordinate(v5);
     var y10 = Chart.candle.priceToCoordinate(v10);
     if (y5 == null || y10 == null) return;
-    var color = chartInk(open.area >= 0 ? '#7E1319' : '#305C38');
+    var color = chartInk(open.area >= 0 ? '#B5483D' : '#27715A');
     // 刚交叉的头一根里面积和平均力度都接近 0，直接写「刚交叉」，别让人以为是坏了
     var text = (open.b - open.a) < 1 ? '刚交叉' : forceMetric(open, Ind.forceMode).text;
     ctx.save();
@@ -6110,7 +6110,7 @@
         x: mx,
         y: cy,
         text: forceMetric(s, Ind.forceMode).text,
-        color: s.area >= 0 ? '#7E1319' : '#305C38'
+        color: s.area >= 0 ? '#B5483D' : '#27715A'
       });
     }
 
@@ -6926,7 +6926,7 @@
       priceLineVisible: true,
       priceLineWidth: 1,
       priceLineStyle: (LightweightCharts.LineStyle && LightweightCharts.LineStyle.Dashed) || 2,
-      priceLineColor: '#8A7F68',
+      priceLineColor: chartTheme().priceLine,
       lastValueVisible: false,
       // 自动直线（BTC / 上证指数，且只在日线及以上）也算进价格轴，放大后不会跑出画面；
       // 但绝不允许它把价格轴撑得离谱地把 K 线压扁
@@ -7007,7 +7007,7 @@
         layout: {
           // 画布透明，底色交给 #chart 容器的渐变：
           // 已经走出 K 线的区域 / 右侧还没走势的空区，颜色由 paintChartBg 按 chartTheme() 画。
-          background: { type: 'solid', color: 'rgba(238, 231, 212, 0)' },
+          background: { type: 'solid', color: 'rgba(244, 240, 230, 0)' },
           textColor: ct.text,
           fontSize: 12,
           fontFamily: fontFamily,
@@ -7094,7 +7094,7 @@
       Chart.macd = LightweightCharts.createChart($('chartMacd'), {
         autoSize: true,
         layout: {
-          background: { type: 'solid', color: 'rgba(238, 231, 212, 0)' },
+          background: { type: 'solid', color: 'rgba(244, 240, 230, 0)' },
           textColor: ct.text,
           fontSize: 12,
           fontFamily: fontFamily,
@@ -7713,7 +7713,7 @@
     if (histBtn) histBtn.addEventListener('click', function () { setHistActive(!Draw.showTrades); });
     var shotBtn = $('btnShot');
     if (shotBtn) shotBtn.addEventListener('click', screenshotChart);
-    // 走势图背景：素白 / 墨黑 / 米黄，点按钮在图内右上角弹出选项
+    // 走势图背景：素白 / 墨夜 / 暖瓷，点按钮在图内右上角弹出选项
     var bgBtn = $('btnBg');
     if (bgBtn) bgBtn.addEventListener('click', function (e) {
       if (e && e.stopPropagation) e.stopPropagation();
@@ -8047,7 +8047,7 @@
   }
 
   /**
-   * 图表底色：已走出 K 线的区域 #EEE7D4，右侧还没有走势的空区用页面底 #F4ECD9，
+   * 图表底色由 chartTheme() 的 kBg / emptyBg 决定（新色板：暖瓷 / 绢白；墨夜 / 深海蓝），
    * 分界就是最后一根（正在走的那根）K 线的右边缘。
    * 主图和副图各画一条，两张图的横坐标一致，分界线也就对得上。
    */
@@ -10216,7 +10216,7 @@
     openFlattenConfirm();
   }
 
-  /** 清仓确认弹窗：跟重置资金同一套米黄纸面弹窗，不再用浏览器原生 confirm。 */
+  /** 清仓确认弹窗：跟重置资金同一套暖瓷纸面弹窗，不再用浏览器原生 confirm。 */
   function openFlattenConfirm() {
     var m = $('flattenModal');
     var a = Account.data;
@@ -11445,7 +11445,7 @@
 
     // 指标偏好要在建图之前读，均线列表 / 成交量 / MACD 的初始状态才对
     loadIndPrefs();
-    // 走势图背景（素白 / 墨黑 / 米黄）也要在建图之前定下来，第一帧就是对的底色
+    // 走势图背景（素白 / 墨夜 / 暖瓷）也要在建图之前定下来，第一帧就是对的底色
     loadChartBg();
     syncForceBtn();
     Draw.lines = loadDrawings();
