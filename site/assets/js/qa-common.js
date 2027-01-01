@@ -1039,10 +1039,10 @@
 
   // ---------------------------------------------------------------- 缠学社区：帖子 / 标签 / 回复链
 
-  // $股票：$ 后直到空白 / 标点；#话题：# 后直到空白 / 标点（和 App 的标记规则一致）
+  // $股票：$ 后直到空白 / 标点；#话题：# 后直到空白 / 标点。
   // $股票 / #话题 / @姓名（@姓名 与云函数 mentionTokens 的字符范围一致）。
+  // $股票 的 $ 前不需要空格；汉字 / 字母 / 数字后面直接跟 $股票 也能激活。
   var TAG_RE = /(\$[^\s#$，。！？,;:!?（）()@\[\]]+)|(#([^\s#，。！？,;:!?（）()]+))|([@＠]([A-Za-z0-9_\u4e00-\u9fa5]{2,}))/g;
-  var BEFORE_RE = /[0-9A-Za-z\u4e00-\u9fa5]/;
 
   function tagHref(type, name) {
     var sort = '';
@@ -1063,19 +1063,13 @@
     while ((m = TAG_RE.exec(text)) !== null) {
       if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
       if (m[1]) {
-        // $ 前面紧贴汉字 / 字母 / 数字时不算股票引用（与 App / 云函数热榜口径一致）。
-        var before = m.index > 0 ? text.charAt(m.index - 1) : '';
-        if (before && BEFORE_RE.test(before)) {
-          el.appendChild(document.createTextNode(m[1]));
-        } else {
-          var sname = m[1].slice(1);
-          var sa = document.createElement('a');
-          sa.className = 'qa-hashtag qa-hashtag--stock';
-          sa.href = tagHref('stock', sname);
-          sa.textContent = m[1];
-          sa.title = '查看 $' + sname + ' 的相关讨论';
-          el.appendChild(sa);
-        }
+        var sname = m[1].slice(1);
+        var sa = document.createElement('a');
+        sa.className = 'qa-hashtag qa-hashtag--stock';
+        sa.href = tagHref('stock', sname);
+        sa.textContent = m[1];
+        sa.title = '查看 $' + sname + ' 的相关讨论';
+        el.appendChild(sa);
       } else if (m[2]) {
         var tname = m[2].slice(1);
         var ta = document.createElement('a');
@@ -1127,8 +1121,6 @@
       while ((m = TAG_RE.exec(text)) !== null) {
         var type = '';
         if (m[1]) {
-          var before = m.index > 0 ? text.charAt(m.index - 1) : '';
-          if (before && BEFORE_RE.test(before)) continue;
           type = 'stock';
         } else if (m[2]) {
           type = 'topic';

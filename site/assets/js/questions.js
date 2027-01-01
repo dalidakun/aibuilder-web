@@ -315,7 +315,6 @@
     var m;
     while ((m = re.exec(s)) !== null) {
       if (m[1] !== name) continue;
-      if (type === 'stock' && m.index > 0 && /[0-9A-Za-z\u4e00-\u9fa5]/.test(s.charAt(m.index - 1))) continue;
       return true;
     }
     return false;

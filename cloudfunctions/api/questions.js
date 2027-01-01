@@ -19,8 +19,8 @@
  *       hot    = 按 replyCount 倒序（回复越多越热；同回复数按 createdAt 倒序）
  *   热门话题 / 股票榜沿用 App 的累计热度公式：
  *       score = (4 + viewCount + likeCount*3 + replyCount*5) * (1 + 6/(ageHours+2))
- *   每个帖子里的每个标签只计一次；话题不含数字、长度最多 24；$股票也最多 24 字，
- *   且 $ 前一个字符不能是汉字 / 字母 / 数字（和 App 的经文引用边界一致）。
+ *   每个帖子里的每个标签只计一次；话题不含数字、长度最多 24；$股票也最多 24 字。
+ *   $股票标记前不需要空格，汉字 / 字母 / 数字后面直接跟 $股票 也能识别。
  *
  * 动作（都以 qa 开头，交给 index.js 的 qaHandle）：
  *   qaList   {offset?, limit?, topic?, stock?, sort?} 成员 / 管理员；最新 / 最热 + 回复链
@@ -65,10 +65,8 @@ function authorRoleFor(uid, name) {
 
 // 话题：与 App / 前端高亮规则一致；只从正文取，标题（网页没有标题）不参与。
 const TOPIC_RE = /#([^\s#，。！？,;:!?（）()]+)/g;
-// 股票引用：$股票名；#、$、标点、括号都是边界。
+// 股票引用：$股票名；#、$、标点、括号都是结束边界；$ 前不需要空格或其它字符。
 const STOCK_RE = /\$([^\s#$，。！？,;:!?（）()@\[\]]+)/g;
-// App 的 $经名 引用规则：标记前不能紧贴汉字 / 字母 / 数字（避免把长词误当引用）。
-const BEFORE_RE = /[0-9A-Za-z\u4e00-\u9fa5]/;
 
 /** 正文里所有 #话题（原样：可能含数字、可能超过 24 字；热榜会再过滤）。 */
 function topicTokens(text) {
@@ -87,8 +85,6 @@ function stockTokens(text) {
   const re = new RegExp(STOCK_RE.source, "g");
   let m;
   while ((m = re.exec(s)) !== null) {
-    const before = m.index > 0 ? s.charAt(m.index - 1) : "";
-    if (before && BEFORE_RE.test(before)) continue;
     out.push(m[1]);
   }
   return out;
