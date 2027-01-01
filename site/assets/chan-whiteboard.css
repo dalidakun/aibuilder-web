@@ -11,23 +11,21 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  gap: 6px;
-  height: 32px;
-  padding: 0 11px 0 9px;
-  border: 1px solid rgba(15, 42, 67, 0.14);
-  border-radius: 10px;
-  background: var(--ink-wash);
-  color: var(--ink);
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-deep);
   font-family: var(--font);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 1px 1px rgba(15, 42, 67, 0.04);
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease,
-    box-shadow 0.16s ease, transform 0.16s ease;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .topnav__wb svg {
@@ -37,15 +35,12 @@
 }
 
 .topnav__wb:hover {
-  border-color: var(--ink);
-  background: var(--ink);
-  box-shadow: 0 5px 12px -7px rgba(15, 42, 67, 0.55);
-  color: var(--surface);
+  background: var(--ink-wash);
+  color: var(--ink);
 }
 
 .topnav__wb:active {
-  box-shadow: none;
-  transform: translateY(1px);
+  background: var(--ink-wash-strong);
 }
 
 .topnav__wb:focus-visible {
@@ -1916,10 +1911,9 @@ html.cwb-open .cwb-launch {
   }
 
   .topnav__wb {
-    height: 30px;
-    padding: 0 9px 0 8px;
+    padding: 0 8px;
     gap: 5px;
-    border-radius: 9px;
+    border-radius: 8px;
     font-size: 12px;
   }
 
