@@ -2177,6 +2177,77 @@ html.page-account-admin-doc::-webkit-scrollbar {
   filter: drop-shadow(0 4px 10px rgba(15, 31, 20, 0.28));
 }
 
+/* 没有自定义封面时的默认缩略图：6 套配色 / 装饰位置，按课程内容稳定分配。 */
+.account-video-card__thumb--2 {
+  background:
+    radial-gradient(circle at 72% 24%, rgba(255, 244, 214, 0.26), transparent 34%),
+    radial-gradient(circle at 15% 85%, rgba(255, 225, 180, 0.12), transparent 45%),
+    linear-gradient(135deg, #6D451B, #A96F2D 56%, #D6A356);
+}
+
+.account-video-card__thumb--2::after {
+  right: auto;
+  bottom: -52px;
+  left: -38px;
+  width: 150px;
+  height: 150px;
+}
+
+.account-video-card__thumb--3 {
+  background:
+    radial-gradient(circle at 25% 20%, rgba(206, 245, 240, 0.22), transparent 34%),
+    linear-gradient(135deg, #17454B, #2B6C74 58%, #5D9CA1);
+}
+
+.account-video-card__thumb--3::after {
+  top: -78px;
+  right: -52px;
+  bottom: auto;
+  width: 160px;
+  height: 160px;
+}
+
+.account-video-card__thumb--4 {
+  background:
+    radial-gradient(circle at 78% 20%, rgba(255, 225, 240, 0.22), transparent 35%),
+    linear-gradient(135deg, #462744, #76466E 58%, #AD7DA0);
+}
+
+.account-video-card__thumb--4::after {
+  right: -24px;
+  bottom: -78px;
+  width: 180px;
+  height: 180px;
+}
+
+.account-video-card__thumb--5 {
+  background:
+    radial-gradient(circle at 25% 75%, rgba(220, 230, 255, 0.2), transparent 40%),
+    linear-gradient(135deg, #1F3050, #3D5584 58%, #7189B5);
+}
+
+.account-video-card__thumb--5::after {
+  top: -70px;
+  right: auto;
+  bottom: auto;
+  left: -48px;
+  width: 170px;
+  height: 170px;
+}
+
+.account-video-card__thumb--6 {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 232, 205, 0.22), transparent 34%),
+    linear-gradient(135deg, #51271B, #8E4935 58%, #C78162);
+}
+
+.account-video-card__thumb--6::after {
+  right: -42px;
+  bottom: -40px;
+  width: 130px;
+  height: 130px;
+}
+
 .account-video-card__body {
   display: flex;
   flex-direction: column;

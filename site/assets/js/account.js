@@ -156,6 +156,17 @@
   // ---------------------------------------------------------------- 我的课程卡片（后台维护）
 
   var COURSE_CARD_PLAY_SVG = '<svg class="account-video-card__play" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="currentColor" opacity=".2"/><path d="M27 20l20 12-20 12z" fill="currentColor"/></svg>';
+  var COURSE_CARD_THEME_COUNT = 6;
+
+  /** 没有自定义封面时：按标题稳定分配一套默认缩略图样式（1-6）。 */
+  function courseCardThemeIndex(c) {
+    var s = String((c && c.title) || '').trim();
+    var hash = 0;
+    for (var i = 0; i < s.length; i += 1) {
+      hash = (Math.imul(hash, 31) + s.charCodeAt(i)) >>> 0;
+    }
+    return (hash % COURSE_CARD_THEME_COUNT) + 1;
+  }
 
   function fmtCourseCardTime(ms) {
     var n = Number(ms) || 0;
@@ -175,7 +186,7 @@
     var titleText = String(c.title || '课程');
     a.setAttribute('aria-label', '打开课程：' + titleText);
 
-    var thumb = h('span', 'account-video-card__thumb');
+    var thumb = h('span', 'account-video-card__thumb account-video-card__thumb--' + courseCardThemeIndex(c));
     thumb.setAttribute('aria-hidden', 'true');
     var imgSrc = String(c.image || '');
     if (imgSrc) {
