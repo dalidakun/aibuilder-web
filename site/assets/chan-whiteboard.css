@@ -1,10 +1,83 @@
 /* ==========================================================================
    缠论读书会 · 教学白板（chan-whiteboard.js）
-   右上角悬浮入口 + 整屏白板。画布本身是独立的世界坐标，界面沿用的是
+   独立阅读页的入口在顶栏左侧（嵌入无顶栏时回退到右上角悬浮入口）+ 整屏白板。画布本身是独立的世界坐标，界面沿用的是
    全站暖瓷纸感：绢白面板、砂釉分隔线、墨蓝强调色；画布背景由主题决定。
    ========================================================================== */
 
-/* ---------------------------- 右上角悬浮入口 ---------------------------- */
+/* 独立阅读页：白板工具按钮放在顶栏左侧，紧跟 Logo；其余页面结构不受影响。 */
+
+.topnav__wb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border: 1px solid rgba(15, 42, 67, 0.14);
+  border-radius: 10px;
+  background: var(--ink-wash);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(15, 42, 67, 0.04);
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease,
+    box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.topnav__wb svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+.topnav__wb:hover {
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: 0 5px 12px -7px rgba(15, 42, 67, 0.55);
+  color: var(--surface);
+}
+
+.topnav__wb:active {
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+.topnav__wb:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html.cwb-open .topnav__wb {
+  visibility: hidden;
+}
+
+/* 桌面窄段：菜单仍完整显示时，工具按钮收成图标，给右侧菜单留出空间。 */
+@media (min-width: 761px) and (max-width: 880px) {
+  .topnav__wb {
+    width: 32px;
+    margin-left: -8px;
+    margin-right: -8px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .topnav__wb span {
+    display: none;
+  }
+}
+
+/* 被嵌进没有顶栏的阅读窗口时，继续使用右上角悬浮入口。 */
+html:not(.is-embedded) .cwb-launch {
+  display: none;
+}
+
+/* ---------------------------- 右上角悬浮入口（嵌入模式） ---------------------------- */
 
 .cwb-launch {
   position: fixed;
@@ -1510,7 +1583,7 @@ html.cwb-open .cwb-launch {
 
 @media (max-width: 1420px) {
   /* 白板按钮和 A+ 同一行，右侧留出按钮宽度，避免压住翻课 / 字号按钮 */
-  .chan-bar {
+  html.is-embedded .chan-bar {
     padding-right: 92px;
   }
 }
@@ -1537,7 +1610,7 @@ html.cwb-open .cwb-launch {
     display: none;
   }
 
-  .chan-bar {
+  html.is-embedded .chan-bar {
     padding-right: 58px;
   }
 }
@@ -1554,7 +1627,7 @@ html.cwb-open .cwb-launch {
     top: 4px;
   }
 
-  .chan-bar {
+  html.is-embedded .chan-bar {
     padding-right: 50px;
     gap: 4px;
   }
@@ -1841,6 +1914,19 @@ html.cwb-open .cwb-launch {
   html.is-embedded .cwb-launch {
     top: 4px;
   }
+
+  .topnav__wb {
+    height: 30px;
+    padding: 0 9px 0 8px;
+    gap: 5px;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+
+  .topnav__wb svg {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 @media (max-width: 360px) {
@@ -1854,7 +1940,7 @@ html.cwb-open .cwb-launch {
     margin-left: auto;
   }
 
-  .chan-bar {
+  html.is-embedded .chan-bar {
     padding-right: 46px;
   }
 
@@ -1898,6 +1984,7 @@ html.cwb-open .cwb-launch {
   }
 
   .cwb-launch__btn,
+  .topnav__wb,
   .cwb-tool,
   .cwb-iconbtn,
   .cwb-btn {

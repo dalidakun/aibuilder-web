@@ -1153,7 +1153,17 @@ NAVSHEET_SCRIPT = """<script>
 </script>"""
 
 
-def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "") -> str:
+CHAN_WHITEBOARD_TOPBAR_BUTTON = (
+    '<button type="button" class="topnav__wb" id="cwbOpenTop" aria-haspopup="dialog" '
+    'aria-controls="cwb" aria-label="打开教学白板" title="打开教学白板">'
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" '
+    'stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.4" width="18" height="13.2" rx="2.2"/>'
+    '<path d="M7 9h5.5M7 12.4h8.5"/><path d="m8.2 21 3.2-3.4M15.8 21l-3.2-3.4"/></svg>'
+    '<span>白板</span></button>'
+)
+
+
+def render_side(common: dict, rel: str, current: str, extra: str = "", views: bool = False, sub: str = "", left_tools: str = "") -> str:
     """渲染全站统一的顶部横向菜单。
 
     一级菜单：缠学社区 / 网课报名（报名开关开启后才显示）/ 缠中说禅 / 模拟练习。
@@ -1294,9 +1304,10 @@ def render_side(common: dict, rel: str, current: str, extra: str = "", views: bo
     if not extra:
         extra = ACCOUNT_LINK.format(rel=rel)
 
+    left_tools_html = f"\n    {left_tools}" if left_tools else ""
     header = f"""<header class="topnav">
   <div class="topnav__inner">
-    {brand}
+    {brand}{left_tools_html}
     <nav class="topnav__menu" aria-label="主导航">
       {menu}
     </nav>
@@ -1445,7 +1456,7 @@ def build_chan(common: dict) -> int:
         "CHAN_TOC": toc,
         "CHAN_PDF_VER": pdf_ver,
         "CHAN_PDF_SIZE": pdf_size,
-        "SITE_NAV": render_side(common, rel, "chan", sub="lessons"),
+        "SITE_NAV": render_side(common, rel, "chan", sub="lessons", left_tools=CHAN_WHITEBOARD_TOPBAR_BUTTON),
     }
     out = tpl
     for key, value in values.items():

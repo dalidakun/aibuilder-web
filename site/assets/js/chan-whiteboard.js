@@ -1,6 +1,6 @@
 /* 缠论读书会 · 教学白板（chan-whiteboard.js）
    ---------------------------------------------------------------------------
-   右上角「白板」按钮打开一块整屏教学白板：
+   顶栏左侧「白板」按钮（嵌入无顶栏时沿用右上角悬浮按钮）打开一块整屏教学白板：
    - 画笔 / 荧光笔 / 橡皮 / 直线 / 箭头 / 矩形 / 椭圆 / 文字 / 激光笔 / 插图
    - 自动配色：切换绘图工具时使用该工具默认 / 手动选过的颜色，可用颜色条右侧「自动」开关关掉
    - 无限画布：按住空格或中键拖动平移，Ctrl+滚轮或双指缩放，0 一键适应内容
@@ -6828,7 +6828,9 @@
   /* ------------------------------- 事件绑定 ------------------------------- */
 
   function bind() {
-    el.open.addEventListener("click", openBoard);
+  el.open.addEventListener("click", openBoard);
+  var openTop = byId("cwbOpenTop");
+  if (openTop) openTop.addEventListener("click", openBoard);
     el.close.addEventListener("click", closeBoard);
 
     el.fileBtn.addEventListener("click", function (e) {
