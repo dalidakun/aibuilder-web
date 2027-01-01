@@ -1773,7 +1773,8 @@ a:hover {
   display: none !important;
 }
 
-/* 网课报名独立入口（报名开关打开后才显示）：不加胶囊底、不加阴影，只用绿色文字 / 图标。 */
+/* 网课报名独立入口（报名开关打开后才显示）：默认只用绿色文字 / 图标；
+   点击进入后（.is-on / aria-current）和其他菜单项走同一套选中/悬停高亮。 */
 .topnav__item--course {
   background: transparent;
   color: var(--accent);
@@ -1783,23 +1784,7 @@ a:hover {
 }
 
 .topnav__item--course .topnav__ico {
-  color: var(--accent);
-}
-
-.topnav__item--course:hover,
-.topnav__item--course.is-on,
-.topnav__item--course[aria-current="page"] {
-  background: transparent;
-  color: var(--accent-deep);
-  font-weight: 600;
-  text-decoration: none;
-  box-shadow: none;
-}
-
-.topnav__item--course:hover .topnav__ico,
-.topnav__item--course.is-on .topnav__ico,
-.topnav__item--course[aria-current="page"] .topnav__ico {
-  color: var(--accent-deep);
+  color: inherit;
 }
 
 .topnav__ico {
@@ -2160,7 +2145,7 @@ a:hover {
     font-weight: 600;
   }
 
-  /* 手机端「网课报名」也独立放在社区和缠中说禅之间：同样只用绿色文字 / 图标，无底无阴影。 */
+  /* 手机端「网课报名」默认是绿色文字 / 图标；选中和悬停时跟其他底部菜单项走同一套高亮。 */
   .bottomnav__item--course {
     background: transparent;
     color: var(--accent);
@@ -2169,19 +2154,7 @@ a:hover {
   }
 
   .bottomnav__item--course .bottomnav__ico {
-    color: var(--accent);
-  }
-
-  .bottomnav__item--course.is-on,
-  .bottomnav__item--course[aria-current="page"] {
-    background: transparent;
-    color: var(--accent-deep);
-    font-weight: 600;
-  }
-
-  .bottomnav__item--course.is-on .bottomnav__ico,
-  .bottomnav__item--course[aria-current="page"] .bottomnav__ico {
-    color: var(--accent-deep);
+    color: inherit;
   }
 
   .bottomnav__ico {
