@@ -19,7 +19,7 @@ body.chan-page {
 
 /* 侧边栏里的课程目录（搜索 + 108 课列表） */
 
-/* 年度会员入口：放在搜索框与课程列表之间，暖瓷香槟金与纸面同色系，整张卡是一个公开的网课报名入口。 */
+/* 年度会员入口：放在搜索框与课程列表之间，只用暖瓷香槟金与纸面同色系，不画边框、环线或下划线；整张卡是公开的网课报名入口。 */
 .chan-member-promo {
   position: relative;
   display: flex;
@@ -30,40 +30,18 @@ body.chan-page {
   overflow: hidden;
   margin: 2px 4px 12px;
   padding: 15px 16px 13px;
-  border: 1px solid rgba(199, 162, 100, 0.58);
   border-radius: 14px;
   background:
     radial-gradient(circle at 100% 0, rgba(199, 162, 100, 0.22), transparent 46%),
     linear-gradient(146deg, #FCF8EF 0%, #F4E8D1 100%);
-  box-shadow:
-    0 12px 24px -21px rgba(80, 56, 19, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  box-shadow: 0 12px 24px -21px rgba(80, 56, 19, 0.5);
   color: var(--ink);
   text-decoration: none;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-.chan-member-promo::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: -48px;
-  right: -42px;
-  width: 132px;
-  height: 132px;
-  border: 1px solid rgba(199, 162, 100, 0.31);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 17px rgba(199, 162, 100, 0.075),
-    0 0 0 34px rgba(199, 162, 100, 0.045);
-  pointer-events: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .chan-member-promo:hover {
-  border-color: rgba(160, 121, 57, 0.78);
-  box-shadow:
-    0 16px 26px -20px rgba(80, 56, 19, 0.64),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  box-shadow: 0 16px 26px -20px rgba(80, 56, 19, 0.64);
   color: var(--ink);
   text-decoration: none;
   transform: translateY(-1px);
@@ -118,8 +96,6 @@ body.chan-page {
   align-items: center;
   gap: 5px;
   margin-top: 11px;
-  padding-bottom: 2px;
-  border-bottom: 1px solid rgba(128, 96, 44, 0.38);
   color: var(--gold-ink);
   font-size: 10.5px;
   font-weight: 600;
