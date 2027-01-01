@@ -3537,7 +3537,7 @@ body.qa-reply-sheet-open {
   min-width: 0;
   overflow: hidden;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 650;
   line-height: 1.45;
   text-overflow: ellipsis;
