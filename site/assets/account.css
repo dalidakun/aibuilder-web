@@ -2133,12 +2133,12 @@ html.page-account-admin-doc::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
   flex: 0 1 280px;
   width: 280px;
   max-width: 100%;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
   background: var(--tint-bg);
@@ -2168,7 +2168,7 @@ html.page-account-admin-doc::-webkit-scrollbar {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 16 / 8.5;
+  aspect-ratio: 16 / 7.4;
   overflow: hidden;
   border-radius: 10px;
   color: #F7F2E6;
@@ -2341,8 +2341,8 @@ html.page-account-admin-doc::-webkit-scrollbar {
   }
 
   .account-video-card {
-    gap: 6px;
-    padding: 8px 10px;
+    gap: 4px;
+    padding: 6px 10px;
   }
 }
 
