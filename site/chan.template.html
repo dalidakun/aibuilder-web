@@ -29,13 +29,6 @@
   <h1 class="sr-only">缠论读书会 · 缠中说禅《教你炒股票》{{CHAN_COUNT}} 课</h1>
 
   <aside class="chan-side" id="chanSide" aria-label="课程目录">
-    <!-- 年度会员入口：公开链接，不依赖登录态。整张卡可点，前往网课报名页。 -->
-    <a class="chan-member-promo" href="{{REL}}pages/index.html" aria-label="了解年度会员权益，前往网课报名">
-      <span class="chan-member-promo__eyebrow"><span class="chan-member-promo__star" aria-hidden="true">✦</span>ANNUAL MEMBERSHIP</span>
-      <span class="chan-member-promo__title">与同路人，<br>长期同行。</span>
-      <span class="chan-member-promo__sub">深度研习 · 一年陪伴 · 案例复盘</span>
-      <span class="chan-member-promo__cta">了解年度会员权益<span class="chan-member-promo__arrow" aria-hidden="true">→</span></span>
-    </a>
     <div class="chan-side__head">
       <div class="chan-side__bar">
         <span class="chan-side__title">课程目录</span>
@@ -56,6 +49,13 @@
         <button type="button" class="chan-search__clear" id="chanSearchClear" aria-label="清除搜索" hidden>×</button>
       </div>
     </div>
+    <!-- 年度会员入口：放在搜索框下面、课程列表上面；公开链接，不依赖登录态。整张卡可点，前往网课报名页。 -->
+    <a class="chan-member-promo" href="{{REL}}pages/index.html" aria-label="了解年度会员权益，前往网课报名">
+      <span class="chan-member-promo__eyebrow"><span class="chan-member-promo__star" aria-hidden="true">✦</span>ANNUAL MEMBERSHIP</span>
+      <span class="chan-member-promo__title">与同路人，<br>长期同行。</span>
+      <span class="chan-member-promo__sub">深度研习 · 一年陪伴 · 案例复盘</span>
+      <span class="chan-member-promo__cta">了解年度会员权益<span class="chan-member-promo__arrow" aria-hidden="true">→</span></span>
+    </a>
     <nav class="chan-toc-wrap" aria-label="课程列表">
       <ol class="chan-toc" id="chanToc">{{CHAN_TOC}}</ol>
       <p class="chan-side__empty" id="chanEmpty" hidden>没有匹配的课程</p>
