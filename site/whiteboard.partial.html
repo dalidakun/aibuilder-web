@@ -51,6 +51,7 @@
       </div>
 
       <div class="cwb-opts" id="cwbOpts" role="toolbar" aria-label="填充与背景">
+        <button type="button" class="cwb-sizebtn" id="cwbSizeBtn" title="调整当前工具大小" aria-label="调整当前工具大小">粗细</button>
         <button type="button" class="cwb-fillbtn" id="cwbFillBtn" aria-pressed="false" title="形状填充">填充</button>
       </div>
     </div>
@@ -84,6 +85,7 @@
   <div class="cwb-pop cwb-selmenu" id="cwbSelMenu" hidden role="menu">
     <p class="cwb-pop__head" id="cwbSelMenuHead">已选</p>
     <button type="button" data-sel-act="copy">复制（Ctrl+C）</button>
+    <button type="button" data-sel-act="unlink-node" hidden>取消节点</button>
     <button type="button" data-sel-act="paste" hidden>粘贴（Ctrl+V）</button>
     <div class="cwb-pop__sep" role="separator"></div>
     <button type="button" data-sel-act="delete" class="is-danger">删除（Delete）</button>
@@ -130,9 +132,8 @@
       <input type="number" class="cwb-sizemenu__val" id="cwbSizeVal" min="1" max="40" step="1" value="4" aria-label="大小">
     </div>
     <input type="range" id="cwbSizeRange" min="1" max="40" step="1" value="4" aria-label="工具大小">
-    <p class="cwb-sizemenu__note">选中工具后，在画布滚滚轮即可调大小</p>
+    <p class="cwb-sizemenu__note">再次点击当前工具或点工具栏「粗细 / 字号」按钮可打开这里；选中对象后滚轮也能调大小，未选中时滚轮平移画布</p>
   </div>
 </div>
 <input type="file" id="cwbImportInput" accept="application/json,.json" hidden>
 <input type="file" id="cwbImageInput" accept="image/*" hidden>
-

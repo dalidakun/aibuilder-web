@@ -13,6 +13,7 @@ const crypto = require("crypto");
 const createTrade = require("../cloudfunctions/api/trade.js");
 const {
   COURSE_STARTING_PAID,
+  COURSE_PRICE_BASE_COUNT,
   coursePriceForCount,
   courseNextThreshold,
 } = require("../cloudfunctions/api/course-config.js");
@@ -939,19 +940,22 @@ async function main() {
   assert.strictEqual(renewedExpired.serviceExpiresOn, expectedJoinEnd);
   assert.strictEqual(renewedExpired.oldExpiresOn, "2020-12-31");
 
-  // 报名人数跨档后，续费展示 / 记录的是新一档的最新价。
+  // 补到价格基准后的下一位（至少累计 68 人），续费展示 / 记录的是新的最新价。
   const paidNow = [...db.collection("courseSignups").rows.values()]
     .filter((r) => r.status === "paid" || r.status === "confirmed").length;
   const countNow = COURSE_STARTING_PAID + paidNow;
-  const nextThreshold = courseNextThreshold(countNow);
-  for (let i = countNow; i < nextThreshold; i += 1) {
+  const targetCount = Math.max(
+    courseNextThreshold(countNow),
+    COURSE_PRICE_BASE_COUNT + 1
+  );
+  for (let i = countNow; i < targetCount; i += 1) {
     await db.collection("courseSignups").add({
       name: "续费涨价档" + i, phone: "1340000" + String(1000 + i),
       price: 500, status: "paid", createdAt: Date.now(),
     });
   }
   const latestPrice = currentCoursePrice();
-  assert.notStrictEqual(latestPrice, renewedExpired.price, "新档位价格已经变化");
+  assert.notStrictEqual(latestPrice, renewedExpired.price, "新增 1 人后价格已经变化");
   const renewedLatest = expectOk(
     await call("tradeServiceRenew", { token: joinLogin.token, expectedExpiresOn: expectedJoinEnd })
   );

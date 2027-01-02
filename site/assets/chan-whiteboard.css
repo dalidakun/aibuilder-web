@@ -155,7 +155,8 @@ html.cwb-open .cwb-launch {
   --cwb-oy: 70px;
   position: fixed;
   inset: 0;
-  z-index: 300;
+  /* 白板固定在所有页面通用，必须盖住手机底部导航（z-index 320）与嵌入页视口（1200）。 */
+  z-index: 2000;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1081,7 +1082,8 @@ html.cwb-open .cwb-launch {
   height: 14px;
 }
 
-.cwb-fillbtn {
+.cwb-fillbtn,
+.cwb-sizebtn {
   flex: 0 0 auto;
   height: 26px;
   padding: 0 8px;
@@ -2010,9 +2012,8 @@ html.cwb-open .cwb-launch {
     row-gap: 1px;
   }
 
-  /* 「填充」按钮只在矩形 / 椭圆时出现；它藏起来时整块 opts 不占位
-     （否则会白白多出 10px 的一行留白） */
-  .cwb-opts:has(> .cwb-fillbtn[hidden]) {
+  /* 填充 / 粗细按钮都藏起来时整块 opts 不占位（否则会白白多出一行留白） */
+  .cwb-opts:not(:has(> .cwb-sizebtn:not([hidden]))):not(:has(> .cwb-fillbtn:not([hidden]))) {
     display: none;
   }
 

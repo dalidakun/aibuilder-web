@@ -1,8 +1,10 @@
 /* 网课报名（/pages/index.html）
  * 不再分期、不设截止时间，随时可以报名；报名需要姓名、手机号、推荐人姓名和手机号。
- * 价格按累计已付费人数分档：500 元起，累计满 40 人后每增加 20 人，新报名上涨 20%。
+ * 价格随累计已付费人数逐人上涨：以累计 67 人、720 元为基准，
+ * 每多 1 人，新报名价格按上一价上涨 1%（四舍五入到元）。
  * 每天三场（早上 09:00 / 下午 15:00 / 晚上 19:00，每天 1-2 小时、连续 5 天），报名时必选一个场次；
- * 某个场次报满 20 人（已付费）后，在之后的星期一开课，人数与开课日期由 courseInfo 返回。
+ * 某个场次报满 20 人（已付费）后，在之后的下一个周一对应时间开课；到点后本期截止并
+ * 重新累计下一期，人数与开课 / 截止时间由 courseInfo 返回。
  */
 (function () {
   'use strict';
@@ -17,16 +19,20 @@
   ];
 
   var FALLBACK = {
-    price: 500,
+    price: 720,
     paidCount: 0,
-    cumulative: 37,
+    cumulative: 67,
     openThreshold: 20,
-    nextThreshold: 40,
-    nextPrice: 600,
+    nextThreshold: 68,
+    nextPrice: 727,
     basePrice: 500,
-    firstThreshold: 40,
-    stepPeople: 20,
-    increasePct: 20,
+    firstThreshold: 67,
+    priceBase: 720,
+    priceBaseCount: 67,
+    stepPeople: 1,
+    increasePct: 1,
+    priceStepPeople: 1,
+    priceStepPct: 1,
     registrationOpen: true,
     sessionThreshold: 20,
     sessions: SESSION_FALLBACK.map(function (s) {
@@ -149,29 +155,40 @@
       var threshold = Number(s.threshold) || Number(info.sessionThreshold) || 20;
       var count = Math.max(0, Number(s.paidCount) || 0);
       var filled = s.filled === true || count >= threshold;
+      var started = startedSession(s);
+      var startTime = s.startTime ? ' ' + s.startTime : '';
+      var startText = fmtSessionDate(s.startDate) + startTime;
       var bar = card.querySelector('[data-session-bar]');
       var countEl = card.querySelector('[data-session-count]');
       var stateEl = card.querySelector('[data-session-state]');
       if (bar) bar.style.width = Math.min(100, Math.round((count / threshold) * 100)) + '%';
       if (countEl) {
         countEl.textContent = filled
-          ? '已报 ' + count + ' 人 · 已报满'
+          ? '已报 ' + count + ' 人 · ' + (started ? '已开课' : '已达开课人数')
           : '已报 ' + count + ' / ' + threshold + ' 人';
       }
       if (stateEl) {
         if (!filled) {
-          stateEl.textContent = '还差 ' + Math.max(0, threshold - count) + ' 人，报满后下周一开课';
+          stateEl.textContent =
+            '还差 ' + Math.max(0, threshold - count) + ' 人，满员后下周一' + startTime + ' 开课';
         } else if (s.startDate) {
-          stateEl.textContent = s.started === true
-            ? '已开课 · ' + fmtSessionDate(s.startDate) + '起'
-            : '已报满 · ' + fmtSessionDate(s.startDate) + '开课';
+          stateEl.textContent = started
+            ? '已开课 · ' + startText + '起'
+            : startText + ' 开课 · 开课前仍可报名';
         } else {
-          stateEl.textContent = '已报满 · 报满后的下周一开课';
+          stateEl.textContent = started
+            ? '已开课'
+            : '已达开课人数 · 下周一' + startTime + ' 开课，开课前仍可报名';
         }
       }
       card.classList.toggle('is-filled', filled);
-      card.classList.toggle('is-started', s.started === true);
+      card.classList.toggle('is-started', started);
     });
+  }
+
+  // 已满 20 人、但还没到开课时间（下周一对应时间）的场次仍然可以报名。
+  function startedSession(session) {
+    return session && session.started === true;
   }
 
   function loadSavedSignup() {
@@ -294,20 +311,24 @@
     var lead = $('courseSignupLead');
     if (lead) {
       lead.innerHTML = open
-        ? '三个场次，每天 1-2 小时、连续 5 天，选一个适合你时间安排的场次；<br class="course-signup__lead-break">任意场次报满 ' +
+        ? '每天三个场次，每场连续 5 天、每天 1-2 小时，选一个适合你的时间；<br class="course-signup__lead-break">每场满 ' +
           threshold +
-          ' 人后，该场次将在之后的星期一开课，其他场次等满20人再开课。一天只有一场，当天不重复讲课。'
+          ' 人后，下周一对应时间开课，到点截止并重新累计下一期。各场次独立计算，每天只上一场。'
         : '报名还未开启，请稍后再来。';
     }
     setText('coursePaidCount', String(sessionPaidTotal()));
     setText('courseCumulative', String(Number(info.cumulative) || 0));
-    setText('courseNextThreshold', String(Number(info.nextThreshold) || 40));
+    setText('courseNextThreshold', String(Number(info.nextThreshold) || 68));
     setText('courseNextPrice', fmtPrice(info.nextPrice));
+    var priceBaseCount = Number(info.priceBaseCount) || 67;
+    var priceBase = Number(info.priceBase) || 720;
+    var priceStepPeople = Number(info.priceStepPeople) || 1;
+    var priceStepPct = Number(info.priceStepPct) || 1;
     setText('coursePriceNote',
-      '年费按累计已付费人数分档：满 ' + (Number(info.firstThreshold) || 40) +
-      ' 人起，每增加 ' + (Number(info.stepPeople) || 20) +
-      ' 人，新报名价格在上一档基础上上涨 ' + (Number(info.increasePct) || 20) +
-      '%。2026年12月最初起始价格' + fmtPrice(info.basePrice) + '元。');
+      '年费随累计已付费人数逐人上涨：以累计 ' + priceBaseCount +
+      ' 人、' + fmtPrice(priceBase) + ' 元为基准，每增加 ' + priceStepPeople +
+      ' 人，新报名价格在上一价基础上上涨 ' + priceStepPct +
+      '%（四舍五入到元）。');
     renderSessions();
     syncSubmitButton();
     syncViewButton();

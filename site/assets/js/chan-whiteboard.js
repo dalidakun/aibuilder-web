@@ -3,7 +3,7 @@
    顶栏左侧「白板」按钮（嵌入无顶栏时沿用右上角悬浮按钮）打开一块整屏教学白板：
    - 画笔 / 荧光笔 / 橡皮 / 直线 / 箭头 / 矩形 / 椭圆 / 文字 / 激光笔 / 插图
    - 自动配色：切换绘图工具时使用该工具默认 / 手动选过的颜色，可用颜色条右侧「自动」开关关掉
-   - 无限画布：按住空格或中键拖动平移，Ctrl+滚轮或双指缩放，0 一键适应内容
+   - 连续画布：滚轮上下平移，也可按住空格或中键拖动平移
    - 选中元素后短按空格从它右侧伸出带连线的新文字节点，可连续接龙；按住空格是抓手平移
    - 一块连续白板：上有顶部、左、右边界，向下无限延伸，不分页
    - 背景（绢白 / 墨夜 / 暖瓷 / 浅绿 / 浅蓝 / 浅灰 / 方格 / 点阵 / 横线）
@@ -56,6 +56,7 @@
     bgs: byId("cwbBgs"),
     bgToggle: byId("cwbBgToggle"),
     extendBtn: byId("cwbExtendBtn"),
+    sizeBtn: byId("cwbSizeBtn"),
     sizeMenu: byId("cwbSizeMenu"),
     sizeName: byId("cwbSizeName"),
     sizeVal: byId("cwbSizeVal"),
@@ -139,20 +140,11 @@
     toolWidths[k] = DEFAULT_TOOL_WIDTHS[k];
   });
   var textSizeCustomized = false;
-  var SIZE_WHEEL_TOOLS = {
-    pen: 1,
-    highlighter: 1,
-    eraser: 1,
-    line: 1,
-    arrow: 1,
-    rect: 1,
-    ellipse: 1
-  };
-  var wheelSizeAcc = 0;
-  var imageWheelState = { id: "", at: 0, acc: 0 };
   var placingGap = false;
   var sizeMenuTool = null;
   var sizeMenuTextFired = false;
+  var sizeMenuShapePushed = false;
+  var wheelSizeAcc = 0;
   var textAutoPanning = false;
 
   var THEMES = [
@@ -746,7 +738,6 @@
 
     for (i = 0; i < objects.length; i++) {
       var o = objects[i];
-      if (o.parentId && index[o.parentId] != null) continue;
       if (o.type === "text") {
         if (!o.w || !o.h) initTextBox(o, W);
         o.w = Math.min(o.w || maxW, maxW);
@@ -756,6 +747,7 @@
         if (o.x + o.w > W) o.x = Math.max(0, W - o.w);
         continue;
       }
+      if (o.parentId && index[o.parentId] != null) continue;
       if (o.type === "image") {
         var list = [o];
         for (var j = 0; j < objects.length; j++) {
@@ -1398,6 +1390,8 @@
     if (selectedId) drawSelection();
 
     if (lassoIds.length) drawLassoSelection();
+
+    if (action && action.kind === "move" && action.dropTargetId) drawBranchDropTarget();
 
     if (laser.points.length) drawLaser();
 
@@ -2100,6 +2094,20 @@
     return best;
   }
 
+  /* 双击文字时优先找文字对象，并且先补齐旧数据的文字框尺寸，避免旧文字
+     因 w/h 缺失只剩几像素命中区而双击不到。 */
+  function textObjectAt(x, y) {
+    if (!page) return null;
+    var tol = 6 / page.cam.scale;
+    for (var i = page.objects.length - 1; i >= 0; i--) {
+      var o = page.objects[i];
+      if (!o || o.type !== "text") continue;
+      relayoutTextBox(o);
+      if (insideRect(objectBounds(o), x, y, tol)) return o;
+    }
+    return null;
+  }
+
   function eraserRadius() {
     return 8 + width * 1.4;
   }
@@ -2329,6 +2337,31 @@
     return p.type === "image" ? groupBounds(groupObjects(p)) : objectBounds(p);
   }
 
+  /* 拖动一个思维导图节点时，找它下面有没有另一个文字节点可以改挂过去。 */
+  function branchIsDescendant(nodeId, ancestorId) {
+    var cur = findObject(nodeId);
+    var guard = 0;
+    while (cur && cur.linkFrom && guard < 1000) {
+      if (cur.linkFrom === ancestorId) return true;
+      cur = findObject(cur.linkFrom);
+      guard += 1;
+    }
+    return false;
+  }
+
+  function branchDropTargetAt(x, y, rootId) {
+    if (!page) return null;
+    var tol = 6 / page.cam.scale;
+    for (var i = page.objects.length - 1; i >= 0; i--) {
+      var o = page.objects[i];
+      if (!o || o.type !== "text" || o.id === rootId) continue;
+      if (branchIsDescendant(o.id, rootId)) continue;
+      relayoutTextBox(o);
+      if (insideRect(objectBounds(o), x, y, tol)) return o;
+    }
+    return null;
+  }
+
   /* 正在编辑的文字节点有没有已经连着它的子节点（别人 linkFrom 它）。 */
   function editingTextHasChildren() {
     if (!textState || !textState.obj || !page) return false;
@@ -2398,6 +2431,28 @@
       if (!from) continue;
       strokeBranch(ctx, o.color, from, objectBounds(o));
     }
+  }
+
+  function drawBranchDropTarget() {
+    if (!action || action.kind !== "move" || !action.dropTargetId || !page) return;
+    var t = findObject(action.dropTargetId);
+    if (!t || t.type !== "text") return;
+    var b = objectBounds(t);
+    var c = page.cam;
+    var pad = 7 / c.scale;
+    var x = (b.x - pad) * c.scale + c.x;
+    var y = (b.y - pad) * c.scale + c.y;
+    var w = (b.w + pad * 2) * c.scale;
+    var h = (b.h + pad * 2) * c.scale;
+    lctx.save();
+    lctx.fillStyle = "rgba(243, 156, 18, 0.10)";
+    lctx.strokeStyle = "#f39c12";
+    lctx.lineWidth = 2;
+    lctx.setLineDash([6, 4]);
+    roundRectPath(lctx, x, y, w, h, 8);
+    lctx.fill();
+    lctx.stroke();
+    lctx.restore();
   }
 
   /* ------------------------------ 历史记录 ------------------------------ */
@@ -3568,20 +3623,26 @@
   var CHAIN_SIBLING_GAP = 16;
   var CHAIN_NODE_W = 160;
 
-  function chainSiblingBoxes(parentId) {
+  function chainSiblingBoxes(parentId, excludeId) {
     var out = [];
     if (!page || !parentId) return out;
     for (var i = 0; i < page.objects.length; i++) {
       var o = page.objects[i];
-      if (o.type === "text" && o.linkFrom === parentId) out.push(objectBounds(o));
+      if (
+        o.type === "text" &&
+        o.linkFrom === parentId &&
+        (!excludeId || o.id !== excludeId)
+      ) {
+        out.push(objectBounds(o));
+      }
     }
     return out;
   }
 
   /* 同一个父节点下已经有伸出的节点时，新兄弟节点继续往下排，
      按已有节点 / 连线的当前位置找空位，避免全部叠在同一个位置。 */
-  function settleChainY(parentId, x, y, w, h) {
-    var boxes = chainSiblingBoxes(parentId);
+  function settleChainY(parentId, x, y, w, h, excludeId) {
+    var boxes = chainSiblingBoxes(parentId, excludeId);
     if (!boxes.length) return y;
     var padX = 10;
     for (var guard = 0; guard < 80; guard++) {
@@ -3757,16 +3818,29 @@
     if (el.fillBtn) {
       el.fillBtn.hidden = !(tool === "rect" || tool === "ellipse");
     }
+    syncSizeUi();
+  }
+
+  function syncSizeUi() {
+    if (!el.sizeBtn) return;
+    var hasSize = DEFAULT_TOOL_WIDTHS[tool] != null;
+    el.sizeBtn.hidden = !hasSize;
+    el.sizeBtn.textContent = tool === "text" ? "字号" : "粗细";
+    el.sizeBtn.title = tool === "text" ? "调整文字字号" : "调整当前工具粗细";
+    el.sizeBtn.setAttribute("aria-label", el.sizeBtn.title);
   }
 
   function deactivateActiveTool() {
     if (!page) return;
     if (textState) commitText();
+    var hadLasso = lassoIds.length > 0;
     var hadSelection = !!selectedId || lassoIds.length > 0;
     selectedId = null;
     clearLasso(false);
     lastTextId = null;
-    if (tool !== "select") setTool("select");
+    // 有圈选选区时右键是取消圈选并回到选择；否则右键进入圈选。
+    var nextTool = hadLasso || tool === "lasso" ? "select" : "lasso";
+    if (tool !== nextTool) setTool(nextTool);
     if (hadSelection) {
       drawAll();
       drawLive();
@@ -3829,8 +3903,8 @@
       b.className = "cwb-tool";
       b.dataset.tool = t.id;
       b.title = t.title || (t.name + (t.key ? "（" + t.key + "）" : ""));
-      if (SIZE_WHEEL_TOOLS[t.id]) {
-        b.title += " · 选中后在画布滚轮调大小 · 右键取消";
+      if (DEFAULT_TOOL_WIDTHS[t.id] != null) {
+        b.title += " · 再次点击调大小 · 右键取消";
       }
       b.setAttribute("aria-label", t.name);
       b.setAttribute("aria-pressed", "false");
@@ -3843,9 +3917,15 @@
       }
       bindToolTap(b, function () {
         if (t.action === "image") {
+          closePopovers();
           pickImage();
           return;
         }
+        if (tool === t.id && DEFAULT_TOOL_WIDTHS[t.id] != null) {
+          openSizeMenu(t.id, b);
+          return;
+        }
+        closePopovers();
         setTool(t.id);
         try {
           base.focus({ preventScroll: true });
@@ -3978,9 +4058,17 @@
     saveSettings();
   }
 
+  /* 默认色要跟随当前底板：浅色底板上白笔看不见，默认改用当前主题墨色；
+     墨夜底板上仍用白色。 */
+  function defaultToolColor(id) {
+    var base = TOOL_DEFAULT_COLORS[id];
+    if (!base) return "";
+    return page ? adaptInkColor(base, theme()) : base;
+  }
+
   /* 切到某个绘图工具时用它自己的颜色：手动选过的优先，否则用默认色。 */
   function applyToolColor(id) {
-    var next = toolColors[id] || TOOL_DEFAULT_COLORS[id];
+    var next = toolColors[id] || defaultToolColor(id);
     if (!next || !/^#[0-9a-f]{6}$/i.test(next)) return;
     if (next.toLowerCase() === String(color).toLowerCase()) return;
     maybeHintWhiteOnLight(next);
@@ -4248,7 +4336,7 @@
     autoColor = s.autoColor !== false;
     // 打开白板时就把当前工具的颜色对准：手动选过的优先，否则工具的默认色
     if (autoColor && INK_TOOLS[tool]) {
-      var initialColor = toolColors[tool] || TOOL_DEFAULT_COLORS[tool];
+      var initialColor = toolColors[tool] || defaultToolColor(tool);
       if (initialColor) {
         color = initialColor.toLowerCase();
         maybeHintWhiteOnLight(color);
@@ -5085,6 +5173,9 @@
       action = {
         kind: "move",
         id: hit.id,
+        textMove: hit.type === "text",
+        linkFrom: hit.type === "text" ? String(hit.linkFrom || "") : "",
+        dropTargetId: "",
         origGroup: list.map(function (o) {
           return { index: objectIndex(o.id), obj: o };
         }),
@@ -5514,9 +5605,17 @@
         dx = -b.x;
       }
       if (b.y + dy < 0) dy = -b.y;
+      var dropTarget = action.textMove ? branchDropTargetAt(p.x, p.y, action.id) : null;
+      action.dropTargetId = dropTarget ? dropTarget.id : "";
       for (var mi = 0; mi < action.origGroup.length; mi++) {
         var item = action.origGroup[mi];
-        page.objects[item.index] = translateObject(item.obj, dx, dy);
+        var movedItem = translateObject(item.obj, dx, dy);
+        if (action.textMove && item.obj.id === action.id) {
+          var linkTo = dropTarget ? dropTarget.id : action.linkFrom;
+          if (linkTo) movedItem.linkFrom = linkTo;
+          else delete movedItem.linkFrom;
+        }
+        page.objects[item.index] = movedItem;
       }
       drawAll();
       drawLive();
@@ -5732,7 +5831,59 @@
       drawLive();
     } else if (kind === "move" || kind === "resize" || kind === "resize-text" || kind === "resize-panel" || kind === "resize-line" || kind === "resize-shape") {
       if (action.moved && !cancelled) {
+        if (kind === "move" && action.textMove && e && isFinite(Number(e.clientX))) {
+          var releasePoint = worldPoint(e);
+          var releasedTarget = branchDropTargetAt(releasePoint.x, releasePoint.y, action.id);
+          action.dropTargetId = releasedTarget ? releasedTarget.id : "";
+          var movedRoot = findObject(action.id);
+          if (movedRoot && releasedTarget) {
+            // 改挂后只挪动被拖动的这个节点，直接排到新父节点正下方（横向居中）；
+            // 它后面的子节点留在原位，已有兄弟节点时继续向下错开。
+            var origRoot =
+              action.origGroup &&
+              action.origGroup[0] &&
+              action.origGroup[0].obj
+                ? action.origGroup[0].obj
+                : movedRoot;
+            var targetBounds = objectBounds(releasedTarget);
+            var W = boardWidth();
+            var gap = CHAIN_GAP;
+            var snappedX = clamp(
+              targetBounds.x + (targetBounds.w - origRoot.w) / 2,
+              0,
+              Math.max(0, W - origRoot.w)
+            );
+            var snappedY = targetBounds.y + targetBounds.h + gap;
+            snappedY = settleChainY(
+              releasedTarget.id,
+              snappedX,
+              snappedY,
+              origRoot.w,
+              origRoot.h,
+              action.id
+            );
+            snappedY = Math.max(0, snappedY);
+            var snapDx = snappedX - origRoot.x;
+            var snapDy = snappedY - origRoot.y;
+            var rootIdx = objectIndex(action.id);
+            if (rootIdx >= 0) {
+              page.objects[rootIdx] = translateObject(origRoot, snapDx, snapDy);
+            }
+            movedRoot = findObject(action.id);
+          }
+          if (movedRoot) {
+            var releaseLink = releasedTarget ? releasedTarget.id : action.linkFrom;
+            if (releaseLink) movedRoot.linkFrom = releaseLink;
+            else delete movedRoot.linkFrom;
+          }
+        }
         markDirty();
+        if (kind === "move") drawAll();
+        if (kind === "move" && action.dropTargetId) {
+          var targetNode = findObject(action.dropTargetId);
+          var targetName = targetNode && targetNode.text ? String(targetNode.text).slice(0, 12) : "目标节点";
+          showToast("已连接到「" + targetName + "」", null, null, 1400);
+        }
       } else if (cancelled && action.moved) {
         if (kind === "move") {
           for (var ci = 0; ci < action.origGroup.length; ci++) {
@@ -5784,20 +5935,22 @@
     endGesture(e, true);
   }
 
-  function toolName(id) {
-    for (var i = 0; i < TOOLS.length; i++) {
-      if (TOOLS[i].id === id) return TOOLS[i].name;
-    }
-    return id;
-  }
-
-  function adjustTextSizeByWheel(dy) {
-    if (!page) return false;
+  function wheelStep(dy) {
     wheelSizeAcc += dy;
-    if (Math.abs(wheelSizeAcc) < 20) return true;
+    if (Math.abs(wheelSizeAcc) < 20) return 0;
     var dir = wheelSizeAcc < 0 ? 1 : -1;
     wheelSizeAcc = 0;
-    var cur = Math.round(textState ? textState.obj.fontSize : textFontSize());
+    return dir;
+  }
+
+  /* 正在输入的文字，或已经被选中激活的文字：滚轮调字号。 */
+  function adjustTextSizeByWheel(dy) {
+    if (!page) return false;
+    var target = textState ? textState.obj : findObject(selectedId);
+    if (!textState && (!target || target.type !== "text")) return false;
+    var dir = wheelStep(dy);
+    if (!dir) return true;
+    var cur = Math.round(target && target.fontSize ? target.fontSize : textFontSize());
     var next = clamp(cur + dir * 2, 14, 160);
     if (next === cur) return true;
     textSizeCustomized = true;
@@ -5807,8 +5960,25 @@
       textState.obj.fontSize = next;
       fitEditingTextBox(textState.obj);
       positionText();
-      // 字号变了，编辑框大小也跟着变：连着它的思维导图线要重新对位
       redrawEditingBranches();
+      drawAll();
+      drawLive();
+    } else {
+      pushHistory();
+      var idx = objectIndex(target.id);
+      if (idx >= 0) {
+        var c = cloneObject(target);
+        c.fontSize = next;
+        c.manual = true;
+        c.lines = [];
+        relayoutTextBox(c);
+        page.objects[idx] = c;
+        if (selectedId === target.id) selectedId = c.id;
+        lastTextId = c.id;
+        drawAll();
+        drawLive();
+        markDirty();
+      }
     }
     syncWidthUi();
     saveSettings();
@@ -5816,6 +5986,7 @@
     return true;
   }
 
+  /* 直线 / 箭头 / 方框 / 椭圆 / 画笔 / 荧光笔处于选中状态时：滚轮调粗细。 */
   function adjustSelectedStrokeByWheel(dy) {
     if (!page || !selectedId) return false;
     var o = findObject(selectedId);
@@ -5830,10 +6001,8 @@
     ) {
       return false;
     }
-    wheelSizeAcc += dy;
-    if (Math.abs(wheelSizeAcc) < 20) return true;
-    var dir = wheelSizeAcc < 0 ? 1 : -1;
-    wheelSizeAcc = 0;
+    var dir = wheelStep(dy);
+    if (!dir) return true;
     var cur = clamp(Math.round(o.width || 1), 1, 40);
     var next = clamp(cur + dir, 1, 40);
     if (next === cur) return true;
@@ -5846,142 +6015,38 @@
     drawAll();
     drawLive();
     markDirty();
-    showToast((o.type === "arrow" ? "箭头" : o.type === "line" ? "直线" : "线条") + "粗细 " + next, null, null, 650);
+    var label =
+      o.type === "arrow" ? "箭头" :
+      o.type === "line" ? "直线" :
+      o.type === "rect" ? "方框" :
+      o.type === "ellipse" ? "椭圆" :
+      o.type === "highlighter" ? "荧光笔" : "画笔";
+    showToast(label + "粗细 " + next, null, null, 650);
     return true;
   }
 
-  function adjustToolSizeByWheel(dy) {
-    if (!page || !SIZE_WHEEL_TOOLS[tool]) return false;
-    wheelSizeAcc += dy;
-    if (Math.abs(wheelSizeAcc) < 20) return true;
-    var dir = wheelSizeAcc < 0 ? 1 : -1;
-    wheelSizeAcc = 0;
-    var cur = clamp(Math.round(toolWidths[tool] || width), 1, 40);
-    var next = clamp(cur + dir, 1, 40);
-    if (next === cur) return true;
-    toolWidths[tool] = next;
-    width = next;
-    syncWidthUi();
-    saveSettings();
-    hoverPoint = null;
-    drawLive();
-    showToast(toolName(tool) + "大小 " + next, null, null, 650);
-    return true;
-  }
-
-  function scaleImageGroupByWheel(img, dy) {
-    if (!page || !img) return false;
-    if (imageWheelState.id !== img.id) {
-      imageWheelState.id = img.id;
-      imageWheelState.acc = 0;
-      imageWheelState.at = 0;
-    }
-    imageWheelState.acc += dy;
-    if (Math.abs(imageWheelState.acc) < 20) return true;
-    var dir = imageWheelState.acc < 0 ? 1 : -1;
-    imageWheelState.acc = 0;
-    var group = groupObjects(img);
-    if (!group.length) return true;
-    var gb = groupBounds(group);
-    if (gb.w < 1 || gb.h < 1) return true;
-    var minS = Math.max(30 / gb.w, 30 / gb.h, 0.1);
-    var maxS = Math.max(minS, boardWidth() / Math.max(1, gb.w));
-    var s = clamp(dir > 0 ? 1.05 : 0.95, minS, maxS);
-    if (Math.abs(s - 1) < 0.001) return true;
-    var now = Date.now();
-    if (now - imageWheelState.at > 700) pushHistory();
-    imageWheelState.at = now;
-    var cx = gb.x + gb.w / 2;
-    var cy = gb.y + gb.h / 2;
-    var idxs = [];
-    var scaled = [];
-    for (var i = 0; i < group.length; i++) {
-      idxs.push(objectIndex(group[i].id));
-      scaled.push(scaleObjectAbout(group[i], cx, cy, s, s));
-    }
-    for (var j = 0; j < scaled.length; j++) {
-      if (idxs[j] >= 0) page.objects[idxs[j]] = scaled[j];
-    }
-    var nb = groupBounds(scaled);
-    var dx = 0;
-    var dy2 = 0;
-    if (nb.x < 0) dx = -nb.x;
-    else if (nb.x + nb.w > boardWidth()) dx = boardWidth() - nb.x - nb.w;
-    if (nb.y < 0) dy2 = -nb.y;
-    if (dx || dy2) {
-      for (var k = 0; k < scaled.length; k++) {
-        var moved = translateObject(scaled[k], dx, dy2);
-        var mi = objectIndex(scaled[k].id);
-        if (mi >= 0) page.objects[mi] = moved;
-      }
-    }
-    drawAll();
-    drawLive();
-    markDirty();
-    showToast("图片缩放 " + Math.round(s * 100) + "%", null, null, 450);
-    return true;
-  }
-
+  // 没有文字输入 / 没有选中可调粗细的对象时，滚轮仍然只上下平移画布。
   function onWheel(e) {
     if (!isOpen || !page) return;
     e.preventDefault();
     if (el.confirm && !el.confirm.hidden) return;
-    // 固定 100%：选中画笔类工具后，滚轮调大小；Alt / Shift 仍可平移
-    var dx = e.deltaX;
-    var dy = e.deltaY;
+    var dx = Number(e.deltaX) || 0;
+    var dy = Number(e.deltaY) || 0;
     if (e.deltaMode === 1) {
       dx *= 16;
       dy *= 16;
+    } else if (e.deltaMode === 2) {
+      dx *= view.h || 800;
+      dy *= view.h || 800;
     }
-    if (
-      !e.shiftKey &&
-      !e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      dy &&
-      textState
-    ) {
-      adjustTextSizeByWheel(dy);
-      return;
+    // 普通滚轮：文字输入 / 文字选中 / 线条与形状选中时调大小；其余情况滚动。
+    var hasModifier = e.shiftKey || e.altKey || e.ctrlKey || e.metaKey;
+    if (!hasModifier && dy) {
+      if (adjustTextSizeByWheel(dy)) return;
+      if (adjustSelectedStrokeByWheel(dy)) return;
     }
-    if (
-      !e.shiftKey &&
-      !e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      dy &&
-      adjustSelectedStrokeByWheel(dy)
-    ) {
-      return;
-    }
-    if (
-      !e.shiftKey &&
-      !e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      dy &&
-      tool === "text"
-    ) {
-      adjustTextSizeByWheel(dy);
-      return;
-    }
-    if (e.shiftKey) {
-      var t = dx;
-      dx = dy;
-      dy = t;
-    }
-    if (
-      !e.shiftKey &&
-      !e.altKey &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      SIZE_WHEEL_TOOLS[tool] &&
-      dy
-    ) {
-      adjustToolSizeByWheel(dy);
-      return;
-    }
-    page.cam.x -= dx;
+    // Shift+滚轮、Alt+滚轮、触控板横向滚动都按纵向平移。
+    if (!dy && dx) dy = dx;
     page.cam.y -= dy;
     clampCamera();
     hoverPoint = null;
@@ -6009,6 +6074,23 @@
       (el.sizeMenu && !el.sizeMenu.hidden) ||
       (el.selMenu && !el.selMenu.hidden)
     );
+  }
+
+  function unlinkSelectedNode() {
+    var o = findObject(selectedId);
+    if (!o || o.type !== "text" || !o.linkFrom) return;
+    var idx = objectIndex(o.id);
+    if (idx < 0) return;
+    pushHistory();
+    var c = cloneObject(o);
+    delete c.linkFrom;
+    page.objects[idx] = c;
+    selectedId = c.id;
+    lastTextId = c.id;
+    drawAll();
+    drawLive();
+    markDirty();
+    showToast("已取消节点连接", null, null, 1400);
   }
 
   function deleteSelected() {
@@ -6217,10 +6299,19 @@
     // 在选区外右键时只看剪贴板：不把「不在鼠标下的选区」的复制 / 删除摆出来
     var hasSel = !pasteOnly && list.length > 0;
     var copyBtn = menu.querySelector('[data-sel-act="copy"]');
+    var unlinkBtn = menu.querySelector('[data-sel-act="unlink-node"]');
     var pasteBtn = menu.querySelector('[data-sel-act="paste"]');
     var delBtn = menu.querySelector('[data-sel-act="delete"]');
     var sep = menu.querySelector(".cwb-pop__sep");
     if (copyBtn) copyBtn.hidden = !hasSel;
+    if (unlinkBtn) {
+      unlinkBtn.hidden = !(
+        hasSel &&
+        list.length === 1 &&
+        list[0].type === "text" &&
+        list[0].linkFrom
+      );
+    }
     if (delBtn) delBtn.hidden = !hasSel;
     if (sep) sep.hidden = !hasSel || !objectClipboard;
     if (pasteBtn) pasteBtn.hidden = !objectClipboard;
@@ -6562,6 +6653,7 @@
     if (el.sizeMenu) el.sizeMenu.hidden = true;
     sizeMenuTool = null;
     sizeMenuTextFired = false;
+    sizeMenuShapePushed = false;
   }
 
   function currentTextObject() {
@@ -6578,6 +6670,7 @@
     closePopovers();
     sizeMenuTool = toolId;
     sizeMenuTextFired = false;
+    sizeMenuShapePushed = false;
     var name = toolId;
     for (var i = 0; i < TOOLS.length; i++) {
       if (TOOLS[i].id === toolId) name = TOOLS[i].name;
@@ -6678,6 +6771,27 @@
       hoverPoint = null;
       drawLive();
     }
+    var selectedShape = findObject(selectedId);
+    if (
+      selectedShape &&
+      selectedShape.type === sizeMenuTool &&
+      Math.round(selectedShape.width || 1) !== val
+    ) {
+      if (!sizeMenuShapePushed) {
+        pushHistory();
+        sizeMenuShapePushed = true;
+      }
+      var shapeIdx = objectIndex(selectedShape.id);
+      if (shapeIdx >= 0) {
+        var shapeCopy = cloneObject(selectedShape);
+        shapeCopy.width = val;
+        page.objects[shapeIdx] = shapeCopy;
+        selectedId = shapeCopy.id;
+        drawAll();
+        drawLive();
+        markDirty();
+      }
+    }
     saveSettings();
   }
 
@@ -6695,9 +6809,34 @@
       doc.activeId = page.id;
     }
     if (!page.cam) page.cam = { x: 0, y: 0, scale: 1 };
+    // 刷新后保留上次的滚动位置，已画内容（包括直线）停留在原来的屏幕位置；
+    // 只把工具重置为选择，保证可以直接点选 / 拖动。
     selectedId = null;
     lastTextId = null;
     applySettings(doc.settings);
+    setTool("select", true);
+    // 旧版本在浅色底板上把直线 / 画笔 / 文字默认画成了白色，刷新后几乎看不见；
+    // 读取时把这些没有父节点的纯白笔迹自动改成当前主题墨色，不用用户重画。
+    var healedInk = false;
+    if (restored && page && !theme().dark) {
+      var healColor = theme().ink;
+      for (var hi = 0; hi < page.objects.length; hi++) {
+        var ho = page.objects[hi];
+        if (
+          ho &&
+          !ho.parentId &&
+          (ho.type === "line" || ho.type === "pen" || ho.type === "text") &&
+          typeof ho.color === "string" &&
+          ho.color.toLowerCase() === "#ffffff"
+        ) {
+          var hc = cloneObject(ho);
+          hc.color = healColor;
+          page.objects[hi] = hc;
+          healedInk = true;
+        }
+      }
+    }
+    if (healedInk) markDirty();
     if (restored && doc._migrated) markDirty();
     if (restored && doc.updatedAt) {
       setSaved("saved", "已保存 · " + formatClock(doc.updatedAt));
@@ -6885,6 +7024,7 @@
         var at = selMenuAt;
         closeSelMenu();
         if (act === "copy") copySelectedObjects();
+        else if (act === "unlink-node") unlinkSelectedNode();
         else if (act === "paste") pasteObjectsAt(at);
         else if (act === "delete") deleteSelected();
       });
@@ -6898,6 +7038,14 @@
     el.fillBtn.addEventListener("click", function () {
       setFill(!fillShape);
     });
+    if (el.sizeBtn) {
+      el.sizeBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (DEFAULT_TOOL_WIDTHS[tool] != null) {
+          openSizeMenu(tool, el.sizeBtn);
+        }
+      });
+    }
 
     // 底部工具条右侧的撤销 / 重做按钮：和 Ctrl+Z / Ctrl+Shift+Z 走同一套历史
     if (el.undo) {
@@ -6972,18 +7120,6 @@
       } catch (err) {}
       if (txt) document.execCommand("insertText", false, txt);
     });
-    el.textEdit.addEventListener(
-      "wheel",
-      function (e) {
-        if (!textState) return;
-        e.preventDefault();
-        e.stopPropagation();
-        var dy = e.deltaY;
-        if (e.deltaMode === 1) dy *= 16;
-        adjustTextSizeByWheel(dy);
-      },
-      { passive: false }
-    );
     el.textEdit.addEventListener("blur", function () {
       if (textState) commitText();
     });
@@ -7001,8 +7137,8 @@
     live.addEventListener("dblclick", function (e) {
       if (!isOpen || tool !== "select") return;
       var p = worldPoint(e);
-      var o = hitTest(p.x, p.y, false, true);
-      if (o && o.type === "text") {
+      var o = textObjectAt(p.x, p.y);
+      if (o) {
         e.preventDefault();
         beginText(o.x, o.y, o);
       }
@@ -7018,15 +7154,15 @@
       lastPointer = p;
       var img = imageAt(p.x, p.y);
       closePopovers();
-      // 圈选 / 选中对象优先：右键落在选区内，弹出「复制 / 粘贴 / 删除」
-      if (lassoIds.length && lassoPointHit(p.x, p.y)) {
-        openSelMenu(e.clientX, e.clientY, p);
+      // 有圈选选区时，右键直接取消圈选并激活选择工具。
+      if (lassoIds.length) {
+        deactivateActiveTool();
         return;
       }
       if (img) {
+        setTool(tool === "lasso" ? "select" : "lasso");
         selectedId = img.id;
         lassoIds = [];
-        setTool("select");
         drawAll();
         drawLive();
         imageMenuAt = { x: p.x, y: p.y };
@@ -7053,7 +7189,8 @@
       }
       deactivateActiveTool();
     });
-    live.addEventListener("wheel", onWheel, { passive: false });
+    // 挂在 stage 上：画布、文字输入层、提示条、右下角箭头上的滚轮都能平移画布。
+    stage.addEventListener("wheel", onWheel, { passive: false });
     stage.addEventListener("dragover", function (e) {
       if (!isOpen) return;
       e.preventDefault();
@@ -7084,6 +7221,7 @@
         t.closest &&
         (t.closest(".cwb-pop") ||
           t.closest(".cwb-menu-wrap") ||
+          t.closest(".cwb-tool") ||
           t.closest("#cwbSizeMenu"))
       ) {
         return;
@@ -7188,6 +7326,8 @@
           lassoCount: lassoIds.length,
           clipboard: objectClipboard ? objectClipboard.objects.length : 0,
           action: action ? action.kind : "",
+          actionId: action && action.id ? action.id : "",
+          dropTargetId: action && action.dropTargetId ? action.dropTargetId : "",
           actionPoints: action && action.points ? action.points.length : 0,
           page: page
             ? {

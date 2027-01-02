@@ -2,7 +2,8 @@
  * 复用网页端账户登录态（huideng.trade.token）；只有 admins 集合里的管理员能查看。
  * 报名不再分期、不设截止时间；报名名单显示推荐人信息并支持搜索和导出。
  * 每天三场（早上 / 下午 / 晚上），学员报名时选场次；每个场次已付费满 20 人后，
- * 在之后的星期一开课。管理员可在名单里给报名记录指定 / 修改场次。
+ * 在之后的下一个周一对应时间开课；到点后本期截止并重新累计下一期。
+ * 管理员可在名单里给报名记录指定 / 修改场次。
  * 数据接口：tradeLogin / tradeCourseAdminList / tradeCourseAdminStatus /
  *          tradeCourseAdminSession / tradeCourseAdminDelete。
  */
@@ -227,15 +228,16 @@
       var count = Math.max(0, Number(s.paidCount) || 0);
       var filled = s.filled === true || count >= threshold;
       var pct = Math.min(100, Math.round((count / threshold) * 100));
+      var startTime = s.startTime ? ' ' + s.startTime : '';
       var summary;
       if (!filled) {
-        summary = '还差 ' + Math.max(0, threshold - count) + ' 人，报满后下周一开课';
+        summary = '还差 ' + Math.max(0, threshold - count) + ' 人，满员后下周一' + startTime + ' 开课';
       } else if (s.startDate) {
         summary = s.started === true
-          ? '已开课 · 自 ' + fmtDateKey(s.startDate) + '起'
-          : '已报满 · ' + fmtDateKey(s.startDate) + '开课';
+          ? '已开课 · 自 ' + fmtDateKey(s.startDate) + startTime + '起'
+          : fmtDateKey(s.startDate) + startTime + ' 开课 · 开课前仍可继续报名';
       } else {
-        summary = '已报满 · 报满后的下周一开课';
+        summary = '已达开课人数 · 下周一' + startTime + ' 开课，开课前仍可继续报名';
       }
       return '<div class="admin-session' + (filled ? ' is-filled' : '') + '">' +
         '<div class="admin-session__head"><strong>' + esc(s.label) + '</strong>' +

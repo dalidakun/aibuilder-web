@@ -185,11 +185,12 @@ function fail(error) {
 
 // ─────────────────────────────────────────────────────────────
 // 网课报名：不分期，随时可以报名；需要填写推荐人姓名和手机号。
-// 价格配置统一放在 course-config.js；累计已付费人数决定当前报名的档位。
+// 价格配置统一放在 course-config.js；累计已付费人数逐人决定当前报名价格。
 // ─────────────────────────────────────────────────────────────
 const {
   COURSE_BASE_PRICE,
-  COURSE_FIRST_THRESHOLD,
+  COURSE_PRICE_BASE_COUNT,
+  COURSE_PRICE_BASE,
   COURSE_STEP_PEOPLE,
   COURSE_STEP_RATE,
   COURSE_OPEN_THRESHOLD,
@@ -1356,11 +1357,12 @@ exports.main = async (event, context) => {
     return total;
   }
 
-  // 网课报名的公开信息：价格档位 + 每个上课场次的已付费人数 / 开课日期。
+  // 网课报名的公开信息：逐人价格 + 每个上课场次的已付费人数 / 开课日期。
   // 累计人数（cumulative）统计全部已付费报名，与场次无关；
   // 当前报名人数（paidCount）= 早上 + 下午 + 晚上三个场次的已付费人数合计，
   // 只算选了有效场次的已付费报名（管理员在后台标记已付费后才算）；
-  // 满 20 人的场次在报满日之后的下一个星期一开课（规则见 course-config.js）。
+  // 满 20 人的场次在报满日之后的下一个周一对应时间开课；到点后本期截止并
+  // 重新从 0 累计下一期（规则见 course-config.js）。
   async function buildCourseInfo() {
     await ensureCourseCollections();
     const paid = await coursePaidTotal();
@@ -1392,9 +1394,13 @@ exports.main = async (event, context) => {
       nextThreshold,
       nextPrice: coursePriceForCount(nextThreshold),
       basePrice: COURSE_BASE_PRICE,
-      firstThreshold: COURSE_FIRST_THRESHOLD,
+      firstThreshold: COURSE_PRICE_BASE_COUNT,
+      priceBase: COURSE_PRICE_BASE,
+      priceBaseCount: COURSE_PRICE_BASE_COUNT,
       stepPeople: COURSE_STEP_PEOPLE,
       increasePct: Math.round((COURSE_STEP_RATE - 1) * 100),
+      priceStepPeople: COURSE_STEP_PEOPLE,
+      priceStepPct: Math.round((COURSE_STEP_RATE - 1) * 100),
       sessionThreshold: COURSE_SESSION_THRESHOLD,
       sessions,
     };
@@ -5364,7 +5370,7 @@ exports.main = async (event, context) => {
       }
 
       // ==================== 网课报名 ====================
-      // 公开接口：当前报名价、累计已付费人数、下一档门槛与价格，
+      // 公开接口：当前报名价、累计已付费人数、下一位累计人数与价格，
       // 以及三个上课场次各自的已付费人数 / 开课日期。不再分期，随时开放。
       case "courseInfo": {
         return ok(await buildCourseInfo());
